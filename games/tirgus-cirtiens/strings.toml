@@ -1,0 +1,56 @@
+# Tirgus cirtiens: every on-screen string. Upper case, full diacritics.
+
+go = "CĒRT!"
+sign = "PĀRTRAUKUMS"
+
+[hud]
+time = "LAIKS {s}"
+bill = "RĒĶINS"
+sum = "LS {sum}"
+record = "REKORDS {sum}"
+
+[intro]
+line1 = "ĀTRA ROKA CĒRT"
+line2 = "ZEMĀS PRECES SPER AR KĀJU"
+line3 = "SVARU BUMBU NEAIZTIEC!"
+
+[tante]
+start = "NĀC ŠURP, VISS SVAIGS!"
+fresh = "ŅEM, KAMĒR SVAIGS!"
+dill = "DILLES PAR VELTI!"
+take = "ĶER!"
+banana = "BANĀNI! ĪSTI BANĀNI!"
+stroke = "NEGLĀSTI, CĒRT!"
+bumba = "TĀ IR SVARU BUMBA!"
+bill = "NO JUMS {sum}!"
+end_time = "SANITĀRĀ STUNDA!"
+end_lives = "VISS UZ GRĪDAS!"
+
+[pop]
+purr = "MURR"
+clang = "DZINKT"
+dropped = "ZEMĒ!"
+
+[combo]
+2 = "DUBULTCIRTIENS!"
+n = "{n} VIENĀ CIRTIENĀ!"
+
+[bumba]
+ouch = "AU!"
+
+[dish]
+silke_kazoka = "SIĻĶE KAŽOKĀ!"
+skabeti_kaposti = "SKĀBĒTI KĀPOSTI!"
+mazsaliti_gurki = "MAZSĀLĪTI GURĶI!"
+maizes_zupa = "MAIZES ZUPA!"
+arbuza_skeles = "ARBŪZA ŠĶĒLES!"
+
+[rank]
+0 = "GARĀMGĀJĒJS"
+1 = "PIRCĒJS"
+2 = "PASTĀVĪGAIS KLIENTS"
+3 = "TIRGUS MEISTARS"
+
+[practice]
+CIRTIENS = "CĒRT AR ROKU!"
+SPERIENS = "SPER AR KĀJU!"

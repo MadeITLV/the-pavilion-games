@@ -1,0 +1,152 @@
+"""Rule checks for Tirgus cirtiens. Run: python test_core.py  (or pytest test_core.py)"""
+import importlib.util
+import os
+import random
+import tomllib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("tc_core", os.path.join(HERE, "core.py"))
+core = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(core)
+STRINGS = tomllib.load(open(os.path.join(HERE, "strings.toml"), "rb"))
+
+
+def t(key, **f):
+    node = STRINGS
+    for part in key.split("."):
+        node = node[part]
+    return node.format(**f)
+
+
+def playing(seed=1):
+    r = core.Rules(t, rng=random.Random(seed))
+    while r.state == "intro":
+        r.update(1 / 60)
+    r.next_spawn = 999          # tests place their own goods
+    r.banana_times = []
+    return r
+
+
+def put(r, kind, x=160, y=60, low=False):
+    it = core.Item(kind, x, y, 0, 0, r.rng, low=low)
+    r.items.append(it)
+    return it
+
+
+def test_money():
+    assert core.money(1235) == "12,35" and core.money(5) == "0,05"
+    assert core.money_words(1235) == "12 LATU 35 SANTĪMI" and core.money_words(335) == "3 LATI 35 SANTĪMI"
+    assert core.money_words(2101) == "21 LATS 1 SANTĪMS"
+    assert core.money_words(1011) == "10 LATU 11 SANTĪMU"
+    assert core.money_words(200) == "2 LATI"
+    assert core.money_words(0) == "0 SANTĪMU"
+
+
+def test_fast_swing_cuts_and_pays():
+    r = playing()
+    put(r, "silke")
+    assert r.swing(120, 60, 200, 60) == 1
+    assert r.score == 35 and not r.items and r.stats["cut"] == 1
+    assert any(p.image == "silke_a" for p in r.pieces) and any(p.image == "dilles_zars" for p in r.pieces)
+
+
+def test_swing_that_misses_cuts_nothing():
+    r = playing()
+    put(r, "silke", y=60)
+    assert r.swing(120, 100, 200, 100) == 0 and r.score == 0
+
+
+def test_slow_hand_strokes_instead_of_cutting():
+    r = playing()
+    it = put(r, "silke")
+    for _ in range(20):
+        r.hand(it.x, it.y, 1.0, 1 / 60)
+    assert it in r.items and it.purr > 0 and r.stats["strokes"] == 1 and r.score == 0
+    assert r.bubble == "NEGLĀSTI, CĒRT!"
+
+
+def test_kettlebell_costs_a_crate():
+    r = playing()
+    put(r, "bumba")
+    r.swing(120, 60, 200, 60)
+    assert r.lives == 2 and r.score == 0 and r.stats["bumbas"] == 1 and r.shake_t > 0
+
+
+def test_kettlebell_left_alone_is_free():
+    r = playing()
+    it = put(r, "bumba", y=core.COUNTER_Y + 10)
+    it.vy = 50
+    r.update(1 / 60)
+    assert r.lives == 3 and not r.items
+
+
+def test_dropped_good_costs_a_crate_and_three_end_the_round():
+    r = playing()
+    for _ in range(3):
+        it = put(r, "maize", y=core.COUNTER_Y + 10)
+        it.vy = 50
+        r.update(1 / 60)
+    assert r.lives == 0 and r.state == "end" and r.end_reason == "lives"
+
+
+def test_two_in_one_swing_is_a_combo():
+    r = playing()
+    put(r, "biete", x=140)
+    put(r, "gurkis", x=180)
+    r.swing(100, 60, 220, 60)
+    assert r.streak == 2 and r.score == 15 + 10 + 20 and r.banner == "DUBULTCIRTIENS!"
+
+
+def test_recipe_makes_a_dish():
+    r = playing()
+    for kind in ("silke", "biete"):
+        put(r, kind)
+        r.swing(120, 60, 200, 60)
+        r.since_cut = 9
+    put(r, "kartupelis", x=core.FOOT_X["left"], y=core.FLOOR_Y, low=True)
+    assert r.kick("left") == 1
+    assert r.dishes == ["silke_kazoka"] and r.score == 35 + 15 + 20 + 150 and r.stats["dishes"] == 1
+
+
+def test_kick_only_reaches_its_own_foot_mark():
+    r = playing()
+    put(r, "arbuzs", x=core.FOOT_X["right"], y=core.FLOOR_Y, low=True)
+    assert r.kick("left") == 0 and r.kick("right") == 1
+    assert r.dishes == ["arbuza_skeles"]
+
+
+def test_round_ends_on_time_with_the_same_score_for_the_same_seed():
+    def run(seed):
+        r = core.Rules(t, rng=random.Random(seed), tuning=dict(lives=999))
+        n = 0
+        while r.state != "done" and n < 60 * 80:
+            r.update(1 / 60)
+            if n % 20 == 0:
+                r.swing(40, 50, 280, 60)
+            n += 1
+        return r
+    a, b = run(5), run(5)
+    assert a.state == "done" and a.end_reason == "time"
+    assert a.score == b.score > 0 and a.detail() == b.detail()
+    assert t(a.rank_key())
+
+
+def test_every_string_the_rules_can_ask_for_exists():
+    keys = ["go", "sign", "pop.purr", "pop.clang", "pop.dropped", "combo.2", "bumba.ouch",
+            "tante.start", "tante.fresh", "tante.dill", "tante.take", "tante.banana", "tante.stroke",
+            "tante.bumba", "tante.end_time", "tante.end_lives"]
+    keys += ["dish." + name for name, _, _ in core.RECIPES] + [k for _, k in core.RANKS]
+    for k in keys:
+        assert t(k)
+    assert t("combo.n", n=3) and t("tante.bill", sum="1 LATS")
+    for name, _, _ in core.RECIPES:
+        assert os.path.exists(os.path.join(HERE, "assets", "hd", name + ".png"))
+    for kind in core.GOODS:
+        assert os.path.exists(os.path.join(HERE, "assets", "hd", kind + ".png"))
+
+
+if __name__ == "__main__":
+    for name, fn in sorted(globals().items()):
+        if name.startswith("test_"):
+            fn()
+            print("ok", name)

@@ -28,9 +28,12 @@ launched through it yet. Each game's rules are tested on their own.
 | Jumta balodis | `games/jumta-balodis` | `cd games/jumta-balodis && python3 -m unittest test_core` |
 | Kanāla pīles | `games/kanala-piles` | `cd games && python3 -m pytest kanala-piles` |
 | Pēdējais tramvajs | `games/pedejais-tramvajs` | `cd games/pedejais-tramvajs && python3 test_rules.py` |
+| Tirgus cirtiens | `games/tirgus-cirtiens` | `cd games/tirgus-cirtiens && python3 test_core.py` |
 | Uz kortočkām | `games/uz-kortockam` | `cd games/uz-kortockam && python3 -m pytest tools` |
 
-Tirgus cirtiens and the example game `paraugs` are not in yet.
+Tirgus cirtiens can already be played with a mouse on its own:
+`pip install pygame-ce && python games/tirgus-cirtiens/play.py`.
+The example game `paraugs` is not in yet.
 
 ## Running (once the engine lands)
 
