@@ -1,0 +1,5 @@
+# Kanāla pīles has one move: lunge a hand toward the camera to grab.
+# The two hands on screen are the engine's hand pointers and need no binding.
+
+[actions.TVER]
+move = "lunge"

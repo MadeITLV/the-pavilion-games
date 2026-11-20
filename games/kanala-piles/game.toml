@@ -1,0 +1,10 @@
+id = "kanala-piles"
+title = "Kanāla pīles"
+cover = "../../covers/kanala-piles.png"
+players = [1]
+rules = 1
+on_lost = "pause"
+practice = ["TVER"]
+
+[score]
+format = "{n} PĪLES"      # game.py overrides this so that one duck reads "1 PĪLE"

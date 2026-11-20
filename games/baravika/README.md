@@ -1,0 +1,31 @@
+# Baravika
+
+The calm one: walk a pine forest, sidestep to line up with a mushroom, squat to pick it.
+An engine plug-in (contract version 1, see `../../engine/README.md`).
+
+## Play
+
+    python engine/run.py --game baravika      # through the shared engine
+    python games/baravika/preview.py          # stand-alone preview, needs only pygame
+
+Keys: Left/Right step a lane, hold Down to squat, hold B for both hands low.
+
+## Rules
+
+- A round is 90 seconds, or ends early when the basket holds 30 mushrooms (GROZS PILNS, +2 jars).
+- Baravika is 1 jar. Gailenes come three to a squat, 0,6 jars. The score is stored in tenths of a jar.
+- Mušmire empties the basket, then for 5 seconds left and right are swapped, the pines sway and the mushrooms have faces.
+- A tārpaina baravika shows a waving worm as it gets close. Picking it scores nothing.
+- Omīte goes for every third to fifth good mushroom. Pick it within a second or she takes it. On the end card she always has one jar more than you.
+- Alnis stands in a lane for 5 to 9 seconds. Nothing can be picked there until it leaves.
+- A boot, a cassette or a 5 santīmi coin sometimes sits in the moss. Worth nothing, listed at the end.
+- Once a round a giant baravika stops the forest. Squat with both hands low, hold on until the bar fills (TURI!), then stand up (CELIES!). Standing early drops it. It is worth 5 jars and a fly agaric cannot take it.
+
+## Files
+
+- `core.py`: the rules, pure Python, no engine imports. All tuning numbers are at the top.
+- `game.py`: the thin engine adapter. `game.toml`, `controls.toml`, `strings.toml`: manifest, moves, Latvian text.
+- `make_assets.py`: redraws the sprites in `assets/`.
+- `test_core.py`: rule checks, run from `games/` with `python3 -m baravika.test_core`.
+- `preview.py`: stand-in runner used until the engine was ready. `--bot --shots DIR` plays a headless round.
+- `screens/`: two screenshots from a self-played round.

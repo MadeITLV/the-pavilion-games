@@ -1,0 +1,70 @@
+"""Rule checks that need no engine:  python -m unittest test_core  (run inside this folder)"""
+import unittest
+
+import core
+from core import Balodis
+
+DT = 1 / 60
+
+
+class Rules(unittest.TestCase):
+    def test_hovers_until_first_flap(self):
+        g = Balodis(seed=1)
+        for _ in range(300):
+            g.update(DT)
+        self.assertEqual(g.state, "play")
+        self.assertEqual(g.metres, 0)
+
+    def test_bigger_flap_lifts_more(self):
+        a, b = Balodis(seed=1), Balodis(seed=1)
+        a.update(DT, flap=0.1)
+        b.update(DT, flap=1.0)
+        self.assertLess(b.vy, a.vy)
+
+    def test_seeds_make_the_pigeon_heavy(self):
+        a, b = Balodis(seed=1), Balodis(seed=1)
+        b.fat = core.FAT_MAX
+        a.update(DT, flap=0.5)
+        b.update(DT, flap=0.5)
+        self.assertLess(a.vy, b.vy)
+
+    def test_glide_slows_the_fall(self):
+        g = Balodis(seed=1)
+        g.update(DT, flap=0.0)
+        for _ in range(60):
+            g.update(DT, glide=1.0)
+        self.assertLessEqual(g.vy, core.GLIDE_FALL + 0.01)
+
+    def test_squat_needs_seeds_and_lightens(self):
+        g = Balodis(seed=1)
+        g.update(DT, flap=0.5)
+        g.update(DT, squat=True)
+        self.assertEqual(len(g.presents), 0)
+        g.fat = 4
+        g.update(DT, squat=True)
+        self.assertEqual((g.fat, len(g.presents)), (1, 1))
+
+    def test_luck_saves_one_hit_and_costs_the_hat(self):
+        g = Balodis(seed=1)
+        g.update(DT, flap=0.5)
+        g.luck = True
+        g.y = core.ROOF_Y
+        g.update(DT)
+        self.assertEqual((g.state, g.ushanka, g.luck), ("play", False, False))
+
+    def test_falling_ends_the_round_with_a_score(self):
+        g = Balodis(seed=1)
+        g.update(DT, flap=0.0)
+        for _ in range(1200):
+            g.update(DT)
+        self.assertTrue(g.finished)
+        self.assertEqual(g.crash_by, "jumts")
+        self.assertEqual(g.score, g.metres + g.seeds * core.SEED_PTS + g.bonus)
+
+    def test_same_seed_same_city(self):
+        a, b = Balodis(seed=7), Balodis(seed=7)
+        self.assertEqual([(q.x, q.top) for q in a.gates], [(q.x, q.top) for q in b.gates])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,15 @@
+# Thresholds are starting values, to be tuned on the real camera.
+
+[actions.TUPIENS]        # the held squat; the game reads its level every tick
+move = "squat"
+on = 0.60
+
+[actions.SVERIES]        # lean for the tram; the game reads the signed value
+move = "lean"
+on = 0.40
+
+[actions.SEKLINA]        # hand to mouth cracks one seed
+move = "hand_to_mouth"
+
+[actions.VICINI]         # wave to shoo the pigeons
+move = "wave"

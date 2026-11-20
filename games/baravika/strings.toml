@@ -1,0 +1,38 @@
+# Baravika: every on-screen string. Latvian, needs a native read.
+
+[b]
+hud_grozs = "GROZS"
+hud_laiks = "LAIKS"
+hud_rekords = "REKORDS"
+hud_tavs = "TAVS REKORDS"
+
+baravika = "BARAVIKA!"
+gailenes = "GAILENES!"
+musmire = "MUŠMIRE! GROZS TUKŠS!"
+tarpaina = "TĀRPAINA!"
+zabaks = "ZĀBAKS"
+kasete = "KASETE"
+santims = "5 SANTĪMI"
+
+zemak = "ZEMĀK!"
+alnis = "ALNIS. PAGAIDI."
+abam_rokam = "ABĀM ROKĀM!"
+turi = "TURI!"
+celies = "CELIES!"
+lenam = "PAR ĀTRU!"
+milzis = "MILZU BARAVIKA!"
+milzis_prom = "PALIKA MEŽĀ."
+grozs_pilns = "GROZS PILNS!"
+
+omite_ai = "AI, AI, AI!"
+omite_eh = "EH!"
+
+beigas_tev = "TEV: {n}"
+beigas_omitei = "OMĪTEI: {n}"
+beigas_atrasts = "MEŽĀ ATRASTS:"
+beigas_milzis = "UN MILZU BARAVIKA!"
+
+[practice]
+JOSLA = "SOLIS SĀŅUS!"
+TUPIES = "PIETUPIES ZEMU!"
+ABAS_ROKAS = "ABAS ROKAS PIE ZEMES!"

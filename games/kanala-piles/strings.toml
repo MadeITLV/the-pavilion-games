@@ -1,0 +1,45 @@
+# Kanāla pīles: every on-screen string, in Latvian. Needs a native read.
+
+[hud]
+laiks = "LAIKS {s}"
+groza = "GROZĀ: {n}"
+rekords = "REKORDS {n}"
+tavs = "TAVS REKORDS {n}"
+gatavs = "GATAVO ROKAS!"
+beigas = "LAIKS BEIDZIES! PĪLES TIEK ATLAISTAS."
+
+[practice]
+TVER = "SNIEDZ ROKU UZ PRIEKŠU UN TVER!"
+
+[banner]
+KER = "ĶER PĪLES!"
+GULBI_NEAIZTIEC = "GULBI NEAIZTIEC!"
+ZELTA_PILE = "ZELTA PĪLE!"
+MAIZE = "VECMĀMIŅA MET MAIZI!"
+
+[float]
+NOKERTA = "PĒK! +{points}"
+ATRA = "ĀTRĀ! +{points}"
+ZELTA = "ZELTA! +{points}"
+GUMIJA = "PĪKST! GUMIJAS PĪLE"
+BATONS = "TAS IR BATONS"
+SODS = "SODS! -{lost}"
+SSS = "ŠŠŠ!"
+PLUNKS = "PLUNKŠ!"
+HA = "HA HA"
+AIZBEGA = "PĪLE AIZBĒGA!"
+GROZS_1 = "GROZS: MAN IR SMAGI"
+GROZS_2 = "GROZS: TE KĀDS KNĀBJ"
+GROZS_3 = "GROZS: ES NEESMU BŪRIS"
+GROZS_4 = "GROZS: KĀPĒC ES?"
+
+[verdict]
+SPRIEDUMS_0 = "NOĶERTAS 0 PĪLES."
+SPRIEDUMS_0_B = "PĪLES IR SAJŪSMĀ."
+SPRIEDUMS_1 = "NOĶERTA {n} PĪLE."
+SPRIEDUMS_1_B = "PĪLE NAV APMIERINĀTA."
+SPRIEDUMS_N = "NOĶERTAS {n} PĪLES."
+SPRIEDUMS_N_B = "PĪLES NAV APMIERINĀTAS."
+sodi = "GULBJA SODI: {k}"
+viltvarzi = "NOĶERTI VILTVĀRŽI: {k}"
+aizbegusas = "AIZBĒGUŠAS NO GROZA: {k}"

@@ -1,0 +1,12 @@
+# Jumta balodis: three actions. Numbers are starting values for the real camera.
+
+[actions.VICINI]        # flap both arms: a bigger flap lifts more (event strength 0..1)
+move = "flap"
+
+[actions.PLANE]         # arms held out flat: glide, read as a level every tick
+move = "arms_out"
+on = 0.6
+
+[actions.TUPIES]        # a quick squat drops a "present"
+move = "squat"
+on = 0.45

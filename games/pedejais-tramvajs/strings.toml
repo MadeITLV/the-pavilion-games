@@ -1,0 +1,28 @@
+# Pēdējais tramvajs: every on-screen string. Keys match rules.T.
+[s]
+score = "PUNKTI"
+record = "REKORDS"
+best = "TAVS REKORDS"
+stop = "PIETURA"
+jump = "LEC!"
+squat = "TUPIES!"
+hold = "TURI!"
+gone = "TRAMVAJS AIZBRAUCA"
+boarded = "TU ESI TRAMVAJĀ!"
+thrown = "ZAĶIS! ĀRĀ!"
+bonus = "PRĒMIJA +250"
+c_ticket = "BIĻETI, LŪDZU!"
+c_faster = "ĀTRĀK!"
+c_careful = "UZMANĪGĀK!"
+c_doors = "UZMANĪBU, DURVIS AIZVERAS"
+c_never = "NĀKAMĀ PIETURA: NEKAD"
+c_almost = "GANDRĪZ!"
+c_bye = "ATĀ!"
+r_walker = "KĀJĀMGĀJĒJS"
+r_hare = "ZAĶIS"
+r_fast = "ĀTRAIS ZAĶIS"
+r_dodger = "BEZBIĻETNIEKS"
+
+[practice]
+LEC = "LEC!"
+TUPIES = "PIETUPIES!"

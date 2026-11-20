@@ -1,0 +1,15 @@
+# Baravika: action names bound to the engine's move library.
+# Numbers are starting values, to be set on the tuning screen with a real body.
+
+[actions.JOSLA]        # inp.value: -1 left, 0 middle, 1 right
+move = "lane"
+
+[actions.TUPIES]       # inp.level: squat depth. A pick needs 0.45
+move = "squat"
+on = 0.45
+
+[actions.ABAS_ROKAS]   # inp.level: both wrists near the ankles, for the giant bolete
+move = "hands_low"
+
+[actions.CELIES]
+move = "stand"

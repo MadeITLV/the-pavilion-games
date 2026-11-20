@@ -1,0 +1,10 @@
+id = "jumta-balodis"
+title = "Jumta balodis"
+cover = "../../covers/jumta-balodis.png"
+players = [1]
+rules = 1
+on_lost = "pause"
+practice = ["VICINI", "PLANE"]
+
+[score]
+format = "{n}"

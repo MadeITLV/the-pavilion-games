@@ -1,0 +1,522 @@
+"""Uz kortočkām: hold the squat by the Central Market and crack sunflower seeds.
+
+This file is the only one that knows the engine. The rules live in rules.py.
+The longer the squat is held, the stranger the market gets (rules.Round.stage).
+"""
+import math
+
+import pygame
+
+from rbg import Game, Result
+
+from . import rules
+from .rules import Round
+
+GROUND = 150          # lo y of the pavement line the player squats on
+PX = 160              # lo x of the player
+BAG_X = 204           # the paper cone of seeds
+PILE_X = 106          # the pile of shells
+RANK_KEYS = [k for _, k in rules.RANKS]
+
+
+def lerp(a, b, t):
+    return a + (b - a) * t
+
+
+class UzKortockam(Game):
+
+    # ------------------------------------------------------------ round ----
+    def start(self, ctx):
+        self.ctx = ctx
+        self.round = Round(ctx.seed)
+        self.round.rng = ctx.rng
+        self.clock = 0.0             # runs always, for idle animation
+        self.depth = 0.0
+        self.lean = 0.0
+        self.banner = ("say.GATAVS", 1e9, ctx.pal.plaster)
+        self.hand = 0.0              # seconds left of the hand-to-mouth pose
+        self.wave = 0.0              # seconds left of the wave pose
+        self.flash = 0.0             # screen shake after losing a stripe
+        self.end_wait = None
+        self.bits = []               # flying shells and peeled stripes
+        self.tram_high = False
+        self.last_event = None
+
+    def update(self, dt, inp):
+        r = self.round
+        self.clock += dt
+        self.depth = max(0.0, min(1.0, inp.level("TUPIENS")))
+        self.lean = max(-1.0, min(1.0, inp.value("SVERIES")))
+        events = set()
+        if inp.fired("SEKLINA"):
+            events.add("SEKLINA")
+            self.hand = 0.22
+        if inp.fired("VICINI") or inp.down("VICINI"):
+            events.add("VICINI")
+            self.wave = 0.6
+        self.hand = max(0.0, self.hand - dt)
+        self.wave = max(0.0, self.wave - dt)
+        self.flash = max(0.0, self.flash - dt)
+        self._move_bits(dt)
+
+        if self.end_wait is not None:            # a beat on KĀJAS PADEVĀS
+            self.end_wait -= dt
+            if self.end_wait <= 0:
+                res = r.result()
+                return Result(res["score"],
+                              detail={"seeds": res["seeds"], "seconds": res["seconds"]},
+                              title=self.ctx.t("rank." + res["rank"]))
+            return None
+
+        seeds_before = r.seeds
+        was_excused = r.excused > 0
+        r.update(dt, self.depth, self.lean, events)
+
+        if r.event is not None and r.event is not self.last_event:
+            # A new event has begun. Later on, some trams take the high road.
+            self.tram_high = r.stage == 3 and self.ctx.rng.random() < 0.5
+        self.last_event = r.event
+
+        for key in r.messages:
+            self._say(key)
+        if was_excused and r.excused == 0 and r.event is None and self.depth < rules.LINE:
+            self._banner("say.ATPAKAL", 1.2, self.ctx.pal.amber)
+        if "KRAKS" in r.sounds:
+            self.ctx.sound("blip")
+            self._spit_shell()
+        if "SVITRA" in r.sounds:
+            self.ctx.sound("miss")
+            self.flash = 0.35
+            self._peel_stripe()
+        if "SPARNI" in r.sounds:
+            self.ctx.sound("jump")
+        if "KNABIS" in r.sounds:
+            self.ctx.sound("hit", 0.5)
+        if r.seeds >= seeds_before + rules.BABUSHKA_BONUS:
+            self.ctx.sound("coin")
+
+        if r.over:
+            self.ctx.sound("lose")
+            self.end_wait = 2.2
+        return None
+
+    # --------------------------------------------------------- messages ----
+    def _banner(self, key, seconds, color):
+        self.banner = (key, seconds, color)
+
+    def _say(self, key):
+        pal = self.ctx.pal
+        r = self.round
+        if key == "TRAMVAJS":
+            key = "TRAMVAJS_R" if r.event["side"] > 0 else "TRAMVAJS_L"
+            self.ctx.sound("blip")
+            return self._banner("say." + key, 4.0, pal.amber)
+        if key == "BALOZI":
+            if r.stage == 3:
+                key = "BALOZI_MAKSA"
+            return self._banner("say." + key, 6.0, pal.amber)
+        if key == "VECMAMINA":
+            return self._banner("say." + key, 5.0, pal.amber)
+        good = key in ("AIZIET", "NOTUREJIES", "PIEKLAJIGI", "PROM")
+        long = 2.2 if key == "KAJAS_PADEVAS" else 1.3
+        if key == "KAJAS_PADEVAS" or not (self.banner[0] == "say.KAJAS_PADEVAS"):
+            self._banner("say." + key, long, pal.verdigris if good else pal.carmine)
+
+    # -------------------------------------------------------- particles ----
+    def _spit_shell(self):
+        rng = self.ctx.rng
+        hx, hy = PX + 2, GROUND - self._hip_height() - 26
+        for _ in range(2):
+            self.bits.append({"img": "shell.png", "x": hx, "y": hy, "vx": rng.uniform(-70, -25),
+                              "vy": rng.uniform(-60, -20), "g": 260, "a": rng.uniform(0, 360),
+                              "spin": rng.uniform(-500, 500), "life": 1.2, "floor": GROUND + 4})
+
+    def _peel_stripe(self):
+        rng = self.ctx.rng
+        self.bits.append({"img": None, "x": PX - 12, "y": GROUND - 26, "vx": rng.uniform(-25, 25),
+                          "vy": -34, "g": 12, "a": 20, "spin": 220, "life": 2.0, "floor": 999})
+
+    def _move_bits(self, dt):
+        for b in self.bits:
+            b["life"] -= dt
+            b["vy"] += b["g"] * dt
+            b["x"] += b["vx"] * dt
+            b["y"] += b["vy"] * dt
+            b["a"] += b["spin"] * dt
+            if b["y"] > b["floor"]:
+                b["y"], b["vx"], b["vy"], b["spin"] = b["floor"], 0, 0, 0
+        self.bits = [b for b in self.bits if b["life"] > 0]
+
+    # ============================================================ draw ====
+    def draw(self, g):
+        r = self.round
+        pal = g.pal
+        ev = r.event
+        if self.flash > 0:
+            g.shake(int(math.sin(self.clock * 90) * 3), 0)
+        elif ev and ev["kind"] == "TRAMVAJS" and ev["state"] == "LIVE" and not self.tram_high:
+            g.shake(0, int(math.sin(self.clock * 60) * 1.5))
+
+        self._backdrop(g)
+        if ev and ev["kind"] == "TRAMVAJS":
+            self._tram(g, ev)
+        self._pile(g)
+
+        if ev and ev["kind"] == "VECMAMINA":
+            self._babushka(g, ev, back=True)       # only the wardrobe goes behind you
+        g.sprite(self.ctx.image("tuta.png"), BAG_X, GROUND + 5, anchor="midbottom")
+        if r.stage >= 2 or r.over:
+            self._copycat(g)
+        self._player(g)
+        if ev and ev["kind"] == "BALOZI":
+            self._pigeons(g, ev)
+        if ev and ev["kind"] == "VECMAMINA":
+            self._babushka(g, ev)
+        self._bits(g)
+        self._hud(g)
+
+    # ---------------------------------------------------------- backdrop --
+    def _backdrop(self, g):
+        lo, pal = g.lo, g.pal
+        late = self.round.stage == 3
+        lo.fill(pal.dark(pal.daugava, 0.25) if late else pal.daugava)
+        if late:                                   # the sky gives up too
+            for i in range(14):
+                x = (i * 53 + int(self.clock * 6)) % 320
+                y = 6 + (i * 37) % 60
+                lo.set_at((x, y), pal.plaster)
+                if i % 4 == 0:
+                    g.sprite(self.ctx.image("seed.png"), x, y + 8, h=5, angle=(self.clock * 40 + i * 50) % 360,
+                             alpha=170)
+        # a panel block on the left
+        pygame.draw.rect(lo, pal.concrete, (0, 44, 74, 90))
+        pygame.draw.rect(lo, pal.plaster, (0, 42, 76, 3))
+        for row in range(6):
+            for col in range(5):
+                lit = (row * 5 + col * 3 + row * col) % 4 == 0
+                pygame.draw.rect(lo, pal.amber if lit else pal.balsam, (5 + col * 14, 50 + row * 14, 8, 8))
+        # the market pavilions: big arched hangars
+        for i, x0 in enumerate((84, 164, 244)):
+            body = pal.verdigris if i != 1 else pal.dark(pal.verdigris, 0.12)
+            pygame.draw.ellipse(lo, pal.balsam, (x0 - 1, 51, 82, 98))
+            pygame.draw.ellipse(lo, body, (x0, 52, 80, 96))
+            pygame.draw.rect(lo, body, (x0, 100, 80, 34))
+            pygame.draw.ellipse(lo, pal.balsam, (x0 + 24, 64, 32, 46))
+            pygame.draw.ellipse(lo, pal.amber if i == 1 else pal.plaster, (x0 + 26, 66, 28, 42))
+            for k in range(1, 4):
+                pygame.draw.line(lo, pal.balsam, (x0 + 26 + k * 7, 68), (x0 + 26 + k * 7, 106))
+            pygame.draw.line(lo, pal.balsam, (x0 + 26, 88), (x0 + 53, 88))
+            pygame.draw.rect(lo, pal.carmine, (x0 + 8, 108, 64, 5))
+            pygame.draw.rect(lo, pal.balsam, (x0 + 30, 114, 20, 20))
+        # street: rails behind, pavement in front
+        pygame.draw.rect(lo, pal.dark(pal.concrete, 0.45), (0, 134, 320, 10))
+        pygame.draw.line(lo, pal.concrete, (0, 137), (320, 137))
+        pygame.draw.line(lo, pal.concrete, (0, 141), (320, 141))
+        pygame.draw.rect(lo, pal.balsam, (0, 144, 320, 36))
+        for x in range(-10, 330, 28):
+            pygame.draw.line(lo, pal.dark(pal.daugava, 0.2), (x, 144), (x - 12, 180))
+        for y in (156, 170):
+            pygame.draw.line(lo, pal.dark(pal.daugava, 0.2), (0, y), (320, y))
+
+    def _tram(self, g, ev):
+        lo, pal = g.lo, g.pal
+        w = 150
+        if ev["state"] == "WARN":
+            # an arrow showing which way to lean
+            if int(self.clock * 6) % 2 == 0:
+                s = ev["side"]
+                cx = 160 + s * 60
+                pygame.draw.polygon(lo, pal.amber, [(cx - s * 8, 54), (cx + s * 8, 64), (cx - s * 8, 74)])
+            return
+        p = ev["t"] / rules.WINDOW["TRAMVAJS"]
+        s = ev["side"]
+        x = int(lerp(-w - 10, 330, p)) if s > 0 else int(lerp(330, -w - 10, p))
+        y = 14 + int(math.sin(self.clock * 4) * 4) if self.tram_high else 98
+        pygame.draw.rect(lo, pal.balsam, (x - 1, y - 1, w + 2, 38))
+        pygame.draw.rect(lo, pal.plaster, (x, y, w, 16))
+        pygame.draw.rect(lo, pal.tram, (x, y + 16, w, 20))
+        pygame.draw.rect(lo, pal.amber, (x, y + 15, w, 2))
+        for i in range(7):
+            pygame.draw.rect(lo, pal.balsam, (x + 6 + i * 20, y + 4, 15, 10))
+            pygame.draw.rect(lo, pal.lite(pal.tram, 0.5), (x + 7 + i * 20, y + 5, 13, 8))
+        for dx in (16, w - 30):
+            pygame.draw.rect(lo, pal.balsam, (x + dx, y + 36, 14, 4))
+        if not self.tram_high:
+            pygame.draw.line(lo, pal.balsam, (x + w // 2 - 8, y - 1), (x + w // 2, y - 12))
+            pygame.draw.line(lo, pal.balsam, (x + w // 2 + 8, y - 1), (x + w // 2, y - 12))
+            pygame.draw.line(lo, pal.balsam, (0, y - 12), (320, y - 12))
+        if ev["stage"] == 3:                       # the driver is a cat now
+            front = x + w - 14 if s > 0 else x + 14
+            g.sprite(self.ctx.image("cat.png"), front, y + 9, h=12, flip=s < 0)
+        if self.tram_high:                         # little wings, obviously
+            for dx in (30, w - 30):
+                up = int(math.sin(self.clock * 18) * 6)
+                pygame.draw.polygon(lo, pal.plaster, [(x + dx - 8, y), (x + dx + 8, y), (x + dx, y - 10 - up)])
+
+    def _pile(self, g):
+        """The shell pile grows with every seed and ends up taller than the market."""
+        lo, pal = g.lo, g.pal
+        n = self.round.seeds
+        if n <= 0:
+            return
+        h = min(128.0, 3.0 + n * 1.25)
+        half = 8 + h * 0.34
+        base = GROUND + 8
+        pts = [(PILE_X - half, base), (PILE_X - half * 0.45, base - h * 0.72), (PILE_X, base - h),
+               (PILE_X + half * 0.5, base - h * 0.66), (PILE_X + half, base)]
+        pygame.draw.polygon(lo, pal.balsam, [(x, y - 1) for x, y in pts])
+        pygame.draw.polygon(lo, pal.dark(pal.plaster, 0.2), pts)
+        for i in range(int(h * 1.6)):              # speckles, fixed per position
+            fy = ((i * 37) % 100) / 100.0
+            fx = (((i * 61) % 100) / 100.0 - 0.5) * 2 * (1 - fy) * 0.8
+            col = pal.plaster if i % 3 else pal.concrete
+            lo.set_at((int(PILE_X + fx * half), int(base - 1 - fy * h * 0.92)), col)
+        if h > 88:                                 # higher than the pavilions: plant the flag
+            g.sprite(self.ctx.image("flag.png"), PILE_X + 3, base - h + 1, anchor="midbottom")
+
+    # ------------------------------------------------------------ people --
+    def _hip_height(self):
+        return lerp(31.0, 9.0, self.depth)
+
+    def _player(self, g):
+        """Drawn straight onto the hd layer so the squat follows the real depth."""
+        pal, s = g.pal, g.scale
+        hd = g.hd
+        suit, skin, out = pal.daugava, (236, 200, 170), pal.balsam
+        stripes = self.round.stripes
+        hip_h = self._hip_height()
+        lean = self.lean * 0.42                    # radians
+        if self.round.over:
+            hip_h, lean = 3.0, 0.0                 # sat down on the pavement
+
+        def P(x, y):
+            return (int(x * s), int(y * s))
+
+        def limb(a, b, w, col=suit, striped=True):
+            pygame.draw.line(hd, out, P(*a), P(*b), int((w + 1.0) * s))
+            pygame.draw.circle(hd, out, P(*a), int((w + 1.0) * s / 2))
+            pygame.draw.circle(hd, out, P(*b), int((w + 1.0) * s / 2))
+            pygame.draw.line(hd, col, P(*a), P(*b), int(w * s))
+            pygame.draw.circle(hd, col, P(*a), int(w * s / 2))
+            pygame.draw.circle(hd, col, P(*b), int(w * s / 2))
+            if striped and stripes > 0:
+                dx, dy = b[0] - a[0], b[1] - a[1]
+                ln = math.hypot(dx, dy) or 1.0
+                nx, ny = -dy / ln, dx / ln
+                for i in range(stripes):
+                    o = (i - (stripes - 1) / 2) * 1.05
+                    pygame.draw.line(hd, pal.plaster, P(a[0] + nx * o, a[1] + ny * o),
+                                     P(b[0] + nx * o, b[1] + ny * o), max(1, int(0.4 * s)))
+
+        def knee(hip, foot, side):
+            L = 16.5
+            dx, dy = foot[0] - hip[0], foot[1] - hip[1]
+            d = min(math.hypot(dx, dy), 2 * L - 0.01)
+            mx, my = hip[0] + dx / 2, hip[1] + dy / 2
+            off = math.sqrt(max(0.0, L * L - d * d / 4))
+            return (mx + side * off, my - off * 0.12)
+
+        hip = (PX + math.sin(lean) * 4, GROUND - hip_h)
+        shoulder_c = (hip[0] + math.sin(lean) * 19, hip[1] - math.cos(lean) * 19)
+        head = (shoulder_c[0] + math.sin(lean) * 9, shoulder_c[1] - math.cos(lean) * 9)
+
+        # shadow
+        sh = pygame.Surface((int(44 * s), int(8 * s)), pygame.SRCALPHA)
+        pygame.draw.ellipse(sh, (0, 0, 0, 90), sh.get_rect())
+        hd.blit(sh, (int((PX - 22) * s), int((GROUND - 1) * s)))
+
+        knees = {}
+        for side in (-1, 1):
+            foot = (PX + side * 9, GROUND)
+            hp = (hip[0] + side * 4, hip[1])
+            if self.round.over:
+                kn = (PX + side * 16, GROUND - 9)
+                foot = (PX + side * 24, GROUND + 1)
+            else:
+                kn = knee(hp, foot, side)
+            knees[side] = kn
+            limb(kn, foot, 5.2)
+            limb(hp, kn, 6.0)
+            pygame.draw.ellipse(hd, out, (int((foot[0] - 5.5) * s), int((foot[1] - 2.5) * s), int(11 * s), int(5.5 * s)))
+            pygame.draw.ellipse(hd, pal.plaster,
+                                (int((foot[0] - 4.8) * s), int((foot[1] - 1.9) * s), int(9.6 * s), int(4.2 * s)))
+
+        # torso
+        tx, ty = math.sin(lean), -math.cos(lean)
+        nx, ny = -ty, tx
+        quad = [(hip[0] - nx * 7, hip[1] - ny * 7), (hip[0] + nx * 7, hip[1] + ny * 7),
+                (shoulder_c[0] + nx * 8.5, shoulder_c[1] + ny * 8.5),
+                (shoulder_c[0] - nx * 8.5, shoulder_c[1] - ny * 8.5)]
+        pygame.draw.polygon(hd, out, [P(*p) for p in quad])
+        pygame.draw.lines(hd, out, True, [P(*p) for p in quad], int(1.6 * s))
+        inner = [(lerp(p[0], (hip[0] + shoulder_c[0]) / 2, 0.08), lerp(p[1], (hip[1] + shoulder_c[1]) / 2, 0.08))
+                 for p in quad]
+        pygame.draw.polygon(hd, suit, [P(*p) for p in inner])
+        pygame.draw.line(hd, pal.lite(suit, 0.45), P(*shoulder_c), P(*hip), max(1, int(0.5 * s)))   # zip
+
+        # arms
+        for side in (-1, 1):
+            sh_pt = (shoulder_c[0] + nx * 8 * side, shoulder_c[1] + ny * 8 * side)
+            if side == 1 and self.hand > 0:                       # seed to the mouth
+                elbow = (sh_pt[0] + 6, sh_pt[1] + 4)
+                hand = (head[0] + 3, head[1] + 4)
+            elif side == -1 and self.wave > 0:                    # shoo
+                sw = math.sin(self.clock * 22) * 7
+                elbow = (sh_pt[0] - 7, sh_pt[1] - 5)
+                hand = (elbow[0] - 3 + sw, elbow[1] - 12)
+            elif self.round.over:
+                elbow = (sh_pt[0] + side * 5, sh_pt[1] + 9)
+                hand = (elbow[0] + side * 4, GROUND - 2)
+            else:                                                 # resting on the knees
+                kn = knees[side]
+                hand = (kn[0] - side * 1, kn[1] - 3)
+                elbow = ((sh_pt[0] + hand[0]) / 2 + side * 4, (sh_pt[1] + hand[1]) / 2 + 2)
+            limb(sh_pt, elbow, 4.6)
+            limb(elbow, hand, 4.2)
+            pygame.draw.circle(hd, out, P(*hand), int(3.2 * s))
+            pygame.draw.circle(hd, skin, P(*hand), int(2.6 * s))
+
+        # head with a flat cap
+        pygame.draw.circle(hd, out, P(*head), int(8.3 * s))
+        pygame.draw.circle(hd, skin, P(*head), int(7.6 * s))
+        cap = pygame.Rect(int((head[0] - 8) * s), int((head[1] - 9) * s), int(16 * s), int(8 * s))
+        pygame.draw.ellipse(hd, out, cap.inflate(int(1.2 * s), int(1.2 * s)))
+        pygame.draw.ellipse(hd, pal.concrete, cap)
+        pygame.draw.rect(hd, out, (int((head[0] - 8.6) * s), int((head[1] - 4.2) * s), int(17.2 * s), int(1.6 * s)))
+        tired = self.round.over or self.round.up_timer > 0.5
+        for side in (-1, 1):
+            ex, ey = head[0] + side * 2.8, head[1] - 0.6
+            if tired:
+                pygame.draw.line(hd, out, P(ex - 1.2, ey - 1), P(ex + 1.2, ey + 1), max(1, int(0.5 * s)))
+                pygame.draw.line(hd, out, P(ex - 1.2, ey + 1), P(ex + 1.2, ey - 1), max(1, int(0.5 * s)))
+            else:
+                pygame.draw.circle(hd, out, P(ex, ey), int(0.9 * s))
+            pygame.draw.ellipse(hd, (226, 140, 130), (int((ex + side * 1.4 - 1.2) * s), int((ey + 2.0) * s),
+                                                      int(2.4 * s), int(1.4 * s)))
+        if self.hand > 0:
+            pygame.draw.circle(hd, out, P(head[0], head[1] + 3.6), int(1.1 * s))
+        else:
+            pygame.draw.arc(hd, out, (int((head[0] - 2) * s), int((head[1] + 1.2) * s), int(4 * s), int(3 * s)),
+                            math.pi, 2 * math.pi, max(1, int(0.5 * s)))
+
+    def _copycat(self, g):
+        """The pigeon in a tracksuit squats beside you and copies your squat."""
+        x = 238
+        up = (1.0 - self.depth) * 7.0
+        angle = 0
+        if self.round.over:
+            up = 0
+            if self.round.t >= rules.RANKS[-1][0]:
+                angle = -35                           # it bows to a legend
+        bob = math.sin(self.clock * 3) * 0.6
+        g.sprite(self.ctx.image("pigeon_suit.png"), x, GROUND + 5 - up + bob, anchor="midbottom", flip=True,
+                 angle=angle)
+
+    def _pigeons(self, g, ev):
+        late = ev["stage"] == 3
+        n = {1: 2, 2: 3, 3: 4}[ev["stage"]]
+        img = self.ctx.image("pigeon.png")
+        for i in range(n):
+            peck = math.sin(self.clock * 9 + i * 1.7) > 0.3
+            if late:                                   # an orderly queue, coins ready
+                x = BAG_X + 18 + i * 17
+                y = GROUND + 9
+                g.sprite(img, x, y, anchor="midbottom", flip=True)
+                g.sprite(self.ctx.image("coin.png"), x - 9, y - 9 + math.sin(self.clock * 6 + i) * 1.5)
+            else:
+                x = BAG_X + (-12, 12, 0)[i]
+                y = GROUND + (8, 9, -8)[i]
+                g.sprite(img, x, y, anchor="midbottom", flip=x > BAG_X, angle=(-18 if x <= BAG_X else 18) * peck)
+
+    def _babushka(self, g, ev, back=False):
+        total = rules.WARN["VECMAMINA"] + rules.WINDOW["VECMAMINA"]
+        t = ev["t"] + (rules.WARN["VECMAMINA"] if ev["state"] == "LIVE" else 0.0)
+        p = t / total
+        s = ev["side"]
+        x = lerp(-40, 360, p) if s > 0 else lerp(360, -40, p)
+        cargo = ev["cargo"]
+        skating = cargo == "SKRITULSLIDAS"
+        bob = 0.0 if skating else abs(math.sin(self.clock * 7)) * 2.0
+        y = GROUND + 22 - bob
+        flip = s < 0
+        img = self.ctx.image
+        if back != (cargo in ("SKAPIS", "SKRITULSLIDAS")) and back:
+            return
+        if back:                                       # the wardrobe goes on her back
+            g.sprite(img("skapis.png"), x - s * 18, y - 3, h=74, anchor="midbottom", angle=s * 7)
+            return
+        if skating:
+            g.sprite(img("skates.png"), x, y + 4, h=7, anchor="midbottom", flip=flip)
+        g.sprite(img("babushka.png"), x, y, h=62, anchor="midbottom", flip=flip)
+        if cargo == "TIKLINS":
+            g.sprite(img("tiklins.png"), x + s * 10, y - 3, h=24, anchor="midbottom")
+        elif cargo == "KARPA":
+            g.sprite(img("karpa.png"), x + s * 8, y - 30 + math.sin(self.clock * 14) * 1.0, flip=flip,
+                     angle=math.sin(self.clock * 14) * 5)
+        elif cargo == "PAKLAJS":
+            g.sprite(img("paklajs.png"), x, y - 46, h=12, angle=s * 12)
+
+    def _bits(self, g):
+        pal, s = g.pal, g.scale
+        for b in self.bits:
+            alpha = int(255 * min(1.0, b["life"] / 0.4))
+            if b["img"]:
+                g.sprite(self.ctx.image(b["img"]), b["x"], b["y"], angle=b["a"], alpha=alpha)
+            else:                                      # a peeled stripe fluttering off
+                strip = pygame.Surface((int(14 * s), int(1.2 * s)), pygame.SRCALPHA)
+                strip.fill((*pal.plaster, alpha))
+                strip = pygame.transform.rotate(strip, b["a"])
+                g.hd.blit(strip, strip.get_rect(center=(int(b["x"] * s), int(b["y"] * s))))
+
+    # --------------------------------------------------------------- hud --
+    def _hud(self, g):
+        r, pal, lo, t = self.round, g.pal, g.lo, self.ctx.t
+        pygame.draw.rect(lo, pal.balsam, (0, 0, 320, 16))
+        g.sprite(self.ctx.image("seed.png"), 8, 8, h=11)
+        g.text(t("hud.seeds", n=r.seeds), 16, 2, pal.amber)
+        g.text(t("hud.time", s=int(r.t)), 160, 2, pal.plaster, align="center")
+        if self.ctx.record:
+            g.text(t("hud.record", n=self.ctx.format_score(self.ctx.record)), 262, 2, pal.concrete, align="right")
+        for i in range(rules.STRIPES):                 # the stripes left on the tracksuit
+            col = pal.plaster if i < r.stripes else pal.dark(pal.concrete, 0.5)
+            pygame.draw.rect(lo, pal.daugava, (272 + i * 11, 2, 9, 12))
+            pygame.draw.rect(lo, col, (275 + i * 11, 3, 3, 10))
+
+        # squat gauge: how low you are against the line
+        gx, gy, gh = 8, 30, 96
+        pygame.draw.rect(lo, pal.balsam, (gx - 2, gy - 2, 12, gh + 4))
+        pygame.draw.rect(lo, pal.dark(pal.concrete, 0.4), (gx, gy, 8, gh))
+        line_y = gy + int(gh * rules.LINE)
+        ok = self.depth >= rules.LINE or r.excused > 0
+        my = gy + int((gh - 6) * self.depth)
+        pygame.draw.rect(lo, pal.verdigris if ok else pal.carmine, (gx, my, 8, 6))
+        pygame.draw.line(lo, pal.amber, (gx - 3, line_y), (gx + 28, line_y))
+        g.text(t("hud.line"), gx + 12, line_y - 12, pal.amber)
+        if r.up_timer > 0 and not r.over:               # the stripe is about to go
+            frac = min(1.0, r.up_timer / rules.UP_GRACE)
+            pygame.draw.rect(lo, pal.carmine, (gx - 2, gy + gh + 4, int(12 * frac), 3))
+
+        # the tram's lean meter
+        ev = r.event
+        if ev and ev["kind"] == "TRAMVAJS" and ev["state"] == "LIVE":
+            frac = min(1.0, ev["held"] / rules.LEAN_HOLD)
+            pygame.draw.rect(lo, pal.balsam, (110, 46, 100, 7))
+            pygame.draw.rect(lo, pal.verdigris if frac >= 1 else pal.amber, (111, 47, int(98 * frac), 5))
+
+        key, left, color = self.banner
+        if r.phase == "GATAVS":
+            key, left, color = "say.GATAVS", 1.0, pal.plaster
+        elif ev is None and key in ("say.TRAMVAJS_L", "say.TRAMVAJS_R", "say.VECMAMINA", "say.BALOZI",
+                                    "say.BALOZI_MAKSA"):
+            left = 0
+        if left > 0:
+            if key != "say.GATAVS" or int(self.clock * 2) % 2 == 0:
+                big = 2 if g.text_width(t(key), 2) <= 300 else 1
+                g.text(t(key), 160, 22 if big == 2 else 28, color, scale=big, align="center", shadow=pal.balsam)
+            if r.phase != "GATAVS":
+                self.banner = (key, left - 1 / 60, color)
+        if r.over:
+            res = r.result()
+            g.text(t("say.SUMMA", seeds=res["seeds"], seconds=res["seconds"]), 160, 50, pal.plaster,
+                   align="center", shadow=pal.balsam)
+            g.text(t("rank." + res["rank"]), 160, 64, pal.amber, align="center", shadow=pal.balsam)

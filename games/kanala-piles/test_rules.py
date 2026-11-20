@@ -1,0 +1,99 @@
+"""Desk tests for the rules. Run from the games folder: python3 -m pytest kanala-piles"""
+import importlib.util, os, sys
+
+_spec = importlib.util.spec_from_file_location("kp_rules", os.path.join(os.path.dirname(__file__), "rules.py"))
+rules = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(rules)
+Round, Swimmer = rules.Round, rules.Swimmer
+
+
+def playing(seed=1):
+    r = Round(seed)
+    r.update(rules.COUNTDOWN + 0.01)
+    assert r.phase == "SPELE"
+    r.swimmers.clear()
+    r._spawn = r._swan = 999
+    r._gold_at = r._bread_at = None
+    return r
+
+
+def put(r, kind, x=600, y=345):
+    s = Swimmer(kind, x, y, 100)
+    r.swimmers.append(s)
+    return s
+
+
+def lunge(r, x=600, y=345, hand="R"):
+    r.update(1 / 60, {hand: (x, y)}, {hand})
+
+
+def test_duck_goes_in_the_basket():
+    r = playing(); put(r, "PILE"); lunge(r)
+    assert r.score == 1 and r.caught == 1 and not r.swimmers
+
+
+def test_fast_duck_counts_as_two_and_gold_as_five():
+    r = playing(); put(r, "ATRA"); lunge(r)
+    assert r.score == 2
+    put(r, "ZELTA"); lunge(r, hand="L")
+    assert r.score == 7
+
+
+def test_same_hand_must_rest_between_grabs():
+    r = playing(); put(r, "PILE"); put(r, "PILE", x=620)
+    lunge(r); lunge(r)
+    assert r.score == 1
+    lunge(r, hand="L")
+    assert r.score == 2
+
+
+def test_miss_splashes_and_scatters_nearby_ducks_only():
+    r = playing(); near = put(r, "PILE", x=700); far = put(r, "PILE", x=1200)
+    lunge(r, x=500)
+    assert r.misses == 1 and r.splashes and near.scared > 0 and far.scared == 0 and r.score == 0
+
+
+def test_swan_fines_one_duck_and_stays():
+    r = playing(); put(r, "PILE"); lunge(r)
+    swan = put(r, "GULBIS"); lunge(r, hand="L")
+    assert r.score == 0 and r.fines == 1 and swan in r.swimmers
+    r.grab["L"] = 0; lunge(r, x=swan.x, hand="L")
+    assert r.score == 0 and r.fines == 2          # never below zero
+
+
+def test_impostors_score_nothing():
+    r = playing(); put(r, "GUMIJA"); lunge(r)
+    put(r, "BATONS"); lunge(r, hand="L")
+    assert r.score == 0 and r.fooled == 2 and r.caught == 0
+
+
+def test_basket_leaks_when_you_rest():
+    r = playing(); put(r, "ATRA"); lunge(r)
+    for _ in range(int((rules.LEAK_AFTER + rules.LEAK_EVERY + 0.5) * 60)):
+        r.update(1 / 60)
+    assert r.score == 1 and r.escaped == 1
+
+
+def test_round_ends_and_reports():
+    r = Round(3)
+    for _ in range(int((rules.COUNTDOWN + rules.ROUND + rules.VERDICT + 1) * 60)):
+        r.update(1 / 60)
+        if r.done:
+            break
+    assert r.done and r.result()["score"] == 0 and r.verdict_key() == "SPRIEDUMS_0"
+
+
+def test_verdict_grammar():
+    r = Round()
+    for n, key in ((1, "SPRIEDUMS_1"), (2, "SPRIEDUMS_N"), (11, "SPRIEDUMS_N"), (21, "SPRIEDUMS_1")):
+        r.score = n
+        assert r.verdict_key() == key
+
+
+def test_a_full_round_has_everything_in_it():
+    r = Round(5); kinds = set(); bread = False
+    while not r.done:
+        r.update(1 / 60)
+        kinds |= {s.kind for s in r.swimmers}
+        bread = bread or r.bread is not None
+    assert {"PILE", "ATRA", "ZELTA", "GULBIS"} <= kinds and bread

@@ -1,0 +1,330 @@
+"""Kanāla pīles: the rules, with no engine, camera or drawing in them.
+
+The engine wrapper (game.py) feeds `Round.update(dt, hands, lunges)` and draws
+from the public fields. Everything here is plain Python so it can be tested at
+a desk and re-wrapped if the engine's plug-in shape changes.
+
+Inputs per update
+  hands   {"L": (x, y) or None, "R": (x, y) or None} in play-field units
+          (1280 x 720, origin top left). None means that hand is not tracked.
+  lunges  the hands whose lunge fired this frame, for example {"R"}.
+
+The one move is the lunge. A lunge grabs whatever is under that hand.
+
+All numbers are starting values to be tuned on real arms.
+"""
+import math
+import random
+
+W, H = 1280, 720
+WATER_TOP, WATER_BOTTOM = 170, 590
+LANES = (235, 345, 455)            # where things swim, top to bottom
+BASKET = (150, 640)                # where the basket stands on our bank
+
+ROUND = 60.0                       # seconds of catching
+COUNTDOWN = 3.0                    # seconds of "get ready"
+VERDICT = 6.0                      # seconds the judge duck holds the floor
+
+GRAB_RX, GRAB_RY = 95, 70          # how close a hand must be to grab (an ellipse)
+GRAB_REST = 0.35                   # seconds before the same hand can grab again
+SCATTER_R = 260                    # a miss frightens ducks this close
+SCATTER_T = 1.1                    # for this long
+LEAK_AFTER = 6.0                   # seconds without a catch before the basket leaks
+LEAK_EVERY = 3.0                   # then one duck climbs out this often
+BREAD_T = 3.0                      # seconds the ducks pile onto the bread
+SWAN_GAP = (8.0, 13.0)             # seconds between swans
+
+# kind: (points, speed range in units per second, grab message key)
+KINDS = {
+    "PILE":   (1, (90, 150),  "NOKERTA"),
+    "ATRA":   (2, (230, 300), "ATRA"),
+    "ZELTA":  (5, (420, 460), "ZELTA"),
+    "GUMIJA": (0, (70, 110),  "GUMIJA"),
+    "BATONS": (0, (60, 100),  "BATONS"),
+    "GULBIS": (0, (80, 110),  "SODS"),
+}
+REAL = ("PILE", "ATRA", "ZELTA")   # the ones that scatter, flock and count
+MIX = (("PILE", 62), ("ATRA", 20), ("GUMIJA", 10), ("BATONS", 8))
+
+# What the basket says when it has been carrying ducks for a while.
+BASKET_LINES = ("GROZS_1", "GROZS_2", "GROZS_3", "GROZS_4")
+
+
+class Swimmer:
+    def __init__(self, kind, x, y, vx):
+        self.kind = kind
+        self.x, self.y, self.vx = x, y, vx
+        self.home_y = y
+        self.scared = 0.0          # seconds left of fleeing
+        self.age = 0.0
+        self.gone = False
+
+    @property
+    def facing(self):
+        return 1 if self.vx >= 0 else -1
+
+
+class Round:
+    def __init__(self, seed=0):
+        self.rng = random.Random(seed)
+        self.phase = "GATAVS"      # GATAVS -> SPELE -> BEIGAS, then self.done
+        self.t = 0.0               # seconds inside the current phase
+        self.left = ROUND          # seconds of catching left
+        self.done = False
+
+        self.score = 0             # ducks in the basket
+        self.caught = 0            # real ducks grabbed, whatever happened to them later
+        self.fines = 0             # times the swan was touched
+        self.fooled = 0            # impostors grabbed
+        self.escaped = 0           # ducks that climbed back out
+        self.misses = 0
+
+        self.swimmers = []
+        self.splashes = []         # [x, y, age]
+        self.floaters = []         # [text key, x, y, age, extra dict]
+        self.sounds = []           # sound keys fired this update, cleared every update
+        self.grab = {"L": 0.0, "R": 0.0}   # seconds left of each hand's closed fist
+        self.banner = None         # (text key, seconds left): the big line across the top
+        self.bread = None          # dict x, y, t while the bread is in the water
+        self.granny_x = None       # where she stands while throwing
+
+        self._spawn = 0.5
+        self._swan = self.rng.uniform(6.0, 9.0)
+        self._gold_at = self.rng.uniform(22.0, 34.0)
+        self._bread_at = self.rng.uniform(38.0, 48.0)
+        self._since_catch = 0.0
+        self._leak = LEAK_EVERY
+        self._basket_talk = 12.0
+
+    # ------------------------------------------------------------ helpers
+    def _say(self, key, x, y, **extra):
+        self.floaters.append([key, x, y, 0.0, extra])
+
+    def _banner(self, key, seconds=1.6):
+        self.banner = (key, seconds)
+
+    def _add(self, kind, lane=None, side=None, x=None):
+        lo, hi = KINDS[kind][1]
+        side = self.rng.choice((-1, 1)) if side is None else side
+        y = LANES[self.rng.randrange(3) if lane is None else lane] + self.rng.uniform(-18, 18)
+        if x is None:
+            x = -120 if side > 0 else W + 120
+        s = Swimmer(kind, x, y, side * self.rng.uniform(lo, hi))
+        self.swimmers.append(s)
+        return s
+
+    def _pick_kind(self):
+        n = self.rng.uniform(0, sum(w for _, w in MIX))
+        for kind, w in MIX:
+            n -= w
+            if n <= 0:
+                return kind
+        return "PILE"
+
+    def _gap(self):
+        """Seconds between arrivals: the canal gets busier as the round goes on."""
+        busy = 1.0 - self.left / ROUND
+        return self.rng.uniform(0.9, 1.5) - 0.5 * busy
+
+    # ------------------------------------------------------------ the one move
+    def _lunge(self, hand, pos):
+        if self.grab[hand] > 0 or pos is None:
+            return
+        self.grab[hand] = GRAB_REST
+        hx, hy = pos
+        best, best_d = None, 1.0
+        for s in self.swimmers:
+            d = ((s.x - hx) / GRAB_RX) ** 2 + ((s.y - hy) / GRAB_RY) ** 2
+            if d < best_d:
+                best, best_d = s, d
+        if best is None:
+            self._miss(hx, hy)
+            return
+        kind = best.kind
+        points, _, key = KINDS[kind]
+        if kind == "GULBIS":
+            # The swan is an official. It stays, hisses, and fines you one duck.
+            self.fines += 1
+            lost = 1 if self.score > 0 else 0
+            self.score -= lost
+            self._say("SSS", best.x, best.y - 150)
+            self._say("SODS", hx, hy - 40, lost=lost)
+            self._banner("GULBI_NEAIZTIEC", 2.0)
+            self.sounds.append("sods")
+            best.vx *= 1.6
+            return
+        best.gone = True
+        if kind in REAL:
+            self.caught += 1
+            self.score += points
+            self._since_catch = 0.0
+            self._leak = LEAK_EVERY
+            self._say(key, hx, hy - 40, points=points)
+            self.sounds.append("zelta" if kind == "ZELTA" else "pek")
+            if kind == "ZELTA":
+                self._banner("ZELTA_PILE", 2.0)
+        else:
+            # An impostor. Nothing for the basket, and the real ducks enjoy it.
+            self.fooled += 1
+            self._say(key, hx, hy - 40)
+            self.sounds.append("pikst" if kind == "GUMIJA" else "bled")
+            for s in self.swimmers:
+                if s.kind in REAL and not s.gone:
+                    self._say("HA", s.x, s.y - 70)
+
+    def _miss(self, hx, hy):
+        self.misses += 1
+        if WATER_TOP - 40 <= hy <= WATER_BOTTOM + 40:
+            self.splashes.append([hx, hy, 0.0])
+            self._say("PLUNKS", hx, hy - 60)
+            self.sounds.append("plunks")
+        for s in self.swimmers:
+            if s.kind in REAL and math.hypot(s.x - hx, s.y - hy) < SCATTER_R:
+                s.scared = SCATTER_T
+                away = 1 if s.x >= hx else -1
+                s.vx = away * max(abs(s.vx), 260)
+
+    # ------------------------------------------------------------ per frame
+    def update(self, dt, hands=None, lunges=()):
+        hands = hands or {}
+        self.sounds = []
+        self.t += dt
+        for h in self.grab:
+            self.grab[h] = max(0.0, self.grab[h] - dt)
+        for f in self.floaters:
+            f[3] += dt
+        self.floaters = [f for f in self.floaters if f[3] < 1.4]
+        for s in self.splashes:
+            s[2] += dt
+        self.splashes = [s for s in self.splashes if s[2] < 0.5]
+        if self.banner:
+            key, left = self.banner
+            self.banner = (key, left - dt) if left - dt > 0 else None
+
+        if self.phase == "GATAVS":
+            self._move(dt)
+            if self.t >= COUNTDOWN:
+                self.phase, self.t = "SPELE", 0.0
+                self._banner("KER", 1.2)
+                self.sounds.append("sakums")
+            return
+
+        if self.phase == "BEIGAS":
+            self._move(dt)          # everyone swims off, the basket is opened
+            if self.t >= VERDICT:
+                self.done = True
+            return
+
+        # ---- SPELE
+        self.left = max(0.0, ROUND - self.t)
+        for hand in lunges:
+            if hand in self.grab:
+                self._lunge(hand, hands.get(hand))
+
+        self._spawn -= dt
+        if self._spawn <= 0:
+            self._add(self._pick_kind())
+            self._spawn = self._gap()
+
+        self._swan -= dt
+        if self._swan <= 0:
+            self._add("GULBIS")
+            self._swan = self.rng.uniform(*SWAN_GAP)
+
+        if self._gold_at is not None and self.t >= self._gold_at:
+            self._gold_at = None
+            self._add("ZELTA")
+            self.sounds.append("zelta_nak")
+
+        if self._bread_at is not None and self.t >= self._bread_at:
+            self._bread_at = None
+            bx = self.rng.uniform(420, 900)
+            self.bread = {"x": bx, "y": LANES[1], "t": 0.0}
+            self.granny_x = bx
+            self._banner("MAIZE", 2.0)
+            self.sounds.append("maize")
+            for i in range(5):       # word gets round fast
+                self._add("PILE", side=(-1 if i % 2 else 1))
+        if self.bread:
+            self.bread["t"] += dt
+            if self.bread["t"] >= BREAD_T + 0.6:
+                self.bread = None
+                self.granny_x = None
+                for s in self.swimmers:
+                    if s.kind in REAL:
+                        s.vx = self.rng.choice((-1, 1)) * self.rng.uniform(*KINDS[s.kind][1])
+
+        # The basket is not secure.
+        self._since_catch += dt
+        if self.score > 0 and self._since_catch > LEAK_AFTER:
+            self._leak -= dt
+            if self._leak <= 0:
+                self._leak = LEAK_EVERY
+                self.score -= 1
+                self.escaped += 1
+                s = self._add("PILE", lane=2, side=1, x=BASKET[0] + 60)
+                s.y = WATER_BOTTOM - 40
+                s.scared = 0.8
+                s.vx = 280
+                self._say("AIZBEGA", BASKET[0] + 40, BASKET[1] - 150)
+                self.sounds.append("aizbega")
+        self._basket_talk -= dt
+        if self._basket_talk <= 0:
+            self._basket_talk = self.rng.uniform(9.0, 13.0)
+            if self.score >= 3:
+                self._say(self.rng.choice(BASKET_LINES), BASKET[0] + 40, BASKET[1] - 150)
+
+        self._move(dt)
+
+        if self.left <= 0:
+            self.phase, self.t = "BEIGAS", 0.0
+            self.bread = None
+            self.granny_x = None
+            self.sounds.append("svilpe")
+            # all ducks are let go
+            for i in range(min(self.score, 12)):
+                s = self._add("PILE", lane=2, side=1, x=BASKET[0] + 40 + i * 14)
+                s.y = WATER_BOTTOM - 50 + (i % 3) * 14
+                s.vx = 220 + 25 * (i % 5)
+            for s in self.swimmers:
+                s.vx = (1 if s.vx >= 0 else -1) * max(abs(s.vx), 200)
+
+    def _move(self, dt):
+        for s in self.swimmers:
+            s.age += dt
+            target_y = s.home_y
+            if s.scared > 0:
+                s.scared -= dt
+                s.x += s.vx * 1.6 * dt
+                if s.scared <= 0:
+                    lo, hi = KINDS[s.kind][1]
+                    s.vx = s.facing * self.rng.uniform(lo, hi)
+            elif self.bread and s.kind in REAL and self.bread["t"] < BREAD_T:
+                # everyone piles onto the bread and mills about on it
+                dx = self.bread["x"] - s.x
+                if abs(dx) > 70:
+                    s.vx = math.copysign(300, dx)
+                    s.x += s.vx * dt
+                else:
+                    s.x += math.sin(s.age * 9 + s.home_y) * 60 * dt
+                target_y = self.bread["y"] + (s.home_y - LANES[1]) * 0.45
+            else:
+                s.x += s.vx * dt
+            s.y += (target_y - s.y) * min(1.0, 4 * dt)
+            if s.x < -200 or s.x > W + 200:
+                s.gone = True
+        self.swimmers = [s for s in self.swimmers if not s.gone]
+
+    # ------------------------------------------------------------ result
+    def verdict_key(self):
+        """Which line the judge duck reads out."""
+        if self.score == 0:
+            return "SPRIEDUMS_0"
+        if self.score % 10 == 1 and self.score % 100 != 11:
+            return "SPRIEDUMS_1"
+        return "SPRIEDUMS_N"
+
+    def result(self):
+        return {"score": self.score,
+                "details": {"caught": self.caught, "fines": self.fines,
+                            "fooled": self.fooled, "escaped": self.escaped}}

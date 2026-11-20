@@ -1,0 +1,274 @@
+# Retro-body engine: plug-in contract
+
+This folder is the shared engine for all six games. It is owned by the thread
+"Build shared game engine". Game threads build against this file and do not edit
+anything under `engine/`. If you need something the contract lacks, message that
+thread.
+
+Contract version: **1** (2026-11-20). Changes are announced to every game thread.
+
+## 1. Language and libraries
+
+- Python 3.11 or newer, drawing with **pygame** (`pip install pygame-ce`; plain `pygame` 2.x also works).
+- Config files are **TOML** (read with the standard library `tomllib`), not YAML.
+- A game imports only `rbg` (the engine package), `pygame` and the standard library.
+- Keep your rules in a pure module if you like. Only `game.py` needs to know the engine.
+
+## 2. Folder layout
+
+```
+/mnt/project-files/
+  engine/                 the engine (do not edit)
+    README.md             this file
+    run.py                launcher
+    rbg/                  engine package
+  covers/                 existing cover images
+  games/
+    paraugs/              tiny example game, copy it
+    tirgus-cirtiens/
+    pedejais-tramvajs/
+    jumta-balodis/
+    kanala-piles/
+    uz-kortockam/
+    baravika/
+      game.toml           manifest
+      controls.toml       action names bound to moves
+      strings.toml        every on-screen string, Latvian
+      game.py             the Game subclass
+      assets/             PNG sprites, backdrops, sounds (wav or ogg)
+      ...                 any other modules of yours
+```
+
+Folder names are exactly the ones above (lower case, hyphens, no diacritics).
+The folder is loaded as a Python package, so inside it use **relative imports**:
+`from .core import Rules`, never `import core`.
+
+## 3. Manifest: `game.toml`
+
+```toml
+id = "tirgus-cirtiens"          # same as the folder name
+title = "Tirgus cirtiens"       # Latvian, shown in the menu
+cover = "../../covers/tirgus-cirtiens.png"   # path relative to the game folder
+players = [1]                   # [1] or [1, 2]. Engine v1 runs one player only
+rules = 1                       # raise when scoring changes; old boards are archived
+on_lost = "pause"               # "pause" (default) or "continue"
+practice = ["CIRTIENS", "SPERIENS"]   # actions the player tries once before a round; [] to skip
+
+[score]
+format = "Ls {whole},{cents:02d}"   # fields: n, whole (n // 100), cents (n % 100)
+```
+
+`format` defaults to `"{n}"`. For anything fancier define `format_score(self, n) -> str`
+on your Game class and it wins.
+
+## 4. Controls: `controls.toml`
+
+One table per action. `move` picks a detector from the engine's move library,
+the other keys are that detector's parameters (all optional).
+
+```toml
+[actions.LEC]
+move = "jump"
+
+[actions.TUPIES]
+move = "squat"
+on = 0.45          # level at which the action counts as "on"
+
+[actions.TUPIES_TURI]
+move = "squat"
+on = 0.45
+hold = 0.6         # also fire once after being on for 0.6 s
+```
+
+Action names are yours: upper case ASCII letters, digits and underscore.
+
+Every action, whatever its move, gives the game the same five things:
+
+| Read with | Meaning |
+| --- | --- |
+| `inp.level(NAME)` | 0.0 to 1.0, how strongly the move is being done right now |
+| `inp.value(NAME)` | signed or stepped reading where a move has one (lane, lean), else same as level |
+| `inp.held(NAME)` | seconds the action has been continuously on (level >= `on`), 0.0 when off |
+| `inp.down(NAME)` / `inp.up(NAME)` | True on the tick it turned on / off |
+| `inp.fired(NAME)` | the Event if the move fired this tick, else None |
+
+### Move library
+
+Distances are fractions of the player's own body, so one file fits a child and an adult.
+Defaults are starting values to be tuned on the real camera.
+
+| move | level | value | fires | parameters (default) |
+| --- | --- | --- | --- | --- |
+| `squat` | depth, 0 standing to 1 full squat | same | on `hold` only | `on` (0.45), `hold` (none), `full` (0.40 of leg length = level 1) |
+| `jump` | height of the current jump | same | once per jump, `strength` = height | `min_rise` (0.10 of leg length) |
+| `stand` | 1 while standing upright | same | when the hips return to standing after a squat | `on` (0.5) |
+| `lane` | 1 when off centre | -1 left, 0 middle, 1 right | on every lane change, `side` set | `step` (0.22 of body height sideways per lane) |
+| `lean` | amount of lean, 0 to 1 | signed, -1 left to 1 right | no | `on` (0.5), `full` (25 degrees = 1) |
+| `flap` | 0 | 0 | once per downstroke of both arms, `strength` 0 to 1 | `min_speed` (2.0 arm lengths per second) |
+| `arms_out` | 1 when both arms are held out flat and still | same | no | `on` (0.6) |
+| `swing` | current speed of the fastest hand, 0 to 1 | same | once per fast swing, `side`, `strength`, path `x0,y0` to `x,y` | `min_speed` (3.0 arm lengths per second) |
+| `kick` | 0 | 0 | once per kick, `side`, `strength` | `min_speed` (2.5 leg lengths per second) |
+| `lunge` | reach of the furthest hand toward the camera | same | once per lunge, `side`, `strength`, `x,y` | `min_reach` (0.55 arm length), `min_speed` (1.5) |
+| `hand_to_mouth` | closeness of the nearer hand to the mouth | same | once each time a hand arrives, `side` | `on` (0.7) |
+| `wave` | 1 while a hand is waving | same | once per wave started, `side` | `on` (0.5) |
+| `hands_up` | 1 when both wrists are above the head | same | no | `on` (0.6) |
+| `hands_low` | 1 when both wrists are down near the ankles | same | no | `on` (0.6) |
+
+`down` and `up` work for every move (they are derived from level against `on`).
+`hold = seconds` works for every move and adds one fire per continuous hold.
+Left and right are the **player's own** left and right. The picture is mirrored,
+so the player's right hand appears on the right of the screen.
+
+Hand pointers need no binding, see `inp.pointer()` below.
+
+A game may add its own detector: put `moves.py` in the game folder with a class
+that subclasses `rbg.Move`, and name it in controls as `move = "local:ClassName"`.
+
+## 5. The game class: `game.py`
+
+```python
+from rbg import Game, Result
+
+class TirgusCirtiens(Game):            # any name; the engine finds the Game subclass
+    def start(self, ctx):
+        self.ctx = ctx
+        self.score = 0
+        self.time_left = 60.0
+
+    def update(self, dt, inp):
+        self.time_left -= dt
+        cut = inp.fired("CIRTIENS")
+        if cut:
+            self.score += 5
+            self.ctx.sound("hit")
+        if self.time_left <= 0:
+            return Result(self.score, detail={"cut": 3})
+        return None
+
+    def draw(self, g):
+        g.lo.fill(g.pal.daugava)
+        g.text(self.ctx.t("hud.score"), 4, 4, g.pal.plaster)
+        g.sprite(self.ctx.image("herring.png"), 160, 90)
+```
+
+The engine calls `start` once per round, then `update` and `draw` 60 times a second.
+While the engine is paused (player lost) neither is called.
+
+### `ctx` (given to `start`, keep it)
+
+| Member | What it is |
+| --- | --- |
+| `ctx.players` | list of players; each has `.name`, `.slot`, `.best` (personal best or None), `.guest` |
+| `ctx.record` | top score on this game's board, or None |
+| `ctx.rng`, `ctx.seed` | a seeded `random.Random` and its seed; use it for all randomness |
+| `ctx.t(key, **fields)` | string from `strings.toml`, formatted with `str.format` |
+| `ctx.image(name)` | `pygame.Surface` loaded from `assets/name`, cached, with alpha |
+| `ctx.sound(name, volume=1.0)` | plays `assets/name.wav` or `.ogg`, or a built-in: `blip`, `hit`, `miss`, `coin`, `jump`, `lose`, `fanfare` |
+| `ctx.format_score(n)` | the score as the board prints it |
+| `ctx.W`, `ctx.H` | 320, 180 |
+| `ctx.pal` | the shared palette |
+| `ctx.manifest` | your `game.toml` as a dict |
+
+### `inp` (given to `update`)
+
+`inp` is player one's input. In a two-player round `inp.players[1]` is player two
+and has the same methods.
+
+- `inp.level(name)`, `inp.value(name)`, `inp.held(name)`, `inp.down(name)`, `inp.up(name)`, `inp.fired(name)` as in the table above.
+- `inp.events`: every Event this tick, in order.
+- `inp.pointer("right")`, `inp.pointer("left")`: a Pointer with `.x`, `.y` (floats in 320x180 screen units, can leave the screen), `.tracked` (bool), `.speed` (arm lengths per second, updated every tick), `.vx`, `.vy` (screen units per second). `inp.pointer()` gives the more active hand.
+- `inp.frame`: the raw player frame (3D joints, baseline, signals) for custom detectors, or None.
+- `inp.t`: seconds since the round started, pauses excluded.
+
+An **Event** has `.action`, `.kind` ("fire"; down and up are read with `inp.down/up`),
+`.strength` (0 to 1), `.side` ("left", "right" or None), `.x`, `.y` (screen units where it
+makes sense, else None), `.x0`, `.y0` (start of a swing's path, else None), `.t`.
+
+### Ending a round
+
+Return `Result(score, detail={}, title=None)` from `update`. `score` is one whole
+number where higher is better. `detail` is a small dict of plain values, saved with
+the score. `title` is an optional rank shown on the result screen. The engine then
+saves the score and shows the result screen. Do not draw your own high-score table.
+
+### `g` (given to `draw`)
+
+Two layers. Draw the 8-bit world on `g.lo` and the detailed sprites with `g.sprite`.
+
+| Member | What it is |
+| --- | --- |
+| `g.lo` | `pygame.Surface`, 320x180. Use any pygame drawing on it. Scaled up in whole steps with hard pixels |
+| `g.hd` | `pygame.Surface` with alpha, `320*g.scale` by `180*g.scale`, cleared every frame, drawn above `g.lo` |
+| `g.scale` | whole number, screen pixels per lo unit (4 on a 1280x720 window) |
+| `g.sprite(img, x, y, h=None, anchor="center", flip=False, angle=0, alpha=255)` | draws a high-definition sprite on the hd layer at lo position (x, y). `h` is its height in lo units; default is image height / 4, so author sprites **4 pixels per lo unit** (a 1280x720 sheet covers the screen). `anchor`: "center", "midbottom", "topleft". Scaling is cached |
+| `g.text(s, x, y, color, scale=1, align="left", shadow=None, layer="lo")` | shared pixel font. Glyph cell 6x12 lo units at scale 1 (5x7 letter, marks above and below). `align`: "left", "center", "right". Returns the width |
+| `g.text_width(s, scale=1)` | width without drawing |
+| `g.pal` | the palette |
+| `g.shake(dx, dy)` | offsets both layers for this frame |
+
+Text is upper case only: lower case input is drawn as capitals. The font holds
+A to Z, 0 to 9, the Latvian letters Ā Č Ē Ģ Ī Ķ Ļ Ņ Š Ū Ž and `. , ! ? : ; - + / ( ) % ' " * = < >`.
+The engine refuses to start a game whose `strings.toml` uses a character outside it.
+
+Palette (`g.pal.NAME`, RGB tuples, same as the covers): `balsam` (30,26,28),
+`daugava` (36,54,79), `tram` (63,111,168), `carmine` (158,43,53), `brick` (200,85,61),
+`amber` (226,163,58), `verdigris` (95,168,143), `concrete` (142,140,132),
+`plaster` (239,230,207), `white`. `g.pal.lite(c, f=0.35)` and `g.pal.dark(c, f=0.35)` give tints.
+
+## 6. Text table: `strings.toml`
+
+```toml
+[hud]
+score = "PUNKTI"
+time = "LAIKS {s}"
+
+[practice]            # prompts for the practice screen, one per action in the manifest
+CIRTIENS = "CĒRT AR ROKU!"
+SPERIENS = "SPER!"
+```
+
+`ctx.t("hud.time", s=42)` gives `LAIKS 42`. A missing key is an error at load, not at play.
+
+## 7. Running
+
+```
+python engine/run.py                         # full shell: join, menu, practice, game, results
+python engine/run.py --game tirgus-cirtiens  # straight into one game as a guest, no practice
+python engine/run.py --check                 # load every game, validate manifests, controls, strings
+```
+
+Options: `--input keyboard|replay|realsense|webcam` (default keyboard), `--replay FILE`,
+`--record FILE`, `--seed N`, `--window 1280x720`, `--fullscreen`, `--practice`.
+
+### Keyboard and mouse stand-in
+
+The keys move a puppet skeleton, and the real detectors read that puppet. So what
+you see with the keyboard is what the camera path will do.
+
+| Key | Puppet does | Typical move |
+| --- | --- | --- |
+| Space | jumps | jump |
+| Down (hold) | squats, ramps to full depth in 0.25 s, stays while held | squat, stand on release |
+| Left / Right | sidesteps one lane | lane |
+| Q / E (hold) | leans left / right | lean |
+| A / D | kicks with left / right foot | kick |
+| F / R | flaps (medium / strong) | flap |
+| G (hold) | arms out flat | arms_out |
+| Mouse | moves the right hand (Tab switches the mouse to the left hand) | pointer; a fast drag is a swing |
+| Left click or X | lunges the mouse hand at the camera | lunge |
+| M | hand to mouth | hand_to_mouth |
+| V (hold) | waves | wave |
+| U (hold) | both hands up | hands_up, joining |
+| B (hold) | both hands down low | hands_low |
+| P | steps out of view / back | lost player, pause |
+| Enter / Esc | confirm / back in the shell; Esc leaves a game | |
+| F1 | tuning overlay: skeleton and every bound action | |
+
+## 8. What the engine does for you
+
+- Registration, recognition, the menu, practice, pause on a lost player, the result screen, name entry and the boards.
+- Saving the score. A game never writes files.
+- Window, scaling, frame timing, sound device.
+
+Standing up, squatting or stepping aside never counts as leaving. The player is
+lost only when the tracker cannot find their body.

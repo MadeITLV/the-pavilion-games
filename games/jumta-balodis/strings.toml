@@ -1,0 +1,41 @@
+[hud]
+score = "PUNKTI {n}"
+record = "REKORDS {n}"
+weight = "SVARS"
+
+[start]
+flap = "VICINI ROKAS!"
+glide = "IZPLET ROKAS: PLANĒ. PIETUPIES: DĀVANA."
+
+[practice]
+VICINI = "VICINI ROKAS!"
+PLANE = "IZPLET ROKAS UN TURI!"
+TUPIES = "PIETUPIES!"
+
+[zone]
+agenskalns = "ĀGENSKALNS"
+tilts = "AKMENS TILTS"
+vecriga = "VECRĪGA"
+rooster = "GAILIS VĒL GAIDA"
+
+[pop]
+LAIME = "LAIME!"
+PUH = "PUH!"
+USANKA = "CEPURE PROM!"
+
+[crash]
+bang = "BLĪKŠ!"
+skurstenis = "SKURSTENIS BIJA CIETĀKS"
+lukturis = "LUKTURIS NEPAKUSTĒJĀS"
+vadi = "SAPINIES VADOS"
+kakis = "KAĶIS BIJA ĀTRĀKS"
+kaija = "KAIJA GRIBĒJA MAIZI"
+jumts = "JUMTS PIENĀCA PAR ĀTRU"
+tilts = "TILTS PIENĀCA PAR ĀTRU"
+bread = "MAIZE TIKA CITIEM BALOŽIEM"
+
+[rank]
+zvirbulis = "ZVIRBULIS"
+pagalma = "PAGALMA BALODIS"
+jumtu = "JUMTU BALODIS"
+gailis = "GAIĻA DRAUGS"

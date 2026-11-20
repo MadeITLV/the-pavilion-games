@@ -1,0 +1,10 @@
+# Jump over what is on the ground, squat under what hangs.
+# Numbers are starting values, to be tuned on the real camera.
+
+[actions.LEC]
+move = "jump"
+min_rise = 0.10
+
+[actions.TUPIES]
+move = "squat"
+on = 0.45
