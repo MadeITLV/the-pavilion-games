@@ -268,13 +268,14 @@ class RitaRosme(Game):
         r, pal, t = self.round, g.pal, self.ctx.t
         shadow = pal.balsam
         if self.n == 2:
-            g.text(f"1: {r.scores[0]}", 4, 2, pal.amber, shadow=shadow, layer="hd")
-            g.text(f"2: {r.scores[1]}", W - 4, 2, pal.lite(pal.tram), align="right", shadow=shadow, layer="hd")
+            g.text(f"1: {r.scores[0]}", 4, 2, pal.amber, shadow=shadow, layer="hd", plate=shadow)
+            g.text(f"2: {r.scores[1]}", W - 4, 2, pal.lite(pal.tram), align="right", shadow=shadow, layer="hd",
+                   plate=shadow)
         else:
-            g.text(t("hud.score", n=r.score), 4, 2, pal.plaster, shadow=shadow, layer="hd")
+            g.text(t("hud.score", n=r.score), 4, 2, pal.plaster, shadow=shadow, layer="hd", plate=shadow)
             if self.ctx.record:
                 g.text(t("hud.record", n=self.ctx.record), W - 4, 2, pal.amber, align="right", shadow=shadow,
-                       layer="hd")
+                       layer="hd", plate=shadow)
         if r.yard > 0.08:
             g.text(t("hud.yard", m=f"{r.mult:.1f}"), W / 2, 2, pal.verdigris, align="center", shadow=shadow,
                    layer="hd")

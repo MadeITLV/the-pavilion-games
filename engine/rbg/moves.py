@@ -221,10 +221,8 @@ class Swing(Move):
 
 
 def _flat(f):
-    """True when the body has no depth of its own (a webcam): every joint sits at
-    the same distance, so nothing can be read from z."""
-    z = f.hip[2]
-    return all(abs(p[2] - z) < 1e-3 for p in f.joints.values())
+    """True when the body has no depth of its own (a webcam)."""
+    return f.flat
 
 
 class Kick(Move):
