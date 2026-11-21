@@ -164,3 +164,38 @@ def test_a_player_who_never_claps_is_told_once():
         if r.banner:
             seen.add(r.banner[0])
     assert "SASIT" in seen
+
+
+def test_two_players_share_the_basket_and_each_has_a_count():
+    r = Round(1, players=2)
+    r.update(rules.COUNTDOWN + 0.01)
+    r.swimmers.clear(); r._spawn = r._swan = 999; r._gold_at = r._bread_at = None
+    put(r, "PILE", x=300); fast = put(r, "ATRA", x=700)
+    r.update(1 / 60, {"L": (300, 345)}, {"L"})
+    for _ in range(90):
+        r.update(1 / 60)
+    r.update(1 / 60, {"R2": (fast.x, fast.y)}, {"R2"})
+    assert r.by == [1, 2] and r.score == 3
+    assert r.result()["details"]["by"] == [1, 2]
+
+
+def test_two_players_catching_at_the_same_moment_get_a_bonus():
+    r = Round(1, players=2)
+    r.update(rules.COUNTDOWN + 0.01)
+    r.swimmers.clear(); r._spawn = r._swan = 999; r._gold_at = r._bread_at = None
+    put(r, "PILE", x=300); put(r, "PILE", x=900)
+    r.update(1 / 60, {"L": (300, 345), "R2": (900, 345)}, {"L", "R2"})
+    assert r.together == 1 and r.score == 4 and r.by == [2, 2]
+
+
+def test_two_players_get_a_busier_canal():
+    def arrivals(players):
+        r = Round(5, players=players)
+        r.update(rules.COUNTDOWN + 0.01)
+        n = 0
+        for _ in range(20 * 60):
+            before = len(r.swimmers)
+            r.update(1 / 60)
+            n += max(0, len(r.swimmers) - before)
+        return n
+    assert arrivals(2) > arrivals(1) * 1.2

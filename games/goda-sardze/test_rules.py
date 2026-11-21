@@ -151,3 +151,42 @@ def test_the_stork_forgives_a_wobble_that_other_poses_do_not():
         stars = r.stars
         run(r, 1.5, pose=BODY[pose], motion=rules.MOVE_LIMIT * 1.3)
         assert (r.stars == stars) == survives, pose
+
+
+def pair_run(p, seconds, motion=(0.0, 0.0), poses=(None, None)):
+    for _ in range(int(seconds / DT)):
+        bodies = [(BODY[r.pose] if poses[i] is None else poses[i], motion[i]) for i, r in enumerate(p.rounds)]
+        p.update(DT, bodies)
+        if p.done:
+            break
+
+
+def test_two_guards_get_the_same_commands_at_the_same_moment():
+    p = rules.Pair(3)
+    a, b = p.rounds
+    assert a.order == b.order
+    for _ in range(int(40 / DT)):
+        # the second guard is always slow to take the pose
+        slow = b.phase == "CALL" and b.t < 1.0
+        p.update(DT, [(BODY[a.pose], 0.0), ({} if slow and b.pose != "MIERA" else BODY[b.pose], 0.0)])
+        if a.phase in ("CALL", "HOLD") and b.phase in ("CALL", "HOLD"):
+            assert a.post == b.post and a.pose == b.pose
+
+
+def test_two_guards_who_both_hold_get_the_pair_bonus_and_finish_together():
+    p = rules.Pair(1)
+    pair_run(p, 300)
+    solo = Round(1)
+    run(solo, 300)
+    assert p.done and all(r.won for r in p.rounds)
+    assert p.together == rules.POSTS
+    assert p.result()["by"][0] >= solo.score + rules.PAIR_POINTS * rules.POSTS - 200
+
+
+def test_a_dismissed_guard_does_not_stop_the_other_one():
+    p = rules.Pair(2)
+    pair_run(p, 300, motion=(0.0, rules.MOVE_LIMIT * 3))
+    a, b = p.rounds
+    assert p.done and a.won and not b.won and b.stars == 0
+    assert a.post == rules.POSTS and p.together == 0
+    assert p.result()["score"] == a.score + b.score

@@ -37,6 +37,7 @@ PAIR_T = 0.30                      # both hands catch a duck within this: one mo
 STREAK_N = 3                       # every this many catches in a row without a slip: one more duck
 RUSH = 8.0                         # the last seconds: the canal fills up and the basket holds
 RUSH_GAP = (0.30, 0.50)            # seconds between arrivals in the rush
+TWO_GAP = 0.65                     # two players: ducks arrive this much closer together
 CLAP_GAP = 8.0                     # seconds between two claps that count
 FREEZE = 1.5                       # a clap startles the ducks: they sit still this long
 CLAP_TIP = 9.0                     # a player who has not clapped by now is told about it
@@ -73,8 +74,19 @@ class Swimmer:
         return 1 if self.vx >= 0 else -1
 
 
+def hand_names(player):
+    """The two hands of player 0 or 1."""
+    return ("L", "R") if player == 0 else ("L2", "R2")
+
+
+def owner(hand):
+    return 1 if hand.endswith("2") else 0
+
+
 class Round:
-    def __init__(self, seed=0):
+    def __init__(self, seed=0, players=1):
+        self.players = players     # 1, or 2: four hands in the same canal, one basket
+        self.by = [0] * players    # points each player put in the basket
         self.rng = random.Random(seed)
         self.phase = "GATAVS"      # GATAVS -> SPELE -> BEIGAS, then self.done
         self.t = 0.0               # seconds inside the current phase
@@ -90,8 +102,10 @@ class Round:
         self.streak = 0            # catches in a row with no miss, impostor or swan
         self.best_streak = 0
         self.pairs = 0             # two-hand catches
+        self.together = 0          # two players catching at the same moment
         self.rush = False          # the last seconds are on
-        self._last_catch = {"L": -9.0, "R": -9.0}   # phase time of each hand's last real catch
+        hands = [h for i in range(players) for h in hand_names(i)]
+        self._last_catch = {h: -9.0 for h in hands}   # phase time of each hand's last real catch
         self.cheer_cd = 5.0        # seconds until the crowd can earn the next loaf
         self.cheers = 0
         self.clap_cd = 0.0         # seconds until a clap counts again
@@ -102,7 +116,7 @@ class Round:
         self.splashes = []         # [x, y, age]
         self.floaters = []         # [text key, x, y, age, extra dict]
         self.sounds = []           # sound keys fired this update, cleared every update
-        self.grab = {"L": 0.0, "R": 0.0}   # seconds left of each hand's closed fist
+        self.grab = {h: 0.0 for h in hands}   # seconds left of each hand's closed fist
         self.banner = None         # (text key, seconds left): the big line across the top
         self.bread = None          # dict x, y, t while the bread is in the water
         self.granny_x = None       # where she stands while throwing
@@ -145,7 +159,8 @@ class Round:
         if self.rush:
             return self.rng.uniform(*RUSH_GAP)
         busy = 1.0 - self.left / ROUND
-        return self.rng.uniform(0.9, 1.5) - 0.5 * busy
+        gap = self.rng.uniform(0.9, 1.5) - 0.5 * busy
+        return gap * (TWO_GAP if self.players == 2 else 1.0)
 
     # ------------------------------------------------------------ the one move
     def _lunge(self, hand, pos):
@@ -169,6 +184,7 @@ class Round:
             self.streak = 0
             lost = 1 if self.score > 0 else 0
             self.score -= lost
+            self.by[owner(hand)] = max(0, self.by[owner(hand)] - lost)
             self._say("SSS", best.x, best.y - 150)
             self._say("SODS", hx, hy - 40, lost=lost)
             self._banner("GULBI_NEAIZTIEC", 2.0)
@@ -179,6 +195,8 @@ class Round:
         if kind in REAL:
             self.caught += 1
             self.score += points
+            me = owner(hand)
+            self.by[me] += points
             self._since_catch = 0.0
             self._leak = LEAK_EVERY
             self._say(key, hx, hy - 40, points=points)
@@ -187,13 +205,26 @@ class Round:
                 self._banner("ZELTA_PILE", 2.0)
             self.streak += 1
             self.best_streak = max(self.best_streak, self.streak)
-            other = "L" if hand == "R" else "R"
+            mine = hand_names(me)
+            other = mine[0] if hand == mine[1] else mine[1]
             self._last_catch[hand] = self.t
+            theirs = [h for h in self._last_catch if owner(h) != me
+                      and self.t - self._last_catch[h] <= PAIR_T]
             if self.t - self._last_catch[other] <= PAIR_T:
-                self._last_catch = {"L": -9.0, "R": -9.0}
+                self._last_catch[hand] = self._last_catch[other] = -9.0
                 self.pairs += 1
                 self.score += 1
+                self.by[me] += 1
                 self._say("DUBULTA", (hx + W / 2) / 2, hy - 110, points=1)
+                self.sounds.append("zelta")
+            elif theirs:                      # the two players caught one each at the same moment
+                self._last_catch[hand] = -9.0
+                for h in theirs:
+                    self._last_catch[h] = -9.0
+                self.together += 1
+                self.score += 2
+                self.by = [n + 1 for n in self.by]
+                self._say("KOPA", W / 2, hy - 110, points=2)
                 self.sounds.append("zelta")
             elif self.streak % STREAK_N == 0:
                 self.score += 1
@@ -416,4 +447,4 @@ class Round:
                 "details": {"caught": self.caught, "fines": self.fines,
                             "fooled": self.fooled, "escaped": self.escaped,
                             "pairs": self.pairs, "streak": self.best_streak, "cheers": self.cheers,
-                            "claps": self.claps}}
+                            "claps": self.claps, "together": self.together, "by": list(self.by)}}
