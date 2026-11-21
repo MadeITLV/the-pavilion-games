@@ -16,7 +16,8 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 - `tools/digitize_market.py`: Tirgus cirtiens' market pavilions, counter, awning valance, floor and scale.
 - `tools/digitize_sardze.py`: Goda sardze's square (lindens, stone monument, granite steps, carnations, cobbles)
   and the child's balloon and the tourist's camera.
-- `tools/digitize_lastekas.py`: Lāstekas' facade (a palace front under a grey sky), icicles, snow heap and knitted hats.
+- `tools/digitize_lastekas.py`: Lāstekas' facade (a Jugendstil apartment house in Trondheim, squared up, its shadow lifted
+  and rebuilt bay by bay), icicles, snow heap and knitted hats.
 - `tools/digitize_kortockam.py`: Uz kortočkām's panel block, pavilions, tram and wet cobbled street.
 - `tools/digitize_tramvajs.py`: Pēdējais tramvajs' night blocks, kiosk, skyline, cobbles, crate, bricks and moose.
 - `tools/digitize_homes.py`: Dīvāns' sofa, cushion, cat, boxes, pram, bicycle, lamp shade, door and landing
@@ -138,7 +139,6 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `dc34490c5dbef787` | Paddington Railway Station | Nick | https://www.flickr.com/photos/34517490@N00/6969641831 |
 | `dc70d4ba179015ea` | Mallard - Male (Anas platyrhynchos) | Hafiz Issadeen | https://www.flickr.com/photos/yimhafiz/3672460350 |
 | `ddf9a97f035f3de3` | IMG_3186.JPG | Scott Chacon | https://www.flickr.com/photos/chacon/223801914 |
-| `de1eabb2a3305ef5` | Schloss Nymphenburg up close | Ben Garrett | https://www.flickr.com/photos/bengarrett77/12432068634 |
 | `e0c0a275bf9cdbff` | Carrots on Epicurean Cutting Board | Didriks | https://www.flickr.com/photos/dinnerseries/15819905341 |
 | `e3f53cfb932ebb82` | Free to use texture/background | tanakawho | https://www.flickr.com/photos/28481088@N00/13656652315 |
 | `e4358aa6077c0a31` | spelt bread | poppet with a camera | https://www.flickr.com/photos/infobunny/6823374137 |
@@ -147,5 +147,6 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `ed38826632f2ef38` | Piaractus mesopotamicus | Dick Culbert | https://www.flickr.com/photos/92252798@N07/15694301351 |
 | `ee7153412fc73f18` | Edificio Santa Lucía. Plaza La Escandalera. Oviedo. | David Álvarez López | https://c1.staticflickr.com/4/3912/14970612769_0d89c7ef9d_o.jpg |
 | `f2fb8071451b6e2d` | moose_1 | Bill | https://www.flickr.com/photos/brewrat/15157971 |
+| `f8b4d5b258970b00` | Innherredsveien 52 (Etter 1979) | Municipal Archives of Trondheim | https://www.flickr.com/photos/trondheim_byarkiv/16235092101 |
 | `fab7dcd2511a93d0` | IMG_1374 | Brian Gratwicke | https://farm1.staticflickr.com/643/21569088942_2fec64c62b_o.jpg |
 | `fed5e511958f0d8e` | San Sebastian | Jonny Hunter | https://c7.staticflickr.com/1/135/374872216_8c6b560324_o.jpg |

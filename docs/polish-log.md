@@ -18,6 +18,16 @@ car's rear corner: its tail (fins, lamps, boot, bumper) is warped square as one
 plane, the rear window is warped from its near half and mirrored, the number
 plate is painted over, and the sky's reflections on the black paint take the
 new colour too.
+## Round 11x: Lāstekas moves to a Jugendstil house
+
+The palace behind the icicles is gone. Lāstekas' wall is now an old apartment
+house of the Riga kind: a Jugendstil block in Trondheim, four storeys of flats
+with a stair gable over a row of arched shop windows, photographed in winter.
+The photo is squared up with a perspective transform, the next house's shadow is
+lifted off the plaster, the tram wires are taken out, and the front is rebuilt
+bay by bay (the evenly lit left wing stands mirrored for the right) to the
+screen's width, with the stair gable behind the player. It keeps the plaster-grey
+grade, the sun's amber version and a few windows lamplit behind their curtains.
 
 ## Round 11: Jumta balodis comes home
 
