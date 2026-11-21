@@ -611,6 +611,15 @@ class App:
     # ---- attract and joining ---------------------------------------------
     CAROUSEL_STEP = 4.0             # seconds each game stays in front on the attract screen
 
+    def cached(self, what, *a, **kw):
+        """A store lookup made once per screen visit: screens draw 60 times a
+        second, the scores they show only change between screens."""
+        memo = self.sv.setdefault("_q", {})
+        key = (what, a, tuple(sorted(kw.items())))
+        if key not in memo:
+            memo[key] = getattr(self.store, what)(*a, **kw)
+        return memo[key]
+
     def demo(self, kind, slot=0, phase=0.0):
         """A looping move demonstration, kept between frames and stepped once a frame."""
         store = self.__dict__.setdefault("_demos", {})
@@ -650,12 +659,12 @@ class App:
         for _, spec, rect in sorted(items, key=lambda it: -it[0]):
             self.draw_cover(spec, rect, lit=spec is front)
         g.text(front.title, LO_W / 2, 114, pal.plaster, align="center", shadow=pal.balsam)
-        rows = self.store.board(front.id, front.rules, "1p", 1)
+        rows = self.cached("board", front.id, front.rules, "1p", 1)
         if rows:
             line = T["record"].format(s=f"{rows[0]['name']} {front.format_score(rows[0]['score'])}")
             g.text(line, LO_W / 2, 126, pal.amber, align="center", shadow=pal.balsam)
             # today's best: a target a visitor can still beat
-            today = self.store.board(front.id, front.rules, "1p", 1, since=self.midnight())
+            today = self.cached("board", front.id, front.rules, "1p", 1, since=self.midnight())
             if today and today[0]["id"] != rows[0]["id"]:
                 line = T["today"].format(s=f"{today[0]['name']} {front.format_score(today[0]['score'])}")
                 g.text(line, LO_W / 2, 138, pal.verdigris, align="center", shadow=pal.balsam)
@@ -804,7 +813,7 @@ class App:
             return
         g.text(T["hello"].format(name=name), LO_W / 2, 60, pal.plaster, scale=2,
                align="center", shadow=pal.balsam)
-        row = self.store.profile_by_name(name)
+        row = self.cached("profile_by_name", name)
         if row is not None:
             g.text(T["visit"].format(n=(row["visits"] or 1) + 1), LO_W / 2, 86, pal.amber,
                    align="center", shadow=pal.balsam)
@@ -898,10 +907,10 @@ class App:
             spec = self.specs[hov[1]]
             sc = 2 if font.text_width(spec.title, 2) < LO_W - 8 else 1
             g.text(spec.title, LO_W / 2, 100, pal.plaster, scale=sc, align="center", shadow=pal.balsam)
-            rec = self.store.record(spec.id, spec.rules)
+            rec = self.cached("record", spec.id, spec.rules)
             line = T["record"].format(s=spec.format_score(rec)) if rec is not None else T["no_scores"]
             g.text(line, LO_W / 2, 124, pal.amber, align="center")
-            pb = self.store.personal_best(self.player.profile_id, spec.id, spec.rules)
+            pb = self.cached("personal_best", self.player.profile_id, spec.id, spec.rules)
             if pb is not None:
                 g.text(T["best"].format(s=spec.format_score(pb)), LO_W / 2, 134, pal.verdigris,
                        align="center")
@@ -1247,7 +1256,7 @@ class App:
         if res.title:
             g.text(res.title, 10, y, pal.amber)
             y += 12
-        place = self.store.place(self.sv["rid"])
+        place = self.cached("place", self.sv["rid"])
         if not self.player.guest or place <= 10:
             if self.sv["new_record"] and int(self.state_t * 3) % 2:
                 g.text(T["new_record"], 10, y, pal.carmine, shadow=pal.plaster)
@@ -1282,7 +1291,7 @@ class App:
         pygame.draw.rect(g.lo, pal.dark(pal.daugava, 0.3), (186, 28, 132, 112))
         g.text(T["records"], 252, 31, pal.amber, align="center")
         pair = self.mode == "2p"            # "A+B" names are long: name and score on two lines
-        rows = self.store.board(spec.id, spec.rules, self.mode, 4 if pair else 8)
+        rows = self.cached("board", spec.id, spec.rules, self.mode, 4 if pair else 8)
         for i, r in enumerate(rows):
             c = pal.amber if r["id"] == self.sv["rid"] else pal.plaster
             yy = 44 + i * (24 if pair else 12)
