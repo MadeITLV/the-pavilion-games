@@ -19,10 +19,9 @@ The game binds no moves. It only asks where your hands, head and shoulders are.
 - Five in a row with no hit doubles the points, ten triples them.
 - The caretaker on the roof shovels snow down now and then, aimed at a player. A shadow
   and red arrows show where for 1.8 s. Step out of it.
-- The last 10 seconds are the thaw: everything lets go and pays double.
+- The last 10 seconds of each winter are the thaw: everything lets go and pays double.
 - Survive 60 seconds and it is spring: 50 points for every hat you still have. Then the
-  next winter starts, a little harder; the round ends only when the hats run out.
-  The clock at the top counts to the next spring (LĪDZ PAVASARIM).
+  next winter comes, growing faster. Only losing every hat ends the round.
 - The first 9 seconds nothing grows right above a head, and a beginner is spared most
   overhead icicles after that. With one player the engine's difficulty dial sets the pace.
 - People watching can bring the sun out with a cheer: 4 seconds of double points.
