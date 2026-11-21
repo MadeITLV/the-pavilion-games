@@ -10,7 +10,7 @@ from rbg import Game, Result
 from rbg.juice import clamp01, ease_out_back, punch, squash
 
 from . import core
-from .core import PIGEON_X, ROOF_Y, YARD_Y, W, H
+from .core import PIGEON_X, PX_PER_M, ROOF_Y, YARD_Y, ZONE_M, W, H
 
 ROOMY = 14.0          # extra pixels of gap in a gate for a beginner, none for a regular
 SOUNDS = {            # rule event -> (engine sound, volume); the rest get juice in _react
@@ -25,6 +25,20 @@ def _h(n: int) -> int:
     """Small stable hash, so the far skyline is the same every frame."""
     n = (n * 2654435761) & 0xFFFFFFFF
     return (n ^ (n >> 15)) & 0xFFFF
+
+
+def tiled(lo, img, x0, x1, y, scroll):
+    """Blit a sideways-repeating strip over screen columns x0..x1, scrolled by `scroll`."""
+    x0, x1 = max(0, int(x0)), min(W, int(x1))
+    if x1 <= x0:
+        return
+    tw = img.get_width()
+    lo.set_clip(pygame.Rect(x0, 0, x1 - x0, H))
+    x = x0 - (int(scroll) + x0) % tw
+    while x < x1:
+        lo.blit(img, (x, y))
+        x += tw
+    lo.set_clip(None)
 
 
 def stretched(g, cache, img, x, y, h, angle=0.0, sx=1.0, sy=1.0, anchor="center"):
@@ -366,14 +380,9 @@ class JumtaBalodis(Game):
 
         # grannies need a wall to lean out of
         for c in r.carpets:
-            wall = pygame.Rect(int(c.x) - 22, int(c.y) - 30, 44, int(ROOF_Y - c.y) + 30)
-            pygame.draw.rect(lo, pal.plaster, wall)
-            pygame.draw.rect(lo, pal.dark(pal.plaster, 0.2), (wall.x, wall.y, 4, wall.h))
-            pygame.draw.rect(lo, pal.brick, (wall.x - 2, wall.y - 4, wall.w + 4, 5))
-            for wy in range(wall.y + 8, int(ROOF_Y) - 12, 22):
-                for wx in (wall.x + 8, wall.x + 28):
-                    if abs(wy - (c.y - 10)) > 16:
-                        pygame.draw.rect(lo, pal.daugava, (wx, wy, 8, 10))
+            # a photographed plastered house wall, its tile eave overhanging by 2
+            top = int(c.y) - 34
+            lo.blit(img("siena.png"), (int(c.x) - 24, top), pygame.Rect(0, 0, 48, int(ROOF_Y) - top))
 
         self._ground(g)
 
@@ -399,9 +408,8 @@ class JumtaBalodis(Game):
                 pygame.draw.rect(lo, pal.balsam, (x, top, 11, 8))
                 pygame.draw.rect(lo, pal.amber, (x + 2, top + 2, 7, 5))
             else:
-                pygame.draw.rect(lo, pal.concrete, (x, top, int(gt.w), int(ROOF_Y) - top))
-                pygame.draw.rect(lo, pal.dark(pal.concrete), (x + int(gt.w) - 5, top, 5, int(ROOF_Y) - top))
-                pygame.draw.rect(lo, pal.balsam, (x - 2, top, int(gt.w) + 4, 4))
+                # photographed brick chimney: the shaft fills x .. x + w, the slab overhangs 2
+                lo.blit(img("skurstenis.png"), (x - 2, top), pygame.Rect(0, 0, int(gt.w) + 4, int(ROOF_Y) - top))
             cx = gt.x + gt.w / 2
             if gt.cat:
                 self._cat(g, gt, cx)
@@ -443,89 +451,72 @@ class JumtaBalodis(Game):
         self._hud(g)
         self._crowd_hint(g, r.cheer_ready, r.t)
 
+    def _zone_runs(self):
+        """Screen columns of each district on screen: [(x0, x1, zone)], as the
+        foreground has them (a district starts every ZONE_M metres)."""
+        r, span = self.r, ZONE_M * PX_PER_M
+        runs, x = [], 0.0
+        while x < W:
+            nxt = (math.floor((r.dist + x) / span) + 1) * span - r.dist
+            runs.append((x, min(float(W), nxt), r.zone_at(r.dist + x)))
+            x = nxt
+        return runs
+
     # far skyline, sky and clouds
     def _backdrop(self, g):
         r, pal, lo = self.r, g.pal, g.lo
+        img = self.ctx.image
         if self.sky is None:
             self._ease_sky(1.0)
         sky = tuple(round(c) for c in self.sky)
         lo.fill(sky)
         pygame.draw.rect(lo, pal.lite(sky, 0.18), (0, 96, W, 30))
         pygame.draw.rect(lo, pal.lite(sky, 0.36), (0, 126, W, 54))
-        # far clouds cut out of a photographed sky, drifting slower than the drawn near ones
-        clouds = self.ctx.image("makoni.png")
+        # far clouds cut out of a photographed sky, drifting slower than the near ones
+        clouds = img("makoni.png")
         clouds.set_alpha(96)                     # thin: they take the sky's colour and never hide the play
         cw = clouds.get_width()
         off = -int(r.dist * 0.03 + r.t * 1.5) % cw
         lo.blit(clouds, (off - cw, 2))
         lo.blit(clouds, (off, 2))
         off = r.dist * 0.08
-        for i in range(int(off // 90) - 1, int(off // 90) + 5):          # clouds
+        for i in range(int(off // 90) - 1, int(off // 90) + 5):          # near cumulus puffs, photographed
             hh = _h(i)
-            x, y = i * 90 - off + hh % 40, 14 + hh % 46
-            pygame.draw.rect(lo, pal.plaster, (x, y, 30, 5))
-            pygame.draw.rect(lo, pal.plaster, (x + 8, y - 4, 14, 4))
-        far = pal.dark(sky, 0.3)
-        smoke = pal.lite(sky, 0.45)
-        wind = 0.7 + 0.3 * math.sin(r.t * 0.23)                          # a gusty day: smoke leans and lifts
+            puff = img(f"makonis{hh % 3}.png")
+            lo.blit(puff, (int(i * 90 - off + hh % 40) - 6, 8 + hh % 46))
+        # distant roofs: photographed skylines, wooden houses or the old town's spires;
+        # across the river only the far bank, low
+        if getattr(self, "_bank", None) is None:
+            far = img("tals_agenskalns.png")
+            self._bank = pygame.transform.scale(far, (far.get_width(), far.get_height() // 2))
         off = r.dist * 0.3
-        for i in range(int(off // 26) - 1, int(off // 26) + 14):         # distant houses
-            hh = _h(i + 1000)
-            x = int(i * 26 - off)
-            z = r.zone_at(r.dist + max(0, x))
-            if z == "tilts":
-                pygame.draw.rect(lo, far, (x, 136 + hh % 5, 26, 44))
-                continue
-            top = 132 - hh % (34 if z == "vecriga" else 16)
-            pygame.draw.rect(lo, far, (x, top, 26, H - top))
-            roof = top
-            if z == "vecriga" and hh % 5 == 0:                           # a spire
-                pygame.draw.polygon(lo, far, [(x + 8, top), (x + 13, top - 34), (x + 18, top)])
-            elif hh % 2:                                                 # pitched roof
-                pygame.draw.polygon(lo, far, [(x, top), (x + 13, top - 8), (x + 26, top)])
-                roof = top - 4
-            if hh % 3 == 0:
-                pygame.draw.rect(lo, pal.amber, (x + 6 + hh % 12, top + 6, 3, 3))
-            if hh % 7 == 2:                                              # a TV aerial on the ridge
-                ax = x + 13
-                pygame.draw.line(lo, far, (ax, roof), (ax, roof - 9))
-                for k, ww in ((2, 4), (5, 3), (8, 2)):
-                    pygame.draw.line(lo, far, (ax - ww, roof - k), (ax + ww, roof - k))
-            elif hh % 4 == 1:                                            # a chimney that is lit
-                cx = x + 4 + hh % 14
-                pygame.draw.rect(lo, far, (cx, roof - 5, 3, 6))
-                for k in range(4):                                       # its smoke, puff by puff
-                    a = (r.t * 0.4 + k / 4 + (hh % 97) / 97) % 1.0
-                    sx = cx + 1 - a * 14 * wind + math.sin(a * 5 + hh) * 1.5
-                    sy = roof - 6 - a * 11 * (1.2 - wind * 0.5)
-                    sz = 1 + int(a * 2.6)
-                    if a < 0.8 or k % 2:
-                        lo.fill(smoke, (int(sx - sz / 2), int(sy - sz / 2), sz, sz))
+        for x0, x1, z in self._zone_runs():
+            strip = self._bank if z == "tilts" else img(f"tals_{z}.png")
+            tiled(lo, strip, x0, x1, 152 - strip.get_height(), off)
 
     # rooftops, courtyards and the bridge
     def _ground(self, g):
         r, pal, lo = self.r, g.pal, g.lo
+        img = self.ctx.image
         ry = int(ROOF_Y)
         seg = 8
-        start = -int(r.dist % seg)
-        for x in range(start, W, seg):
-            if r.zone_at(r.dist + x) == "tilts":
-                pygame.draw.rect(lo, pal.daugava, (x, ry + 8, seg, H - ry - 8))
-                if ((r.dist + x) // seg) % 3 == 0:
-                    pygame.draw.rect(lo, pal.lite(pal.daugava, 0.3), (x, ry + 16 + (x * 7) % 9, 5, 1))
-                pygame.draw.rect(lo, pal.concrete, (x, ry, seg, 8))
-                pygame.draw.rect(lo, pal.plaster, (x, ry, seg, 1))
-                pygame.draw.rect(lo, pal.dark(pal.concrete), (x, ry + 6, seg, 2))
+        for x0, x1, z in self._zone_runs():
+            if z != "tilts":                                             # photographed tile roofs
+                tiled(lo, img("jumts.png"), x0, x1, ry, r.dist)
+                continue
+            tiled(lo, img("upe.png"), x0, x1, ry + 8, r.dist * 0.6)     # the Daugava, slower than the deck
+            lo.set_clip(pygame.Rect(int(x0), 0, int(x1) - int(x0), H))
+            pygame.draw.rect(lo, pal.concrete, (0, ry, W, 8))
+            pygame.draw.rect(lo, pal.plaster, (0, ry, W, 1))
+            pygame.draw.rect(lo, pal.dark(pal.concrete), (0, ry + 6, W, 2))
+            start = -int(r.dist % seg)
+            for x in range(start, W, seg):
                 if ((r.dist + x) // seg) % 10 == 0:                      # bridge pier
                     pygame.draw.rect(lo, pal.dark(pal.concrete), (x, ry + 8, seg, H - ry - 8))
-            else:
-                pygame.draw.rect(lo, pal.brick, (x, ry, seg, H - ry))
-                for y in range(ry + 5, H, 6):
-                    pygame.draw.rect(lo, pal.carmine, (x, y, seg, 1))
-                pygame.draw.rect(lo, pal.plaster, (x, ry, seg, 1))
+            lo.set_clip(None)
         for yd in r.yards:                                               # courtyards cut into the roofs
             x0, w = int(yd.x0), int(yd.x1 - yd.x0)
-            pygame.draw.rect(lo, pal.dark(pal.daugava, 0.3), (x0, ry, w, H - ry))
+            lo.blit(img("pagalms.png"), (x0, ry), pygame.Rect(int(yd.x1) % max(1, 97 - w), 0, w, H - ry))
             pygame.draw.rect(lo, pal.plaster, (x0 - 1, ry, 2, H - ry))
             pygame.draw.rect(lo, pal.plaster, (x0 + w - 1, ry, 2, H - ry))
             pygame.draw.rect(lo, pal.concrete, (x0 + 1, int(YARD_Y), w - 2, H - int(YARD_Y)))
@@ -541,7 +532,7 @@ class JumtaBalodis(Game):
     def _pigeon(self, g):
         r, img = self.r, self.ctx.image
         x, y = PIGEON_X, r.y
-        size = 20 * (1 + 0.04 * r.fat)
+        size = 30 * (1 + 0.04 * r.fat)            # the photo bird sits small in its canvas
         if r.state != "play":
             t = r.crash_t
             g.sprite(img("balodis_apdullis.png"), x, y, h=size, angle=-20 * min(1.0, t * 3))
@@ -582,10 +573,10 @@ class JumtaBalodis(Game):
         if r.ushanka:
             stretched(g, self.fit, img("cepure.png"), x, y, size, ang, sx, sy)
         k = size / 28.0                                                  # bread in the beak
-        ox, oy = 16.5 * k, -4.6 * k
+        ox, oy = 15.5 * k, -1.8 * k       # the photographed birds are pinned with the beak at (121, 48) of 128x112
         a = math.radians(-ang)
         g.sprite(img("maize.png"), x + ox * math.cos(a) - oy * math.sin(a), y + ox * math.sin(a) + oy * math.cos(a),
-                 h=4 * k / 0.714, angle=ang)
+                 h=3 * k / 0.714, angle=ang)
 
     def _cat(self, g, gt, cx):
         """The cat breathes and blinks, swipes as the pigeon comes close, sulks when it
