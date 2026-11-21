@@ -1,8 +1,12 @@
 """The canal going about its evening behind the ducks. Nothing here touches the
 water lanes the ducks swim in, beyond a few glints of light:
 
-  * clouds drifting behind the far houses (the backdrop's sky is cut out once)
-  * windows over the far bank going on and off, one with a TV's blue flicker
+  * the scenery is digitized photos (tools/digitize_canal.py): fons_foto.png is
+    the banks with the sky and the canal left clear, udens.png the water, which
+    drifts slowly to the right with the flow
+  * clouds drifting behind the far houses
+  * windows in the photographed houses lighting up and going dark, one with a
+    TV's blue flicker
   * glints on the water, warm under the far wall where the windows reflect
   * now and then a cyclist on the far embankment, behind the railing
   * a gull on the far wall (a digitized photo) that sometimes takes off and
@@ -16,7 +20,10 @@ import random
 import pygame
 
 W = 320
-SKY_H = 14                 # rows of sky above the far houses in backdrop.png
+SKY_H = 14                 # rows of sky painted behind the far houses
+HOUSES = (2, 16)           # rows where the photographed houses' windows can be
+WATER_Y = 38               # udens.png's top row
+FLOW = 2.5                 # lo pixels a second the water drifts
 WALL_TOP = 26              # the far embankment wall's top edge
 WATER = (40, 148)          # the canal, top and bottom rows
 GLINTS = 34
@@ -49,21 +56,31 @@ class CanalLife:
 
     # ---- set-up ------------------------------------------------------------
     def _prepare(self):
-        """Cut the flat sky out of the backdrop once and find its lit windows."""
-        pal = self.pal
-        src = self.ctx.image("backdrop.png")
-        bd = pygame.Surface(src.get_size(), pygame.SRCALPHA, 32)
-        bd.blit(src, (0, 0))
-        sky = pal.daugava
-        for y in range(SKY_H):
-            for x in range(W):
-                c = bd.get_at((x, y))
-                if (c.r, c.g, c.b) == sky:
-                    bd.set_at((x, y), (0, 0, 0, 0))
-                elif (c.r, c.g, c.b) in (pal.amber, pal.balsam):
-                    self.windows.append((x, y))
-                    self.lit[(x, y)] = (c.r, c.g, c.b) == pal.amber
+        """Load the photo layers once and pick window panes in the far houses:
+        dark pixels on a facade (not a tree) with lighter wall to either side."""
+        bd = self.ctx.image("fons_foto.png")
+        water = self.ctx.image("udens.png")
+        self.water = pygame.Surface((water.get_width() * 2, water.get_height()))   # two copies side by side
+        self.water.blit(water, (0, 0))
+        self.water.blit(water, (water.get_width(), 0))
         self.backdrop = bd
+
+        def lum(c):
+            return c.r + c.g + c.b
+
+        panes = []
+        for y in range(*HOUSES):
+            for x in range(1, W - 1):
+                c = bd.get_at((x, y))
+                if c.a < 255 or (c.g > c.r + 8 and c.g > c.b):
+                    continue
+                l, r_ = bd.get_at((x - 1, y)), bd.get_at((x + 1, y))
+                if l.a == 255 and r_.a == 255 and lum(c) + 60 < min(lum(l), lum(r_)):
+                    panes.append((x, y))
+        self.rng.shuffle(panes)
+        for p in panes[:28]:
+            self.windows.append(p)
+            self.lit[p] = self.rng.random() < 0.5
         if self.windows:
             self.tv = self.rng.choice(self.windows)
 
@@ -163,13 +180,14 @@ class CanalLife:
         lo.fill(_mix(pal.daugava, pal.brick, 0.18), (0, SKY_H - 4, W, 4))   # dusk low over the roofs
         for c in self.clouds:
             lo.blit(c["s"], (round(c["x"]), c["y"]))
+        lo.blit(self.water, (int(t * FLOW) % W - W, WATER_Y))       # the canal, drifting with the flow
         lo.blit(self.backdrop, (0, 0))
         tv_on = int(t * 7) % 5 != 0
         for (x, y), on in self.lit.items():
             if (x, y) == self.tv:
                 lo.set_at((x, y), _mix(pal.tram, pal.plaster, 0.45 if tv_on else 0.1))
-            else:
-                lo.set_at((x, y), pal.amber if on else pal.balsam)
+            elif on:
+                lo.set_at((x, y), pal.amber)
         warm, cool = _mix(pal.amber, pal.tram, 0.35), _mix(pal.tram, pal.plaster, 0.55)
         for gl in self.glints:
             f = gl["age"] / gl["life"]

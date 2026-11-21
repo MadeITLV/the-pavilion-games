@@ -23,6 +23,8 @@ POP_SCALE = {"amber": 1.2}
 
 # ambient life behind the counter: shoppers, steam, drifting clouds, the scale's needle
 SHOPPER_FEET = 120          # below the counter top (116), so only heads and shoulders show
+SCALE_X, SCALE_FOOT = 270, 118   # the scale stands on the counter top, hd/svari_foto.png drawn midbottom
+SCALE_DIAL = 11             # lo units from its foot up to the dial's centre
 STEAM_X = 304               # a soup pot somewhere behind the right end of the counter
 COATS = ("carmine", "daugava", "verdigris", "brick", "tram", "concrete")
 HATS = ("scarf", "cap", "fur", "bare")
@@ -81,15 +83,9 @@ class Life:
 
     # ------------------------------------------------------------------ drawing
     def halls(self):
-        """The pavilions from fons.png with its painted sky and clouds cut away."""
+        """The pavilions: a digitized photo layer with the sky left transparent (tools/digitize_market.py)."""
         if self._halls is None:
-            pal = self.ctx.pal
-            im = self.ctx.image("lo/fons.png").copy()
-            px = pygame.PixelArray(im)
-            px.replace(pal.lite(pal.plaster, 0.2), (0, 0, 0, 0))
-            px.replace((255, 255, 255), (0, 0, 0, 0))
-            del px
-            self._halls = im
+            self._halls = self.ctx.image("lo/haless.png")
         return self._halls
 
     def draw_back(self, g):
@@ -149,14 +145,13 @@ class Life:
             lo.fill(haze(pal.amber), (bx - 1, top + 12, 3, 3))
 
     def draw_needle(self, g):
-        """The scale's needle quivers on its pivot (the dial is lo/svari.png at 250, 86)."""
-        lo, pal = g.lo, g.pal
-        lo.fill(pal.plaster, (266, 90, 8, 11))
+        """The scale's needle quivers on its pivot, the centre of the photographed dial."""
+        hd, pal, s = g.hd, g.pal, g.scale
         a = max(-0.9, min(0.9, self.needle + 0.04 * math.sin(self.t * 23)))
-        px, py = 270, 100
-        tip = (px + math.sin(a) * 9, py - math.cos(a) * 9)
-        pygame.draw.line(lo, pal.carmine, (px, py), tip, 2)
-        lo.fill(pal.balsam, (269, 99, 2, 2))
+        px, py = SCALE_X * s, (SCALE_FOOT - SCALE_DIAL) * s
+        tip = (px + math.sin(a) * 4.2 * s, py - math.cos(a) * 4.2 * s)
+        pygame.draw.line(hd, pal.carmine, (px, py), tip, max(1, s // 2 + 1))
+        pygame.draw.circle(hd, pal.balsam, (px, py), max(1, s // 2 + 1))
 
 
 WINDUP = 0.28                    # seconds before a throw that she cocks her arm
@@ -479,8 +474,6 @@ class TirgusCirtiens(Game):
         lo = g.lo
         self.life.draw_back(g)
         self.tante.draw(g, img, r, self.clock)
-        lo.blit(img("lo/svari.png"), (250, 86))
-        self.life.draw_needle(g)
         if r.bubble_t > 0:
             self.draw_bubble(g)
         for i in range(r.k["lives"]):
@@ -502,7 +495,9 @@ class TirgusCirtiens(Game):
         if r.order and r.state == "play":
             self.draw_order(g)
 
-        # ---- goods in the air, then the counter in front of them
+        # ---- the scale on the counter top, goods in the air, then the counter in front of them
+        g.sprite(img("hd/svari_foto.png"), SCALE_X, SCALE_FOOT, anchor="midbottom")
+        self.life.draw_needle(g)
         for it in r.items:
             if not it.low:
                 wig = math.sin(self.clock * 30) * 8 if it.purr > 0 else 0
@@ -510,7 +505,7 @@ class TirgusCirtiens(Game):
                 k = 0.0 if it.purr > 0 else min(0.16, abs(it.vy) / 1300)
                 stretched(g, self.fit_cache, img(f"hd/{it.kind}.png"), it.x, it.y, angle=it.rot + wig,
                           sx=1 - k * 0.6, sy=1 + k)
-        g.sprite(img("hd/lete_hd.png"), 160, 90)
+        g.sprite(img("hd/lete_foto_hd.png"), 160, 90)
         g.text(ctx.t("hud.sum", sum=money(r.score)), 272, 133, pal.balsam, align="center", layer="hd",
                scale=ctx.fx.bump_scale("score", 1.0, 0.5))
         for i, name in enumerate(r.dishes):
