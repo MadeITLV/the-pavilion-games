@@ -33,6 +33,18 @@ the same formulas as the drawn forest, so the parallax and the fly-agaric sway
 are unchanged; every picture is built once and cached, and a frame costs no
 more than the stripes did. Made by `tools/digitize_forest.py`, credited in
 CREDITS.md.
+## Round 10x: Goda sardze's square is made of photographs
+
+The square in front of the monument was flat drawn shapes. Now it is built from
+digitized photos (Open Images, CC BY 2.0, `tools/digitize_sardze.py`), each
+shrunk to one pixel per lo unit and reduced to a few palette tones with an
+ordered dither: three lindens keyed out of photos of lone trees against the sky
+(alternately mirrored along the boulevard, in the game's verdigris greens), the
+shaft and plinth faced with real ashlar courses (a honed band keeps the drawn
+inscription readable), red granite steps from a photo of pink granite, cobbles
+from a cobbled street, and heaps of carnations at the foot. The child's balloon
+and the tourist's camera are photo sprites too. The square is composed once into
+one cached layer; the guard, officer, tourists and watchers stay drawn.
 
 ## Round 9: the scenes make their own noises
 
