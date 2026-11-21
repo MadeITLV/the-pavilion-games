@@ -5,7 +5,7 @@ Each photo is listed there under the Creative Commons Attribution 2.0 licence (C
 https://creativecommons.org/licenses/by/2.0/). The photos were cut out, shrunk, recoloured and reduced to a small
 palette by `tools/photosprite.py`. Which sprite uses which photo is written in the script that makes it:
 
-- `tools/digitize_games.py`: the games' sprites (in Jumta balodis the pigeon, its fur hat, the gulls, the cat, the
+- `tools/digitize_games.py`: the games' sprites (in Jumta balodis the pigeon, its flap hat, the gulls, the cat, the
   rooster, the Zhiguli, the seeds, the present and the feather); with `--scenery`, the drifting clouds (`makoni.png`) used in
   Tirgus cirtiens, Jumta balodis, Uz kortočkām, Goda sardze and Mikriņš.
 - `tools/digitize_scenery.py`: the living backdrops (Baravika's far pines and squirrel, Kanāla pīles' gulls).
@@ -93,7 +93,6 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `5b327d5afeb001c3` | I am planning to have a Nature Table in my house for little nick knacks like these. When I go out for my walk or run now, I keep my eye open for treasures to bring home for our table. | feli* | https://www.flickr.com/photos/absolut_feli/10472737784 |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
 | `5dd6d76d3a402eef` | 1957 olds 88 rear | jim simonson | https://c8.staticflickr.com/1/14/16974233_7e7670eccf_o.jpg |
-| `5e6d2e9cc6ecd1bd` | Real Fur Hats @ Ismailovo Park | reibai | https://www.flickr.com/photos/reibai/4689248705 |
 | `652ae6572f100bea` | Red Balloons | Kendall | https://www.flickr.com/photos/kendallsentertaininglife/3551551191 |
 | `66971d46b0209da9` | Yellow & Green Retractable Awning | European Rolling Shutters | https://www.flickr.com/photos/ersshading/16992654531 |
 | `66f893feb1a13409` | Snow reptile | islandjoe | https://www.flickr.com/photos/islandjoe/3226240019 |
@@ -128,6 +127,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `c7d1b8d77ca90b86` | Fruits de Saison 2 | B. Carlson | https://www.flickr.com/photos/bcinfrance/403675289 |
 | `cb6e95de20400b16` | Sony ICF-18 | James Case | https://www.flickr.com/photos/capcase/9471329199 |
 | `cc2cd347c10183c5` | Seagulls | Just some dust | https://www.flickr.com/photos/craigallen/11759147595 |
+| `cc2fc2f77ec703e5` | Lasten hattu 1950-luku. Valmistaja Suomen Lakkitehdas Oy, Tampere. Tampereen museot. Kuva Vapriikin kuva-arkisto. | Museokeskus Vapriikki | https://www.flickr.com/photos/vapriikki/16321421008 |
 | `ccc24c5734983c88` | Pink Granite | S. Rae | https://www.flickr.com/photos/35142635@N05/5474453747 |
 | `cccb74cb779e583d` | The Wall | Tripp | https://c6.staticflickr.com/2/1332/1029750589_6ffd8fdc5b_o.jpg |
 | `cd8b201d73fe64dd` | Colegio Pies Descalzos | Corona Mejora Tu Vida CORONA | https://www.flickr.com/photos/disenoyarquitectura/4707723782 |
