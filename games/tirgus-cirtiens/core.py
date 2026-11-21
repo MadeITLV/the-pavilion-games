@@ -139,6 +139,7 @@ class Rules:
         self.sale = False               # the closing sale is on
         self.crate_back = 0.0           # > 0 while a returned crate is popping in
         self.sounds = []                # names to play; game.py drains this every tick
+        self.events = []                # (what, x, y, info) for game feel; game.py drains this too
         self.banner, self.banner_t = "", 0.0
         self.bubble, self.bubble_t = "", 0.0
         self.throw_t = 0.0              # > 0 while the tante's arm is up
@@ -163,6 +164,11 @@ class Rules:
 
     def sfx(self, name):
         self.sounds.append(name)
+
+    def event(self, what, x=160.0, y=90.0, **info):
+        """Note something that happened, and where, so game.py can make it feel good.
+        Nothing in the rules reads this list."""
+        self.events.append((what, x, y, info))
 
     def difficulty(self):
         return min(1.0, self.elapsed / self.k["round_seconds"])
@@ -228,6 +234,7 @@ class Rules:
         if self.rng.random() < 0.12 and self.bubble_t <= 0:
             self.say(self.rng.choice(["tante.fresh", "tante.dill", "tante.take"]))
         self.sfx("blip")
+        self.event("throw", 60, 80)
         lo, hi = 1.7, 1.0
         self.next_spawn = (lo + (hi - lo) * d) * self.rng.uniform(0.85, 1.15)
         if self.sale:
@@ -256,6 +263,7 @@ class Rules:
             self.cut(it, -90)
         if not hit:
             self.sfx("jump")
+            self.event("whiff", fx, FLOOR_Y + 6, side=side)
         return len(hit)
 
     def hand(self, x, y, speed, dt):
@@ -280,6 +288,7 @@ class Rules:
                     self.pieces.append(Piece("sirds", it.x + self.rng.uniform(-8, 8), it.y - 6,
                                              self.rng.uniform(-14, 14), -self.rng.uniform(30, 50), 0, 0, 0.9, h=8, gravity=0.0))
                 self.sfx("blip")
+                self.event("stroke", it.x, it.y, kind=it.kind)
                 if self.scold_cd <= 0:
                     self.say("tante.stroke", 1.8)
                     self.scold_cd = 3.0
@@ -303,6 +312,8 @@ class Rules:
             gain += 25 * self.streak
             self.show("combo.n", n=self.streak)
         self.score += gain
+        self.event("cut", it.x, it.y, kind=it.kind, low=it.low, ang=ang, gain=gain,
+                   streak=self.streak, bonus=bool(g.get("bonus")))
         # the two halves fly apart across the cut, which runs along the swing
         rot = -ang + 90
         nx, ny = math.cos(math.radians(ang + 90)), math.sin(math.radians(ang + 90))
@@ -335,6 +346,7 @@ class Rules:
         self.show("dish." + o["name"], 1.6)
         self.popups.append(Popup("+" + money(o["bonus"]), 160, COUNTER_Y - 30, "amber", 1.2))
         self.sfx("fanfare")
+        self.event("dish", 160, COUNTER_Y - 30, name=o["name"], bonus=o["bonus"])
         if self.lives < self.k["lives"]:              # a served customer brings a crate back
             self.lives += 1
             self.crate_back = 0.8
@@ -346,6 +358,7 @@ class Rules:
         self.show("sale", 2.0)
         self.say("tante.sale", 2.4)
         self.sfx("fanfare")
+        self.event("sale", 160, 60)
         self.next_spawn = 0.3
 
     def hit_bumba(self, it):
@@ -356,6 +369,7 @@ class Rules:
         self.show("bumba.ouch", 1.2)
         self.say("tante.bumba", 2.0)
         self.sfx("lose")
+        self.event("bumba", it.x, it.y)
         self.lose_life()
 
     def lose_life(self):
@@ -368,6 +382,7 @@ class Rules:
         self.banner_t = 0
         self.say("tante.end_" + reason, 3.0)
         self.sfx("lose" if reason == "lives" else "fanfare")
+        self.event("finish", reason=reason)
 
     # ------------------------------------------------------------ the tick
     def update(self, dt):
@@ -387,6 +402,7 @@ class Rules:
                 self.state, self.state_t = "play", 0.0
                 self.show("go", 0.8)
                 self.order_wait = 1.5
+                self.event("go")
             return
         if self.state == "end":
             self._move_pieces(dt)                    # cut halves finish falling, whole goods hang frozen
@@ -416,6 +432,7 @@ class Rules:
             self.throw("banans")
             self.items[-1].vy *= 1.08
             self.say("tante.banana", 1.6)
+            self.event("banana", self.items[-1].x, self.items[-1].y)
         if self.elapsed >= self.next_bill:
             self.next_bill += 15.0
             if self.score > 0 and not self.sale:
@@ -460,6 +477,7 @@ class Rules:
         if g.get("forbidden"):
             self.sfx("blip")                          # the kettlebell lands with a clang, no harm done
             self.popups.append(Popup(self.t("pop.clang"), it.x, COUNTER_Y - 10, "concrete"))
+            self.event("clang", it.x, COUNTER_Y)
             return
         if g.get("bonus"):
             return
@@ -474,6 +492,7 @@ class Rules:
         x = max(20, min(W - 20, it.x))
         self.popups.append(Popup(self.t("pop.dropped"), x, (FLOOR_Y if it.low else COUNTER_Y) - 12, "carmine", 1.0))
         self.sfx("miss")
+        self.event("drop", x, FLOOR_Y if it.low else COUNTER_Y, kind=it.kind, low=it.low)
         self.lose_life()
 
     # ------------------------------------------------------------ result
