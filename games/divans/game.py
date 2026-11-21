@@ -91,6 +91,7 @@ class Divans(Game):
             elif kind == "cat_off":
                 fx.pop(t("say.cat_off"), x, y - 10, pal.plaster, 1.4)
                 self.ctx.sound("boing", 0.7)
+                self.ctx.sound("meow", 0.7)
                 self.stray = [x, info["side"]]
             elif kind == "cat_back":
                 self.stray = None
@@ -144,7 +145,7 @@ class Divans(Game):
     def draw(self, g):
         self._stairwell(g)
         for p in self.inps:
-            g.figure(p, outline=g.pal.balsam)
+            g.figure(p, style="dressed")
         self._sofa(g)
         self._things(g)
         self._hud(g)
