@@ -33,11 +33,13 @@ HEIGHT = {
                      omite=84, santims=30, kasete=30, zabaks=30),
     "kanala-piles": dict(vecmamina=30, plunks=40, grozs=44, roka=60, roka_tver=60, sods=30, tiesnesis=64),
     "jumta-balodis": dict(gailis=20, vela0=18, vela1=18, vela2=18, vela3=18, knagis=4, kakis=15, kakis_kepa=15,
+                          kakis_mirkt=15, slaukis_mirkt=22, slaukis_sveic=22, vecmamina_dusmas=28,
                           slaukis=22, vecmamina1=28, vecmamina2=28, putekli=30, seklina=7, kaija1=13, kaija2=13,
                           davana=5, zvaigzne=5, spalva=4, maize=4, laime=9, balodis_apdullis=24, balodis_augsa=24,
                           balodis_leja=24, balodis_plane=24, cepure=24, zigulis=18, zigulis_netirs=18),
     "pedejais-tramvajs": dict(),
-    "uz-kortockam": dict(seed=5, cat=12, skapis=74, skates=7, babushka=62, tiklins=24, paklajs=12),
+    "uz-kortockam": dict(seed=5, cat=12, skapis=74, skates=7, babushka=62, babushka_mirkt=62, babushka_prieks=62,
+                         babushka_dusmas=62, tiklins=24, paklajs=12),
 }
 SKIP = {"backdrop", "fons_majas", "fons_tali", "iela", "makoni"}      # full-screen lo backdrops stay as drawn
 

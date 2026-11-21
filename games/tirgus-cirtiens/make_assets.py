@@ -443,7 +443,10 @@ def lete():
     return c.im
 
 
-def tante(throw):
+def tante(throw=False, pose=None, blink=False):
+    """The market tante, 48 x 64. pose: idle, throw, windup (arm cocked low before a
+    throw), talk (mouth open), clap (hands together, pleased), scold (finger up)."""
+    pose = pose or ("throw" if throw else "idle")
     c = Lo(48, 64)
     skin, scarf, dress, apron = (236, 190, 160), P["carmine"], P["verdigris"], P["plaster"]
     c.r(12, 30, 24, 34, dress)                                         # body
@@ -455,23 +458,59 @@ def tante(throw):
     for x, y in ((16, 8), (24, 7), (30, 9), (14, 14), (33, 15)):
         c.r(x, y, 1, 1, P["plaster"])
     c.r(16, 12, 16, 14, skin)                                          # face
-    c.r(19, 16, 3, 2, P["balsam"])
-    c.r(26, 16, 3, 2, P["balsam"])
-    c.r(18, 14, 5, 1, P["balsam"])                                     # stern brows
-    c.r(25, 14, 5, 1, P["balsam"])
+    if blink:
+        c.r(19, 17, 3, 1, P["balsam"])
+        c.r(26, 17, 3, 1, P["balsam"])
+    elif pose == "windup":                                             # eyes narrowed on the target
+        c.r(19, 17, 3, 1, P["balsam"])
+        c.r(26, 16, 3, 2, P["balsam"])
+    else:
+        c.r(19, 16, 3, 2, P["balsam"])
+        c.r(26, 16, 3, 2, P["balsam"])
+    if pose == "clap":                                                 # brows up, pleased
+        c.r(18, 13, 5, 1, P["balsam"])
+        c.r(25, 13, 5, 1, P["balsam"])
+    elif pose == "scold":                                              # brows down to the nose
+        c.r(18, 14, 2, 1, P["balsam"])
+        c.r(20, 15, 3, 1, P["balsam"])
+        c.r(25, 15, 3, 1, P["balsam"])
+        c.r(28, 14, 2, 1, P["balsam"])
+    else:
+        c.r(18, 14, 5, 1, P["balsam"])                                 # stern brows
+        c.r(25, 14, 5, 1, P["balsam"])
     c.r(17, 19, 3, 2, (232, 140, 130))                                 # rosy cheeks
     c.r(28, 19, 3, 2, (232, 140, 130))
-    if throw:
+    if pose in ("throw", "talk", "scold"):
         c.r(21, 21, 6, 3, P["balsam"])                                 # shouting
         c.r(22, 22, 4, 1, P["carmine"])
+    elif pose == "clap":
+        c.r(20, 21, 8, 1, P["balsam"])                                 # a broad smile
+        c.r(21, 22, 6, 1, P["balsam"])
+        c.r(22, 22, 4, 1, (250, 250, 240))
     else:
         c.r(21, 22, 6, 1, P["balsam"])
     c.r(20, 26, 8, 6, scarf)                                           # knot under the chin
+    if pose == "clap":                                                 # both hands meet at the chest
+        c.r(10, 32, 5, 8, dress)
+        c.r(13, 37, 9, 4, dress)
+        c.r(33, 32, 5, 8, dress)
+        c.r(26, 37, 9, 4, dress)
+        c.r(21, 33, 6, 6, skin)
+        c.r(24, 33, 1, 6, dark(skin, 0.25))
+        return c.im
     c.r(8, 32, 5, 14, dress)                                           # left arm, on the hip
     c.r(8, 46, 5, 4, skin)
-    if throw:
+    if pose == "throw":
         c.r(35, 18, 5, 16, dress)                                      # right arm flung up
         c.r(36, 12, 5, 7, skin)
+    elif pose == "windup":
+        c.r(35, 32, 6, 10, dress)                                      # arm cocked back and low
+        c.r(38, 40, 6, 8, dress)
+        c.r(40, 47, 5, 4, skin)
+    elif pose == "scold":
+        c.r(35, 22, 5, 12, dress)                                      # forearm up, finger raised
+        c.r(36, 17, 4, 6, skin)
+        c.r(37, 12, 2, 5, skin)
     else:
         c.r(35, 32, 5, 14, dress)
         c.r(35, 46, 5, 4, skin)
@@ -545,6 +584,10 @@ def main():
     counter.resize((1280, 720), Image.NEAREST).save(os.path.join(hd, "lete_hd.png"))
     tante(False).save(os.path.join(lo, "tante.png"))
     tante(True).save(os.path.join(lo, "tante_met.png"))
+    for name, pose, blink in (("tante_mirkt", "idle", True), ("tante_vezas", "windup", False),
+                              ("tante_runa", "talk", False), ("tante_plauksti", "clap", False),
+                              ("tante_bar", "scold", False)):
+        tante(pose=pose, blink=blink).save(os.path.join(lo, name + ".png"))
     svari().save(os.path.join(lo, "svari.png"))
     kaste(True).save(os.path.join(lo, "kaste.png"))
     kaste(False).save(os.path.join(lo, "kaste_tuksa.png"))
