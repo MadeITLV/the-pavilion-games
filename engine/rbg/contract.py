@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 import os
 import random
 import pygame
+from .flow import Flow
 from .palette import pal
 from .juice import FX
 
@@ -22,6 +23,12 @@ class Player:
     best: int | None = None
     guest: bool = True
     profile_id: int | None = None
+    height: float | None = None         # metres, measured when they joined
+
+    @property
+    def child(self):
+        """True for a player under about 1.40 m."""
+        return self.height is not None and self.height < 1.40
 
 
 class Game:
@@ -46,7 +53,7 @@ class Game:
 class Context:
     W, H = 320, 180
 
-    def __init__(self, spec, players, record, seed, rng, sound, mode="1p"):
+    def __init__(self, spec, players, record, seed, rng, sound, mode="1p", flow=None):
         self._spec = spec
         self.players = players
         self.record = record
@@ -56,6 +63,7 @@ class Context:
         self.manifest = spec.manifest
         self._sound = sound
         self._images = {}
+        self.flow = flow if flow is not None else Flow()
         # effects get their own random stream so they never change the game's
         self.fx = FX(random.Random(f"fx:{seed}"))
 

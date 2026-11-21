@@ -348,9 +348,211 @@ class HandsLow(Move):
         return lv, lv, []
 
 
+class Run(Move):
+    """Running on the spot. A lone lifted foot is not a run (it may be a kick):
+    steps count from the second one, when the feet alternate."""
+    default_on = 0.3
+    params = {"min_lift": 0.10, "full": 4.0, "gap": 0.8}
+
+    def reset(self):
+        self.up = {"left": False, "right": False}
+        self.last_side = None
+        self.since = 9.0
+        self.rate = 0.0
+
+    def update(self, f, dt):
+        self.since += dt
+        ev = []
+        lift = {side: (f.j(s + "_ankle")[1] - f.base.ankle_y) / f.base.leg for side, s in SIDES.items()}
+        ml = self.p["min_lift"]
+        for side in ("left", "right"):
+            other = "right" if side == "left" else "left"
+            if not self.up[side] and lift[side] > ml and lift[other] < ml:
+                self.up[side] = True
+                if self.last_side == other and self.since < self.p["gap"]:
+                    self.rate = 1.0 / max(self.since, 0.08)
+                    ev.append(_fire(self.rate / self.p["full"], side))
+                self.last_side, self.since = side, 0.0
+            elif self.up[side] and lift[side] < ml * 0.5:
+                self.up[side] = False
+        if self.since > self.p["gap"]:
+            self.rate = 0.0
+        lv = clamp(min(self.rate, 1.0 / max(self.since, 0.08)) / self.p["full"])
+        return lv, lv, ev
+
+
+class Clap(Move):
+    """Both hands brought together quickly. Distances in shoulder widths."""
+    default_on = 0.7
+    params = {"near": 0.45, "far": 0.95, "min_speed": 1.2}
+
+    def reset(self):
+        self.prev = None
+        self.fast = 0.0
+        self.armed = False
+
+    def update(self, f, dt):
+        l, r = f.j("l_wrist"), f.j("r_wrist")
+        d = math.hypot(l[0] - r[0], l[1] - r[1]) / f.base.shoulder_w
+        closing = 0.0 if self.prev is None or dt <= 0 else (self.prev - d) / dt
+        self.prev = d
+        self.fast = max(closing, self.fast - 10.0 * dt)
+        ev = []
+        if d > self.p["far"]:
+            self.armed = True
+        elif self.armed and d < self.p["near"]:
+            self.armed = False
+            if self.fast > self.p["min_speed"]:
+                xl, yl = f.pointer_xy("left")
+                xr, yr = f.pointer_xy("right")
+                ev.append(_fire(self.fast / (self.p["min_speed"] * 4), None,
+                                x=(xl + xr) / 2, y=(yl + yr) / 2))
+        lv = clamp(1.0 - (d - self.p["near"]) / (self.p["far"] - self.p["near"]))
+        return lv, lv, ev
+
+
+class OneLeg(Move):
+    """Standing on one leg. value: -1 the left foot is up, 1 the right."""
+    default_on = 0.6
+    params = {"min_lift": 0.12}
+
+    def reset(self):
+        self.lv = 0.0
+        self.side = 0
+
+    def update(self, f, dt):
+        ml = self.p["min_lift"]
+        ll = (f.j("l_ankle")[1] - f.base.ankle_y) / f.base.leg
+        rl = (f.j("r_ankle")[1] - f.base.ankle_y) / f.base.leg
+        ok = (ll > ml) != (rl > ml) and min(ll, rl) < ml * 0.6
+        if ok:
+            self.side = -1 if ll > rl else 1
+        self.lv += ((1.0 if ok else 0.0) - self.lv) * clamp(dt * 8)
+        return self.lv, float(self.side) if self.lv > 0.3 else 0.0, []
+
+
+class Reach(Move):
+    """One hand stretched high above the head, as if to pick or ring something."""
+    default_on = 0.7
+    params = {"full": 0.45}
+
+    def reset(self):
+        self.at = {"left": False, "right": False}
+
+    def update(self, f, dt):
+        best, val, ev = 0.0, 0.0, []
+        nose = f.j("nose")[1]
+        for side, s in SIDES.items():
+            lv = clamp((f.j(s + "_wrist")[1] - nose) / (self.p["full"] * f.base.arm))
+            if lv > best:
+                best, val = lv, (-1.0 if side == "left" else 1.0)
+            if lv >= 0.7 and not self.at[side]:
+                self.at[side] = True
+                x, y = f.pointer_xy(side)
+                ev.append(_fire(1.0, side, x=x, y=y))
+            elif lv < 0.4:
+                self.at[side] = False
+        return best, val if best > 0.3 else 0.0, ev
+
+
+class Step(Move):
+    """A step toward the camera or back. value: 1 forward, 0 home, -1 back."""
+    default_on = 0.5
+    params = {"step": 0.18}
+
+    def reset(self):
+        self.pos = 0
+
+    def update(self, f, dt):
+        pos = -f.offset_z / self.p["step"]
+        target = max(-1, min(1, round(pos)))
+        ev = []
+        if target != self.pos and abs(pos - self.pos) > 0.65:
+            self.pos = target
+            ev.append(_fire(1.0, None))
+        return float(abs(self.pos)), float(self.pos), ev
+
+
+def _motion(f, prev, dt, names):
+    """Mean and fastest sideways-and-up speed of some joints, body heights per second."""
+    tot, top, n = 0.0, 0.0, 0
+    for name in names:
+        p = f.joints.get(name)
+        q = prev.get(name)
+        if p is None:
+            continue
+        prev[name] = p
+        if q is None or dt <= 0:
+            continue
+        v = math.hypot(p[0] - q[0], p[1] - q[1]) / dt / f.base.height
+        tot, top, n = tot + v, max(top, v), n + 1
+    return (tot / n if n else 0.0), top
+
+
+_LIMBS = ("l_wrist", "r_wrist", "l_ankle", "r_ankle")
+_MOVERS = ("l_wrist", "r_wrist", "l_ankle", "r_ankle", "l_hip", "r_hip", "nose")
+
+
+class Still(Move):
+    """1 while the whole body holds still: for statues and freeze games."""
+    default_on = 0.6
+    params = {"quiet": 0.10, "limit": 0.45}
+
+    def reset(self):
+        self.prev = {}
+        self.speed = 1.0
+
+    def update(self, f, dt):
+        if dt > 0:
+            _, top = _motion(f, self.prev, dt, _MOVERS)
+            k = clamp(dt * (14.0 if top > self.speed else 5.0))    # quick to notice, slow to forgive
+            self.speed += (top - self.speed) * k
+        lv = clamp(1.0 - (self.speed - self.p["quiet"]) / (self.p["limit"] - self.p["quiet"]))
+        return lv, lv, []
+
+
+class Energy(Move):
+    """How much the hands and feet are moving, 0 to 1, averaged over about a second."""
+    default_on = 0.5
+    params = {"full": 0.5, "smooth": 0.7}
+
+    def reset(self):
+        self.prev = {}
+        self.lv = 0.0
+
+    def update(self, f, dt):
+        if dt > 0:
+            mean, _ = _motion(f, self.prev, dt, _LIMBS)
+            self.lv += (clamp(mean / self.p["full"]) - self.lv) * clamp(dt / self.p["smooth"])
+        return self.lv, self.lv, []
+
+
+class Steer(Move):
+    """Both hands held up like a steering wheel. value: -1 hard left to 1 hard
+    right (the right hand goes down to turn right). level is 0 with the hands down."""
+    default_on = 0.3
+    params = {"full": 40.0, "min_width": 0.6}
+
+    def reset(self):
+        self.v = 0.0
+
+    def update(self, f, dt):
+        l, r = f.j("l_wrist"), f.j("r_wrist")
+        hip = f.hip[1]
+        wide = (r[0] - l[0]) / f.base.shoulder_w
+        target = 0.0
+        if wide > self.p["min_width"] and l[1] > hip and r[1] > hip:
+            ang = math.degrees(math.atan2(l[1] - r[1], r[0] - l[0]))
+            target = clamp(ang / self.p["full"], -1.0, 1.0)
+        self.v += (target - self.v) * clamp(dt * 14)
+        return abs(self.v), self.v, []
+
+
 LIBRARY = {
     "squat": Squat, "jump": Jump, "stand": Stand, "lane": Lane, "lean": Lean,
     "flap": Flap, "arms_out": ArmsOut, "swing": Swing, "kick": Kick,
     "lunge": Lunge, "hand_to_mouth": HandToMouth, "wave": Wave,
     "hands_up": HandsUp, "hands_low": HandsLow,
+    "run": Run, "clap": Clap, "one_leg": OneLeg, "reach": Reach, "step": Step,
+    "still": Still, "energy": Energy, "steer": Steer,
 }

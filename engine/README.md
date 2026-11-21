@@ -5,7 +5,9 @@ This folder is the shared engine for all six games. It is owned by the thread
 anything under `engine/`. If you need something the contract lacks, message that
 thread.
 
-Contract version: **1** (2026-11-20). Changes are announced to every game thread.
+Contract version: **2** (2026-11-21). Version 2 only adds things (new moves, `ctx.flow`,
+`inp.crowd`, the tools); every version 1 game runs unchanged. What changed and why is
+logged in `engine/CHANGES.md`.
 
 ## 1. Language and libraries
 
@@ -114,6 +116,14 @@ Defaults are starting values to be tuned on the real camera.
 | `wave` | 1 while a hand is waving | same | once per wave started, `side` | `on` (0.5) |
 | `hands_up` | 1 when both wrists are above the head | same | no | `on` (0.6) |
 | `hands_low` | 1 when both wrists are down near the ankles | same | no | `on` (0.6) |
+| `run` | pace of running on the spot, 1 at `full` steps a second | same | once per step from the second step on, `side`, `strength` = pace | `min_lift` (0.10 of leg length), `full` (4.0 steps a second), `gap` (0.8 s between steps ends the run) |
+| `clap` | closeness of the two hands | same | once per clap, `strength` = how hard, `x,y` where | `near` (0.45 shoulder widths), `far` (0.95), `min_speed` (1.2) |
+| `one_leg` | 1 while one foot is off the floor and the other on it | -1 left foot up, 1 right foot up | on `hold` only | `min_lift` (0.12 of leg length) |
+| `reach` | how high the higher hand is above the head | -1 left hand, 1 right hand | once each time a hand gets up there, `side`, `x,y` | `full` (0.45 arm length above the nose = level 1) |
+| `step` | 1 when off the home spot | 1 a step toward the camera, 0 home, -1 a step back | on every change | `step` (0.18 of body height). Wants the depth camera; a webcam only guesses distance |
+| `still` | 1 while the whole body holds still | same | on `hold` only | `quiet` (0.10 body heights a second), `limit` (0.45) |
+| `energy` | how much the hands and feet are moving, averaged over about a second | same | no | `full` (0.5 body heights a second = level 1), `smooth` (0.7 s) |
+| `steer` | how far the wheel is turned, 0 with the hands down | -1 hard left to 1 hard right; hold both hands up like a wheel, right hand down turns right | no | `full` (40 degrees = 1), `min_width` (0.6 shoulder widths between the hands) |
 
 `down` and `up` work for every move (they are derived from level against `on`).
 `hold = seconds` works for every move and adds one fire per continuous hold.
@@ -176,6 +186,10 @@ round. Return a `Result` to save the score so far, or None (the default) to drop
 | `ctx.W`, `ctx.H` | 320, 180 |
 | `ctx.pal` | the shared palette |
 | `ctx.manifest` | your `game.toml` as a dict |
+| `ctx.flow` | the difficulty dial that follows this player, see "Difficulty that follows the player" below |
+
+Each player in `ctx.players` also has `.height` (metres, measured when they joined, or None)
+and `.child` (True under about 1.40 m).
 
 ### `inp` (given to `update`)
 
@@ -187,6 +201,7 @@ and has the same methods.
 - `inp.pointer("right")`, `inp.pointer("left")`: a Pointer with `.x`, `.y` (floats in 320x180 screen units, can leave the screen), `.tracked` (bool), `.speed` (arm lengths per second, updated every tick), `.vx`, `.vy` (screen units per second). `inp.pointer()` gives the more active hand.
 - `inp.frame`: the raw player frame (3D joints, baseline, signals) for custom detectors, or None.
 - `inp.t`: seconds since the round started, pauses excluded.
+- `inp.crowd`: the people watching, see "The crowd" below.
 
 An **Event** has `.action`, `.kind` ("fire"; down and up are read with `inp.down/up`),
 `.strength` (0 to 1), `.side` ("left", "right" or None), `.x`, `.y` (screen units where it
@@ -214,6 +229,47 @@ Two layers. Draw the 8-bit world on `g.lo` and the detailed sprites with `g.spri
 | `g.pal` | the palette |
 | `g.shake(dx, dy)` | offsets both layers for this frame |
 | `g.nudge(dx, dy)` | adds to this frame's offset (what `ctx.fx` uses) |
+
+### Difficulty that follows the player: `ctx.flow`
+
+A dial from 0 (as gentle as your game gets) to 1 (as hard as it gets). Tell it what
+happens and read the level when you decide how fast, how many or how far.
+
+```python
+def update(self, dt, inp):
+    flow = self.ctx.flow
+    if caught:
+        flow.hit()                    # the player managed something
+    if dropped:
+        flow.miss()                   # the player failed at something
+    self.gap = flow.pick(2.0, 0.7)    # seconds between ducks: 2.0 at level 0, 0.7 at level 1
+    self.kinds = flow.step(1, 2, 3)   # or one of a few settings
+```
+
+- The dial settles where the player succeeds about three times in four (`flow.target`),
+  moving fast in the first few calls and gently after.
+- It starts at 0.30 for a guest, 0.15 for a child, and for a named player a little under
+  where their last round of this game ended. The engine saves that; you do nothing.
+- `flow.hit(weight)` and `flow.miss(weight)` take a weight for big and small things.
+  Also there: `flow.level`, `flow.start`, `flow.peak`, `flow.streak` (negative for a run
+  of failures), `flow.hits`, `flow.misses`, `flow.accuracy`.
+- A game that never calls `hit` or `miss` is untouched. Keep the score honest: if the
+  dial makes things easier, let harder things pay more (multiply by `1 + flow.level`).
+
+### The crowd: `inp.crowd`
+
+Everyone the camera sees who is not playing. They never registered, so they cost the
+player nothing, and a game can let them help: cheer to slow the clock, jump to shake
+the tree. With nobody watching every number is 0, so no check is needed.
+
+| Member | What it is |
+| --- | --- |
+| `inp.crowd.count` | how many people are watching (in view for half a second or more) |
+| `inp.crowd.cheer` | 0 to 1, the share of them holding both hands up |
+| `inp.crowd.cheered` | True on the tick the crowd starts cheering |
+| `inp.crowd.energy` | 0 to 1, how lively they are |
+| `inp.crowd.jumps` | how many of them jumped this tick |
+| `inp.crowd.people` | the bystanders, left to right; each has `.x` (0 to 320, where they stand on the screen), `.z` (metres from the camera), `.hands_up`, `.cheer`, `.energy`, `.jumped`, `.id` |
 
 ### Game feel: `ctx.fx`
 
@@ -283,7 +339,32 @@ Options: `--input keyboard|replay|realsense|webcam` (default keyboard), `--repla
 `--data FOLDER` (scores and profiles, default `data/` beside `engine/`), `--body 0.7`
 (a smaller keyboard puppet, to test body scaling and recognition).
 
-Tests: `uv run engine/tests/test_engine.py` (headless).
+Tests: `uv run pytest engine/tests` (headless).
+
+### Tools for tuning: `engine/tools`
+
+```
+uv run engine/tools/bot.py                          # a bot plays every game, 3 seeds each
+uv run engine/tools/bot.py --game baravika --seeds 10
+uv run engine/tools/bot.py --still                  # a player who joins and then never moves
+uv run engine/tools/session.py info  s.jsonl        # what a --record file holds
+uv run engine/tools/session.py moves s.jsonl        # every library move, when it fired
+uv run engine/tools/session.py moves s.jsonl --game uz-kortockam   # as that game binds them
+uv run engine/tools/session.py peaks s.jsonl        # how high, deep and fast the body really moved
+uv run engine/tools/session.py play  s.jsonl --game uz-kortockam   # play a round with the recording
+```
+
+- The bot presses, at random, the keys for the moves a game binds. It prints the score,
+  how long the round took, the cost of a frame and what fired, and exits 1 on a crash.
+  The same seed gives the same round, so a crash can be run again.
+- `peaks` is the one to use after a session on the real camera: for each signal (jump
+  rise, squat depth, hand speed, foot speed...) it shows how big this body's moves were
+  and how many of them clear the library's default threshold. Too few: lower the
+  parameter in `controls.toml`. Bumps while standing still that clear it: raise it.
+- A `--record` file now also holds marks (a player registered, a round began with its
+  seed, the result). `info` lists them. Playback skips them.
+- `rbg.headless.Round` runs one round with no window, for a game's own tests:
+  `Round(spec, seed=3).run(source, seconds=120)` returns the Result.
 
 ### Keyboard and mouse stand-in
 
@@ -305,6 +386,14 @@ you see with the keyboard is what the camera path will do.
 | V (hold) | waves | wave |
 | U (hold) | both hands up | hands_up, joining |
 | B (hold) | both hands down low | hands_low |
+| T (hold) | runs on the spot | run |
+| C | claps | clap |
+| Z (hold) | lifts the left foot | one_leg |
+| H / Y (hold) | stretches the right / left hand high | reach |
+| W / S | steps toward the camera / back | step |
+| , / . (hold) | hands on a wheel, turned left / right | steer |
+| O | a bystander walks in beside the play area, or leaves | crowd |
+| L (hold) / J | the bystander cheers with both hands up / jumps | crowd |
 | P | steps out of view / back | lost player, pause |
 | Enter / Esc | confirm / back in the shell; Esc leaves a game | |
 | F1 | tuning overlay: skeleton and every bound action | |
