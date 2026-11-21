@@ -878,6 +878,15 @@ def test_move_demos_and_join_hints():
     app.close()
 
 
+def test_join_never_asks_for_feet():
+    """R's room is too small to show feet (the camera fills ankles in below the knees),
+    so no shell text asks for legs, feet or the whole body."""
+    from rbg.app import T as T_
+    assert "CEĻ" in T_["see_feet"]
+    for k, v in T_.items():
+        assert not any(w in v for w in ("KĀJ", "PĒD", "VISU ĶERMENI")), (k, v)
+
+
 def test_dwell_survives_a_trembling_hand():
     """A hand that wobbles over a tile's edge or drops out for a moment still picks it."""
     from rbg.app import Dwell, Tile
