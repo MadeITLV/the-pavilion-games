@@ -156,6 +156,7 @@ class Life:
 
 WINDUP = 0.28                    # seconds before a throw that she cocks her arm
 TANTE_X, TANTE_Y = 20, 62        # top-left of her 48 x 64 frame; her feet are behind the counter
+SLASH_LIFE = 0.2                 # seconds a cut line stays on a good
 
 
 class Tante:
@@ -282,6 +283,8 @@ class TirgusCirtiens(Game):
         self.lives_seen = self.rules.lives
         self.crate_hit = [9.0] * self.rules.k["lives"]   # seconds since each crate emptied
         self.bubble_seen, self.bubble_age = "", 9.0
+        self.slashes = []           # [x, y, ux, uy, age]: the bright cut line laid across a good
+        self.day_age = 9.0          # seconds since a new market day opened
 
     # ------------------------------------------------------------------ input
     def update(self, dt, inp):
@@ -319,6 +322,10 @@ class TirgusCirtiens(Game):
         if crowd and (crowd.cheered or crowd.jumps):
             r.cheer()
         r.update(dt)
+        for sl in self.slashes:
+            sl[4] += dt
+        self.slashes = [sl for sl in self.slashes if sl[4] < SLASH_LIFE]
+        self.day_age += dt
         self.life.update(dt, r.throw_t > 0)
         self.tante.update(dt, r.throw_t > 0)
         self.crate_hit = [c + dt for c in self.crate_hit]
@@ -371,6 +378,7 @@ class TirgusCirtiens(Game):
                 fx.shards(x, y, skin, 5)
                 fx.shards(x, y, inside, 4, 70)
                 fx.ring(x, y, 3, 14 + min(n, 5) * 3, pal.amber if info["bonus"] else inside)
+                self._slash(x, y)
                 ctx.combo_sound(n, 0.6)
                 if info["low"]:                     # a low chop on a rolling melon
                     fx.dust(x, FLOOR_Y + 8, 10, width=18)
@@ -427,20 +435,27 @@ class TirgusCirtiens(Game):
                 ctx.sound("chime", 0.6)
             elif kind == "go":
                 ctx.sound("go")
+            elif kind == "day":                      # the shutters go up on a new market day
+                self.day_age = 0.0
+                self.tante.cheer(1.2)
+                fx.flash(pal.amber, 0.3, 80)
+                fx.confetti(n=36, colors=(pal.amber, pal.plaster, pal.verdigris, pal.carmine))
+                fx.ring(160, 32, 6, 70, pal.amber, 0.55, 2)
+                fx.shake(0.15)
+                ctx.sound("bell", 0.8)
+                ctx.sound("chime", 0.6, pitch=5)
+                if hasattr(ctx, "music"):
+                    ctx.music()                      # the sale's hurry is over: the day starts at its own pace
             elif kind == "sale":                     # closing sale: the market goes wild
                 fx.confetti(n=30)
                 fx.shake(0.2)
                 ctx.sound("fanfare")
                 if hasattr(ctx, "music"):
                     ctx.music(hurry=True)
-            elif kind == "finish":
-                if info["reason"] == "lives":
-                    fx.shake(0.5)
-                    fx.flash(pal.carmine, 0.3, 120)
-                    ctx.sound("lose")
-                else:
-                    fx.confetti()
-                    ctx.sound("fanfare")
+            elif kind == "finish":                   # only the crates end a round now
+                fx.shake(0.5)
+                fx.flash(pal.carmine, 0.3, 120)
+                ctx.sound("lose")
         r.events.clear()
         if cuts > 1:                                 # two or more in one stroke: a real hit
             fx.hitstop(0.05)
@@ -549,10 +564,8 @@ class TirgusCirtiens(Game):
         # ---- the hands
         s = g.scale
         for trail in self.trails.values():                    # one streak per hand, never hand to hand
-            if len(trail) >= 2:
-                pts = [(x * s, y * s) for x, y, _ in trail]
-                pygame.draw.lines(g.hd, pal.amber, False, pts, 4 * s)
-                pygame.draw.lines(g.hd, pal.white, False, pts, 2 * s)
+            self.draw_trail(g, trail)
+        self.draw_slashes(g)
         for (i, side), (x, y, fast) in self.hands.items():
             g.sprite(img("hd/cimds.png"), x, y, h=20 if fast else 24, flip=(side == "left"))
             if self.n == 2:                              # a cuff in the player's colour
@@ -563,6 +576,10 @@ class TirgusCirtiens(Game):
         if r.banner_t > 0:
             g.text(r.banner, 160, 22, pal.amber, scale=ctx.fx.bump_scale("banner", 2.0, 0.4, 0.3),
                    align="center", shadow=pal.balsam, layer="hd")
+        if self.day_age < 2.2 and r.state == "play":         # which day it is, under JAUNA DIENA!
+            k = ease_out_back(self.day_age / 0.3)
+            g.text(ctx.t("day_n", n=r.day), 160, 41, pal.plaster, scale=max(0.5, k),
+                   align="center", shadow=pal.balsam, layer="hd")
         if r.state == "intro":
             for i, key in enumerate(("intro.line1", "intro.line2", "intro.line3")):
                 if r.state_t > 0.3 + i * 0.5:
@@ -571,6 +588,55 @@ class TirgusCirtiens(Game):
         self._crowd_hint(g, r.cheer_ready, self.clock)
         if r.state in ("end", "done"):
             self.draw_sign(g)
+
+    def _slash(self, x, y):
+        """Lay a bright cut line across the good, along the nearest hand's streak."""
+        best, ux, uy = 1e9, 0.7071, -0.7071
+        for trail in self.trails.values():
+            if len(trail) >= 2:
+                (x0, y0, _), (x1, y1, _) = trail[max(0, len(trail) - 4)], trail[-1]
+                d = (x1 - x) ** 2 + (y1 - y) ** 2
+                ln = math.hypot(x1 - x0, y1 - y0)
+                if d < best and ln > 0.5:
+                    best, ux, uy = d, (x1 - x0) / ln, (y1 - y0) / ln
+        self.slashes.append([x, y, ux, uy, 0.0])
+        del self.slashes[:-6]
+
+    def draw_slashes(self, g):
+        """Each cut flashes a thin white line through the good: it shoots out to full
+        length in a few frames, then thins away. Sharp, not soft."""
+        pal, s = g.pal, g.scale
+        for x, y, ux, uy, age in self.slashes:
+            grow = clamp01(age / 0.05)
+            half = 22 * (0.4 + 0.6 * grow)
+            fade = 1 - clamp01((age - 0.05) / (SLASH_LIFE - 0.05))
+            w = max(1, round(3 * s * fade))
+            a = ((x - ux * half) * s, (y - uy * half) * s)
+            b = ((x + ux * half) * s, (y + uy * half) * s)
+            pygame.draw.line(g.hd, pal.amber, a, b, w + 2 * (s // 2 or 1))
+            pygame.draw.line(g.hd, pal.white, a, b, w)
+
+    def draw_trail(self, g, trail):
+        """A hand's streak: thin and amber at the tail, thick and white-hot at the hand,
+        with a dark edge so it reads against the pale sky and the plaster banner."""
+        n = len(trail)
+        if n < 2:
+            return
+        pal, s, hd = g.pal, g.scale, g.hd
+        pts = [(x * s, y * s) for x, y, _ in trail]
+        normals = []
+        for i in range(n):                                   # the side direction at each point
+            (ax, ay), (bx, by) = pts[max(0, i - 1)], pts[min(n - 1, i + 1)]
+            ln = math.hypot(bx - ax, by - ay) or 1.0
+            normals.append((-(by - ay) / ln, (bx - ax) / ln))
+        for col, half, tail in ((pal.balsam, 3.6, 0.8), (pal.amber, 2.8, 0.3), (pal.white, 1.3, 0.0)):
+            left, right = [], []
+            for i, ((x, y), (nx, ny)) in enumerate(zip(pts, normals)):
+                w = (tail + (half - tail) * (i / (n - 1)) ** 0.7) * s     # thin tail, thick at the hand
+                left.append((x + nx * w, y + ny * w))
+                right.append((x - nx * w, y - ny * w))
+            pygame.draw.polygon(hd, col, left + right[::-1])
+            pygame.draw.circle(hd, col, pts[-1], round(half * s))
 
     def draw_bubble(self, g):
         """The tante's speech bubble pops open from its tail and shrinks away when she is done."""

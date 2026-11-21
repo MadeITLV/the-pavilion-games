@@ -12,6 +12,8 @@ from rbg.juice import clamp01, ease_out_back, punch, squash
 from . import core
 from .core import PIGEON_X, PX_PER_M, ROOF_Y, YARD_Y, ZONE_M, W, H
 
+HOME_SHOW = 3.2       # seconds the homecoming band stays up (within the rules' HOME_TIME)
+HOME_Y = 48           # its middle: high in the sky, clear of the HUD
 ROOMY = 14.0          # extra pixels of gap in a gate for a beginner, none for a regular
 SOUNDS = {            # rule event -> (engine sound, volume); the rest get juice in _react
     "kaija": ("blip", 0.5),
@@ -116,6 +118,7 @@ class JumtaBalodis(Game):
         self.flap_s, self.flap_age = 0.0, 9.0     # last flap's strength and how long ago
         self.gone_seeds = []          # seeds just eaten, shrinking into the beak: [x, y, age]
         self.car_hit = {}             # id(car) -> seconds since it was hit
+        self.home_over = False        # the rooster's homecoming band has gone and the flight goes on
 
     # ------------------------------------------------------------------ rules
     def update(self, dt, inp):
@@ -195,7 +198,12 @@ class JumtaBalodis(Game):
         if "rajons" in r.events:
             ctx.sound("bell", 0.6)
             ctx.sound("coo", 0.5)                    # the pigeon is pleased with the new district
-            self._zone_banner()
+            if "majas" not in r.events:              # at the rooster the homecoming has the screen;
+                self._zone_banner()                  # the district is named when it is over
+        if r.won and not self.home_over and r.home_t >= HOME_SHOW:
+            self.home_over = True
+            if r.state == "play":
+                self._zone_banner()
 
         # a present that landed somewhere other than a car: a small splat
         hit_cars = "zigulis" in r.events
@@ -359,7 +367,11 @@ class JumtaBalodis(Game):
     def _zone_banner(self):
         r, ctx, fx, pal = self.r, self.ctx, self.ctx.fx, self.ctx.pal
         fx.banner(ctx.t("zone." + r.zone), pal.amber, scale=2.0, life=2.5, y=36)
-        if r.zone_index > 0:
+        if r.won:                                    # past the rooster: round the districts again
+            if r.zone_index % len(core.ZONES) == 0:
+                fx.pop(ctx.t("zone.lap", n=r.zone_index // len(core.ZONES) + 1), W // 2, 62, pal.plaster,
+                       life=2.5, rise=4)
+        elif r.zone_index > 0:
             fx.pop(ctx.t("zone.rooster"), W // 2, 62, pal.plaster, life=2.5, rise=4)
 
     # ------------------------------------------------------------------- draw
@@ -377,6 +389,7 @@ class JumtaBalodis(Game):
                                                 (rx + 2, 92), (rx + 4, 96), (rx + 7, ROOF_Y)])
         pygame.draw.rect(lo, pal.dark(pal.verdigris), (rx - 5, 96, 10, 3))
         g.sprite(img("gailis.png"), rx, 52, h=20, anchor="midbottom")
+        self._home_band(g)                           # behind everything that can hit the pigeon
 
         # grannies need a wall to lean out of
         for c in r.carpets:
@@ -615,6 +628,33 @@ class JumtaBalodis(Game):
         g.sprite(img(name), cx, y, h=22 * (1 + 0.02 * math.sin(r.t * 2.2 + st["ph"])), anchor="midbottom",
                  angle=lean)
 
+    def _home_band(self, g):
+        """The rooster's welcome: a bunting band swings in high in the sky. The flight goes
+        on under it, so it is drawn behind the chimneys, wires, gulls and the pigeon, and
+        says so at the end: fly on."""
+        r, pal, ctx = self.r, g.pal, self.ctx
+        if not (r.won and r.state == "play" and r.home_t < HOME_SHOW):
+            return
+        k = juice.ease_out_back(min(1.0, r.home_t / 0.5, (HOME_SHOW - r.home_t) / 0.3))   # the band swings in
+        half = int(20 * max(0.0, k))
+        if half <= 0:
+            return
+        mid = HOME_Y
+        pygame.draw.rect(g.lo, pal.balsam, (0, mid - half, W, half * 2))
+        pygame.draw.rect(g.lo, pal.amber, (0, mid - half, W, 1))
+        pygame.draw.rect(g.lo, pal.amber, (0, mid + half - 1, W, 1))
+        for i in range(0, W, 12):                                       # bunting along the band
+            pygame.draw.polygon(g.lo, (pal.carmine, pal.plaster)[(i // 12) % 2],
+                                [(i, mid - half), (i + 10, mid - half), (i + 5, mid - half + 5)])
+        g.text(ctx.t("home.title"), W // 2, mid - 16, pal.amber, align="center", layer="hd",
+               scale=max(0.5, 2 * k), shadow=pal.dark(pal.amber, 0.6))
+        if r.home_t > 2.3:                                              # and the flight goes on
+            if int(r.home_t * 4) % 2 == 0:
+                g.text(ctx.t("home.on"), W // 2, mid + 7, pal.amber, align="center", layer="hd")
+        elif r.home_t > 0.9:
+            g.text(ctx.t("home.hat" if r.hat_home else "home.bread"), W // 2, mid + 7, pal.plaster,
+                   align="center", layer="hd")
+
     def _hud(self, g):
         r, pal, ctx = self.r, g.pal, self.ctx
         g.text(ctx.t("hud.score", n=r.score), 4, 3, pal.plaster, shadow=pal.balsam,
@@ -636,20 +676,7 @@ class JumtaBalodis(Game):
             if int(r.t * 2.5) % 2 == 0:
                 g.text(ctx.t("start.flap"), W // 2, 120, pal.amber, scale=2, align="center", shadow=pal.balsam)
             g.text(ctx.t("start.glide"), W // 2, 148, pal.plaster, align="center", shadow=pal.balsam)
-        if r.won and r.state == "play" and r.home_t < core.HOME_TIME:
-            k = juice.ease_out_back(min(1.0, r.home_t / 0.5, (core.HOME_TIME - r.home_t) / 0.3))          # the band swings in
-            half = int(16 * max(0.0, k))
-            pygame.draw.rect(g.lo, pal.balsam, (0, 104 - half, W, half * 2))
-            pygame.draw.rect(g.lo, pal.amber, (0, 104 - half, W, 1))
-            pygame.draw.rect(g.lo, pal.amber, (0, 103 + half, W, 1))
-            for i in range(0, W, 12):                                   # bunting along the band
-                pygame.draw.polygon(g.lo, (pal.carmine, pal.plaster)[(i // 12) % 2],
-                                    [(i, 104 - half), (i + 10, 104 - half), (i + 5, 104 - half + 5)])
-            g.text(ctx.t("home.title"), W // 2, 92, pal.amber, align="center", layer="hd",
-                   scale=max(0.5, k))
-            if r.home_t > 0.9:
-                g.text(ctx.t("home.hat" if r.hat_home else "home.bread"), W // 2, 105, pal.plaster, align="center", layer="hd")
-        elif r.state != "play":
+        if r.state != "play":
             why = r.crash_by or "jumts"
             if why == "jumts" and r.zone == "tilts":
                 why = "tilts"

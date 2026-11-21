@@ -3,6 +3,8 @@
 [hud]
 laiks = "LAIKS {s}"
 norma = "NORMA {n}/{of}"
+norma_ir = "NORMA IR!"
+nakama = "NĀKAMĀ STUNDA: {n} PĪLES"
 groza = "GROZĀ: {n}"
 rekords = "REKORDS {n}"
 tavs = "TAVS REKORDS {n}"
@@ -19,7 +21,7 @@ GULBI_NEAIZTIEC = "GULBI NEAIZTIEC!"
 ZELTA_PILE = "ZELTA PĪLE!"
 MAIZE = "VECMĀMIŅA MET MAIZI!"
 STEIGA = "PĒDĒJĀS PĪLES!"
-NORMA = "NORMA IZPILDĪTA! NĀKAMĀ STUNDA"
+NORMA = "NORMA IZPILDĪTA!"
 PUBLIKA = "MAIZE NO PUBLIKAS!"
 SASIT = "SASIT PLAUKSTAS!"
 

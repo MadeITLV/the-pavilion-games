@@ -24,6 +24,9 @@ ROOSTS = ((116, 108), (126, 108), (198, 108), (276, 108), (284, 108), (58, 42)) 
 NEON = "PIENS"        # the sign on the middle pavilion: the dairy hall
 
 
+NIGHT_SHOW = 3.0      # seconds the closing-time call stays up
+
+
 def lerp(a, b, t):
     return a + (b - a) * t
 
@@ -71,6 +74,8 @@ class UzKortockam(Game):
         self.flee = []               # bag pigeons leaving: dict(x, y, flip, vx, age)
         self.copy_t = 0.0            # how long the copycat has been there
         self.flag_t = -1.0           # how long the flag has stood on the pile
+        self.night_t = 9.0           # seconds since the market last closed and the night market opened
+        self.night_bonus = 0
 
     def _tell_flow(self, hits=0, misses=0):
         """Tell the engine's dial how the player is doing. Three misses in a row
@@ -207,6 +212,8 @@ class UzKortockam(Game):
             ctx.sound("swish", 0.25)
 
         mark = int(r.t // 10)                                    # every 10 s held
+        if mark > self.held_mark and not r.over and "SLEDZAS" in r.messages:
+            self.held_mark = mark                                # closing time has the screen to itself
         if mark > self.held_mark and not r.over:
             self.held_mark = mark
             ctx.sound("chime", 0.7)
@@ -263,6 +270,7 @@ class UzKortockam(Game):
             f["x"] += f["vx"] * dt
             f["y"] -= (50 + 60 * f["age"]) * dt
         self.flee = [f for f in self.flee if f["age"] < 1.2]
+        self.night_t += dt
         if self.flag_t >= 0:
             self.flag_t += dt
 
@@ -297,10 +305,31 @@ class UzKortockam(Game):
         last = ("KAJAS_PADEVAS", "SLEDZAS")
         long = 2.2 if key in last else 1.3
         if key == "SLEDZAS":
-            self.ctx.sound("fanfare")
-            self.ctx.fx.confetti()
+            return self._night_opens()
         if key in last or self.banner[0] != "say.KAJAS_PADEVAS":      # closing time is not the end any more
             self._banner("say." + key, long, pal.verdigris if good else pal.carmine)
+
+    def _night_opens(self):
+        """Closing time with the player still down: the shutters come down, the stripes
+        are paid for, and the night market lights up for the next stretch."""
+        r, ctx, fx, pal = self.round, self.ctx, self.ctx.fx, self.ctx.pal
+        self.night_t = 0.0
+        self.night_bonus = rules.CLOSING_BONUS * r.stripes
+        if self.banner[0] != "say.KAJAS_PADEVAS":
+            self.banner = (self.banner[0], 0, self.banner[2])    # the big two-line call takes over
+        ctx.sound("fanfare")
+        ctx.sound("coin", 0.8)
+        fx.confetti(n=50)
+        fx.flash(pal.amber, 0.25, 70)
+        fx.shake(0.2)
+        fx.ring(PX, GROUND - 30, 6, 60, pal.amber, 0.6, 2)
+        fx.pop(f"+{self.night_bonus}", 288, 26, pal.amber, scale=1.6, life=1.6, rise=10)
+        fx.bump("score")
+        fx.bump("stripes")
+        self.grin = 1.5
+        for row in range(6):                                     # night: most of the block is home
+            for col in range(5):
+                self.windows[(row, col)] = (row * 3 + col * 2 + r.closings) % 5 != 0
 
     # -------------------------------------------------------- particles ----
     def _spit_shell(self):
@@ -438,7 +467,8 @@ class UzKortockam(Game):
     def _backdrop(self, g):
         lo, pal = g.lo, g.pal
         late = self.round.stage == 3
-        lo.fill(pal.dark(pal.daugava, 0.25) if late else pal.daugava)
+        night = self.round.closings > 0
+        lo.fill(pal.dark(pal.daugava, 0.45) if night else pal.dark(pal.daugava, 0.25) if late else pal.daugava)
         clouds = self.ctx.image("makoni.png")       # dusk clouds cut out of a photographed sky
         clouds.set_alpha(150)
         cw = clouds.get_width()
@@ -462,11 +492,34 @@ class UzKortockam(Game):
             pygame.draw.rect(lo, pal.carmine, (x0 + 8, 108, 64, 5))
             pygame.draw.rect(lo, pal.balsam, (x0 + 30, 114, 20, 20))
         self._neon(g, 204, 55)
+        self._stalls(g)
         for w in self.walkers:
             self._walker(lo, pal, w)
         # street: cobbles with the rails in them, from a photograph
         lo.blit(self.ctx.image("iela.png"), (0, 134))
         pygame.draw.line(lo, pal.dark(pal.concrete, 0.35), (0, 144), (320, 144))     # the kerb of the stop
+
+    def _stalls(self, g):
+        """Closing time: each stall's shutter rattles down, then the night market's
+        bulbs come on under the awnings and stay, twinkling."""
+        if self.round.closings <= 0:
+            return
+        lo, pal, t = g.lo, g.pal, self.night_t
+        down = clamp01(t / 0.35) if t < 1.3 else clamp01(1 - (t - 1.3) / 0.5)
+        for x0 in (84, 164, 244):
+            if down > 0:                                         # the corrugated shutter
+                h = round(20 * down)
+                pygame.draw.rect(lo, pal.concrete, (x0 + 30, 114, 20, h))
+                for y in range(114 + 2, 114 + h, 3):
+                    pygame.draw.line(lo, pal.dark(pal.concrete, 0.3), (x0 + 30, y), (x0 + 49, y))
+            if t < 1.3:
+                continue
+            for i in range(9):                                   # the string of bulbs, sagging
+                bx = x0 + 9 + i * 8
+                by = 114 + round(3 * math.sin(i / 8 * math.pi))
+                on = (i + int(self.clock * 3) + x0) % 7 != 0 and t > 1.3 + i * 0.06
+                col = (pal.amber, pal.lite(pal.carmine, 0.3), pal.plaster)[(i + x0 // 80) % 3]
+                lo.fill(col if on else pal.dark(col, 0.6), (bx, by, 2, 2))
 
     def _block(self):
         """The panel block, with the flats whose lights are on copied in from the lit photograph.
@@ -868,6 +921,15 @@ class UzKortockam(Game):
                 g.text(t(key), 160, 22 if big == 2 else 28, color, scale=big, align="center", shadow=pal.balsam)
             if r.phase != "GATAVS":
                 self.banner = (key, left - 1 / 60, color)
+        if self.night_t < NIGHT_SHOW and not r.over:              # closing time, then the night market
+            k = ease_out_back(self.night_t / 0.3)
+            g.text(t("night.title"), 160, 22, pal.lite(pal.verdigris, 0.3), scale=max(0.5, 2 * k),
+                   align="center", shadow=pal.balsam, layer="hd")
+            if self.night_t > 0.8:
+                k2 = ease_out_back((self.night_t - 0.8) / 0.3)
+                line = t("night.open") if r.closings <= 1 else t("night.nth", n=r.closings)
+                g.text(line, 160, 40, pal.amber, scale=max(0.5, 2 * k2), align="center",
+                       shadow=pal.balsam, layer="hd")
         if r.over:
             res = r.result()
             g.text(t("say.SUMMA", seeds=res["seeds"], seconds=res["seconds"]), 160, 50, pal.plaster,

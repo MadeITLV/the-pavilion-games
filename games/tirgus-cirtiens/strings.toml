@@ -4,6 +4,7 @@ go = "CĒRT!"
 sign = "PĀRTRAUKUMS"
 sale = "IZPĀRDOŠANA!"
 day = "JAUNA DIENA!"
+day_n = "{n}. TIRGUS DIENA"
 
 [hud]
 time = "LAIKS {s}"

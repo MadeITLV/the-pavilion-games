@@ -2,6 +2,52 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 12: the endless moments get their celebrations
+
+Every game now runs until the player fails, and the points where a round used to end
+(a new day, a new watch, the depot, spring) were left as plain notes. This round dresses
+each of them, sharpens the feedback R found weak, and makes the HUDs readable over the
+photo backdrops. No rule or difficulty number changed. Draw time at full-screen scale is
+the same as before for every game (0.7 to 1.9 ms); several first-frame hitches are gone.
+
+- **Engine.** A round no longer cuts to the result: its last frame dims under SPĒLES
+  BEIGAS for 0.8 s and the replay and result fade up. A round fades in from dark. Pause
+  beeps, ticks its countdown and comes back with AIZIET!. Every `fx.pop` and `fx.banner`
+  has a dark outline and fades by transparency (one cached picture per word, not one per
+  frame); `g.text` takes `outline=` and `alpha=`. The font cache no longer empties itself
+  in one frame, the full-screen scale goes straight into the window, and the best-moment
+  data is weighed as it arrives instead of all at round end. Details in engine/CHANGES.md.
+- **Tirgus cirtiens.** A new market day opens with a flash, confetti, a bell and the day's
+  number. Hand streaks are tapered ribbons with a dark edge and a white-hot head, and each
+  cut flashes a thin white line through the good along the swing.
+- **Jumta balodis.** The rooster's homecoming band hangs high behind the chimneys instead
+  of across the flight, ends with LIDO TĀLĀK!, and each further lap is named.
+- **Uz kortočkām.** Closing time has the screen to itself: TIRGUS SLĒDZAS!, shutters down
+  and up, bulbs under the awnings, lit windows and a darker sky for the night market.
+- **Goda sardze.** Every pose clicks in; a salute gets sparks, rings, a bell, a short
+  hit-stop and the officer saluting back, and a ring at the brow shows where the hand
+  goes. The change of the guard has a banner, relief guards marching past and the watch's
+  eight posts as pips under the stars.
+- **Lāstekas.** Spring melts every hanging icicle, puts sun on the house and names the
+  winter just ended. The clock reads LĪDZ PAVASARIM and the HUD sits on plates.
+- **Rīta rosme.** The three remarks are boxes that are always on screen; a remark stamps a
+  red cross. A new programme gets a banner and all the neighbours exercising. The rep
+  counter is bigger and stands clear of a raised arm.
+- **Dīvāns.** A sofa brought home gets IENESTS!, the cushions paying out one by one and
+  the next house called in. Losing a cushion and wedging the sofa have dust, a hit-stop
+  and a crunch. The sheared sofa draws in fewer blits.
+- **Mikriņš.** The last stop is a celebration with passengers hopping off and the next run
+  called in; the last five seconds tick; a lost hubcap blinks red.
+- **Baravika.** A new day punches in with the basket flying to the jar counter; the ŠODIEN
+  line is on a plate and turns red only while the norm is short. HUD text has shadows.
+- **Kanāla pīles.** The norm banner fits the screen and the warden's ducks fly into the
+  basket. A catch has a white ring, a small shake and a bigger PĒK! above the fist.
+- **Pēdējais tramvajs.** Each depot has a burst, confetti and its number, and leaving it
+  calls ĀTRĀK!. A 20 ms hitch on the first frame (a per-pixel window scan) is gone.
+
+Not checked on a real camera or by ear: everything was judged from headless screenshots
+and bot runs.
+
 ## Round 10z: a clean Zhiguli and a hat with ear flaps
 
 The car's rally number plate and stickers are painted off the photo (filled with

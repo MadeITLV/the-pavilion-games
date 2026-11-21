@@ -42,6 +42,9 @@ class Mikrins(Game):
         self.door = 0.0                                # the door light after a pickup
         self.lo_cache = {}                             # (name, size) -> lo surface: houses, stop plates
         self.bus_cache = {}                            # (hd scale, lean step) -> the minibus, leaning
+        self.later = []                                # [seconds, what, n]: the last stop's tally, in beats
+        self.last_sec = None                           # the whole second the countdown last showed
+        self.cap_flash = 0.0                           # seconds the hubcap just lost still blinks in the HUD
 
     def format_score(self, n):
         return str(n)
@@ -116,6 +119,12 @@ class Mikrins(Game):
                 if not info["free"]:
                     self.loose.append([bus_x, BASE - 4, 70.0 if r.x < x else -70.0, -90.0])
                     self.ctx.sound("tink", 0.8)
+                    self.cap_flash = 0.9                               # the HUD hubcap it was blinks out
+                    cx, cy = self._cap_xy(info["hubcaps"])
+                    fx.ring(cx, cy, 3, 14, pal.carmine, 0.4)
+                    if info["hubcaps"] == 0:                           # the next crash ends the shift: say so, once
+                        fx.banner(t("say.last"), pal.carmine, 2.0, 1.6, y=64)
+                        self.ctx.sound("count", 0.6, pitch=-5)
             elif kind == "wreck":
                 fx.bad(bus_x, BASE - 30, t("say.crash"))
                 fx.shake(0.6)
@@ -143,16 +152,43 @@ class Mikrins(Game):
                 fx.banner(t("say.green"), pal.verdigris, 2.0, 1.6, y=40)
                 self.ctx.sound("power", 0.8)
             elif key == "last_stop":
-                self.note = (t("say.last_stop", points=f["points"]), 3.0, pal.amber)
-                self.ctx.music(hurry=False)                    # and off again: the next run
-                fx.confetti()
-                self.ctx.sound("fanfare")
+                self._last_stop(f, bus_x)
             elif key == "wreck":
                 self.note = (t("say.wreck"), 9.0, pal.carmine)
                 self.ctx.sound("lose")
         self.note = (self.note[0], self.note[1] - dt, self.note[2])
         if r.phase == "DRIVE" and r.left < 10 and r.left + dt >= 10:
             self.ctx.music(hurry=True)
+        sec = math.ceil(r.left)
+        if r.phase == "DRIVE" and sec != self.last_sec:                  # the last five seconds tick down
+            self.last_sec = sec
+            if 0 < sec <= 5:
+                self.ctx.sound("tick" if sec > 1 else "count", 0.6)
+                fx.bump("time")
+        self.cap_flash = max(0.0, self.cap_flash - dt)
+        for item in self.later:                                            # the last stop's tally, a beat at a time
+            item[0] -= dt
+        due = [item for item in self.later if item[0] <= 0]
+        self.later = [item for item in self.later if item[0] > 0]
+        for _, what, n in due:
+            if what == "out":                                              # a passenger hops off at the back
+                fx.pop(f"+{rules.DELIVER}", bus_x + (-24, 24, -8, 8)[n % 4], BASE - 40 - 4 * (n % 2), pal.plaster,
+                       1.0, life=0.7, rise=16)
+                self.ctx.sound("pop", 0.4, pitch=n % 6)
+            elif what == "cap":                                            # every hubcap still on shines and pays
+                x, y = self._cap_xy(n)
+                fx.ring(x, y, 4, 14, pal.amber, 0.35)
+                fx.sparks(x, y, pal.plaster, 5, 50)
+                self.ctx.sound("coin", 0.6, pitch=3 * n)
+            elif what == "next":                                           # straight off on the next run
+                fx.banner(t("say.next", n=n), pal.amber, 2.0, 1.8, y=40)
+                self.ctx.sound("go", 0.5)
+        if r.phase == "END":                                               # the wreck smokes
+            self.puff -= dt
+            if self.puff <= 0:
+                self.puff = 0.12
+                fx.dust(bus_x + 6 * math.sin(self.clock * 7), BASE - 36, n=2, color=pal.dark(pal.concrete, 0.55),
+                        width=16)
         for c in self.loose:
             c[3] += 380 * dt
             c[0] += c[2] * dt
@@ -164,6 +200,30 @@ class Mikrins(Game):
         if r.done:
             return self._result()
         return None
+
+    def _last_stop(self, f, bus_x):
+        """The end of a run: a moment for it, a tally in beats, and off again faster."""
+        t, pal, fx = self.ctx.t, self.ctx.pal, self.fx
+        fx.banner(t("say.last_stop"), pal.amber, 3.0, 1.8, y=40)
+        fx.pop(f"+{f['points']}", 44, 30, pal.amber, 1.6, life=1.6, rise=6)     # under the takings it joins
+        fx.confetti(n=70)
+        fx.flash(pal.amber, 0.25, 80)
+        fx.ring(bus_x, BASE - 24, 6, 60, pal.amber, 0.5, 2)
+        fx.bump("score")
+        self.ctx.sound("fanfare")
+        self.ctx.sound("bell", 0.4, pitch=5)                               # the door chime: everybody out
+        self.ctx.music(hurry=False)                                        # and off again: the next run
+        self.note = ("", 0.0, pal.amber)
+        self.door = 1.6
+        heads = min(8, f["aboard"])
+        self.later = [[0.3 + 0.12 * i, "out", i] for i in range(heads)]
+        self.later += [[0.5 + 0.12 * heads + 0.25 * i, "cap", i] for i in range(f["hubcaps"])]
+        self.later.append([2.1, "next", f["runs"] + 1])
+
+    @staticmethod
+    def _cap_xy(i):
+        """The lo middle of the ith hubcap in the HUD."""
+        return W - 10 - i * 12, 18
 
     def _result(self, **more):
         res = self.round.result()
@@ -396,17 +456,23 @@ class Mikrins(Game):
             g.text(t("hud.record", n=self.ctx.record), W - 4, 2, pal.amber, align="right", shadow=shadow, layer="hd")
         if r.phase != "READY":
             g.text(t("hud.aboard", n=r.aboard), 4, 13, pal.amber, shadow=shadow, layer="hd")
+            blink = int(self.clock * 8) % 2 == 0
+            bare = r.hubcaps == 0 and r.phase == "DRIVE" and int(self.clock * 3) % 2 == 0     # none left: a warning
             for i in range(rules.HUBCAPS):                                                 # hubcaps left
                 on = i < r.hubcaps
-                c = ((W - 10 - i * 12) * g.scale, 18 * g.scale)
-                pygame.draw.circle(g.hd, pal.balsam, c, 5 * g.scale)
+                x, y = self._cap_xy(i)
+                c = (x * g.scale, y * g.scale)
+                rim = pal.carmine if bare or (i == r.hubcaps and self.cap_flash > 0 and blink) else pal.balsam
+                pygame.draw.circle(g.hd, rim, c, 5 * g.scale)
                 pygame.draw.circle(g.hd, pal.concrete if on else pal.dark(pal.concrete, 0.6), c, 4 * g.scale)
                 if on:
                     pygame.draw.circle(g.hd, pal.plaster, c, g.scale)
+            if r.runs:                                                                     # which run of the route
+                g.text(t("hud.run", n=r.runs + 1), W / 2, 13, ink, align="center", shadow=shadow, layer="hd")
         if r.phase == "DRIVE":
             low = r.left <= 10
             g.text(t("hud.time", s=int(math.ceil(r.left))), W / 2, 2, pal.amber if low else ink, align="center",
-                   shadow=shadow, layer="hd")
+                   shadow=shadow, layer="hd", scale=self.fx.bump_scale("time", amount=0.4, secs=0.3))
         # the wheel in the player's hands, bottom right (the engine's help box is bottom left)
         k = g.scale                                                     # on the hd layer, above the traffic
         cx, cy, rad = (W - 22) * k, (H - 20) * k, 12 * k

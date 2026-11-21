@@ -1044,6 +1044,9 @@ def test_the_result_screen_opens_with_the_replay():
     app.close()
     app = play("--no-replay")
     assert not app.replaying
+    assert app.opening and app.sv["outro"] is not None       # the last frame, dimming under the word
+    run_app(app, app.OUTRO + 0.1)
+    assert not app.opening and app.state == "result"
     app.close()
     import run
     assert run.parse(["--no-replay"]).no_replay
@@ -1060,3 +1063,32 @@ def test_one_player_only_unless_asked_for_two():
     app.close()
     import run
     assert run.parse(["--two-players"]).two_players and not run.parse([]).two_players
+
+
+def test_a_long_round_keeps_few_frames_and_still_finds_its_moment():
+    """Rounds end only when the player fails, so they can be long: the frames kept for
+    the replay stay few, and the best jump of the round is still the one shown."""
+    from rbg.lock import PlayerLock, ACTIVE
+    from rbg.moments import Moments
+    p = Puppet(1.0); p.mouse_hand = None
+    lock = PlayerLock(0, auto=True)
+    t, m, most = 0.0, None, 0
+    for i in range(30 * 120):             # two minutes at 30 frames a second
+        t += 1 / 30
+        p.step(1 / 30)
+        if i % 300 == 150:
+            p.key(pygame.K_SPACE, True)
+        elif i % 300 == 160:
+            p.key(pygame.K_SPACE, False)
+        pf = lock.update(BodiesFrame(t, [p.body()]))
+        if lock.state == ACTIVE and m is None:
+            m = Moments(lock.base)
+        if m is not None and pf is not None:
+            m.feed(t, pf)
+            most = max(most, len(m.frames))
+        if i == 30 * 60 and m is not None:
+            m.note(t, "ZELTA PĪLE", 0.2)
+    assert most < 700, most               # not 3600
+    clip = m.best()
+    assert clip is not None and clip.kind in ("jump", "game"), clip and clip.kind
+    assert len(clip.frames) >= 8

@@ -6,11 +6,12 @@ The rules work in 1280 x 720 units, four per engine lo unit, which is also
 the scale the sprites are drawn at.
 """
 import math
+import os
 import random
 
 import pygame
 from rbg import Game, Result
-from rbg.juice import ease_out_cubic
+from rbg.juice import ease_out_cubic, punch
 
 from . import rules
 from .ambient import CanalLife
@@ -30,6 +31,7 @@ SOUND = {"pek": ("pek", "coin"), "zelta": ("pek", "fanfare"), "pikst": ("pikst",
          "maize": (None, "blip"), "plauks": (None, "pop"), "serija": (None, "coin"), "zelta_nak": (None, "blip")}
 
 SIDES = {"left": "L", "right": "R"}
+CATCH_KEYS = ("NOKERTA", "ATRA", "ZELTA", "DUBULTA", "KOPA", "SERIJA")
 
 
 class KanalaPiles(Game):
@@ -44,6 +46,10 @@ class KanalaPiles(Game):
         self.last_n = None
         self.hurry = False
         self.wake_t = 0.0
+        assets = os.path.join(os.path.dirname(__file__), "assets")
+        for name in sorted(os.listdir(assets)):   # load every picture now, not on its first frame
+            if name.endswith(".png"):
+                ctx.image(name)
         self.life = CanalLife(ctx)                # backdrop life, its own random stream
         # character animation: draw-time only, its own random stream
         self.arng = random.Random()
@@ -55,6 +61,8 @@ class KanalaPiles(Game):
         self.duck_fx = {}                         # id(swimmer) -> {"hop": age, "hit": age}
         self.granny_seen = None                   # (x, age since she left) for her fade-out
         self.lines_seen = 0
+        self.hour_seen = 0                        # hours whose norm was met, to see a new one
+        self.norm_met = False                     # this hour's norm already reached
 
     def format_score(self, n):
         one = n % 10 == 1 and n % 100 != 11
@@ -163,8 +171,11 @@ class KanalaPiles(Game):
                     fx.confetti(n=70, colors=(pal.amber, pal.plaster, pal.white))
                 else:
                     fx.good(x, hy, None, pal.verdigris if key == "ATRA" else pal.amber)
+                    fx.ring(x, hy, 4, 26, pal.plaster, 0.28, 2)      # the slap lands: a wide white ring
+                    fx.shake(0.12)
+                    fx.hitstop(0.05)
                 fx.splash(x, hy + 6, n=10)
-                fx.pop(f"+{pts}", bx, by - 8, pal.amber, 1.5 if pts > 1 else 1.0)
+                fx.pop(f"+{pts}", bx, by - 8, pal.amber, 2.0 if pts > 1 else 1.5)
                 fx.burst(bx, by, pal.plaster, 6, 40)
                 fx.bump("basket")
                 ctx.combo_sound(n)
@@ -201,6 +212,26 @@ class KanalaPiles(Game):
                 fx.pop("-1", bx, by - 8, pal.lite(pal.carmine, 0.45), rise=-10)
                 fx.bump("basket")
                 ctx.sound("quack", 0.6)
+        if r.phase == "SPELE" and r.hour > self.hour_seen:    # the hour is over and the norm was met
+            self.hour_seen = r.hour
+            self.norm_met = False
+            fx.flash(pal.amber, 0.2, 80)
+            fx.confetti(n=70, colors=(pal.amber, pal.plaster, pal.white))
+            fx.ring(44, 20, 4, 40, pal.amber, 0.5, 2)
+            fx.pop(f"+{rules.NORM_POINTS}", bx, by - 12, pal.amber, 2.0, life=1.3)
+            fx.bump("norm")
+            fx.bump("basket")
+            ctx.sound("fanfare", 0.6)
+            for i in range(rules.NORM_POINTS):               # the warden tips his own ducks in
+                self.ghosts.append(dict(name="pile", x0=300 - i * 14, y0=-12, x1=bx, y1=178 - 30,
+                                        age=-0.12 * i, life=0.55))
+        elif r.phase == "SPELE" and not self.norm_met and r.hour_caught >= r.norm:
+            self.norm_met = True                              # enough for this hour: the rest is extra
+            fx.ring(44, 20, 4, 34, pal.amber, 0.45, 2)
+            fx.burst(44, 20, pal.amber, 14, 70)
+            fx.pop(ctx.t("hud.norma_ir"), 64, 34, pal.amber, 1.5, life=1.1, rise=8)
+            fx.bump("norm")
+            ctx.sound("chime", 0.7)
         if r.score != self.prev_score:
             fx.bump("score")
             self.prev_score = r.score
@@ -224,6 +255,8 @@ class KanalaPiles(Game):
                     music(hurry=self.hurry)
             if 0 < sec <= 5 and sec != self.last_n:
                 fx.bump("time")
+                if not self.norm_met:
+                    fx.bump("norm")                          # short of the norm: it shouts with the clock
                 ctx.sound("count", 0.5, 0 if sec > 1 else 5)
             self.last_n = sec
             if r.bread and 0.6 - dt <= r.bread["t"] - dt < 0.6 <= r.bread["t"]:
@@ -424,13 +457,9 @@ class KanalaPiles(Game):
             g.sprite(img("pile.png"), bx - 16 + i * 11 + bang * 0.3, by - 30 + wob + lift, h=18,
                      anchor="midbottom", flip=i % 2 == 1)
         for gh in self.ghosts:                           # a caught duck drops into the basket
-            f = gh["age"] / gh["life"]
-            e = ease_out_cubic(f)
-            gx = gh["x0"] + (gh["x1"] - gh["x0"]) * e
-            gy = gh["y0"] + (gh["y1"] - gh["y0"]) * f * f - math.sin(f * math.pi) * 22
-            st.draw(g, img(gh["name"] + ".png"), gx, gy, 27 * (1 - 0.45 * f),
-                    1 + 0.15 * math.sin(f * math.pi), 1 - 0.1 * math.sin(f * math.pi),
-                    anchor="center", flip=gh["x1"] < gh["x0"], angle=math.sin(f * 9) * 14)
+            if gh["age"] < 0 or gh["age"] < gh["life"] * 0.5:
+                continue                                 # (the first half flies over the hands, below)
+            self._ghost(g, gh)
         fx = self.fx
         st.draw(g, img("grozs.png"), bx, by, 44, bsx * fx.bump_scale("basket", 1.0, 0.08, 0.3), bsy, angle=bang)
         g.text(ctx.t("hud.groza", n=r.score), bx, by - 16, pal.plaster, align="center",
@@ -462,6 +491,9 @@ class KanalaPiles(Game):
                 k = g.scale
                 pygame.draw.rect(g.hd, self._tint(hand),
                                  pygame.Rect((x - 7) * k, (pos[1] / U + h * 0.30) * k, 14 * k, 3 * k))
+        for gh in self.ghosts:                           # just caught: the duck is pulled up out of the hand
+            if 0 <= gh["age"] < gh["life"] * 0.5:
+                self._ghost(g, gh)
 
         for key, x, y, age, extra in r.floaters:
             text = ctx.t("float." + key, **extra)
@@ -472,8 +504,14 @@ class KanalaPiles(Game):
                 color = pal.lite(pal.carmine, 0.45)
             elif key in ("PLUNKS", "HA") or key.startswith("GROZS"):
                 color = pal.plaster
-            tx = min(max(x / U, 50), 270)
-            g.text(text, tx, max(4, y / U - age * 12), color, align="center", shadow=pal.balsam, layer="hd")
+            scale, lift = 1, 0
+            if key in CATCH_KEYS:                        # a catch: punches in big above the fist, then settles
+                scale = 1.5 * punch(age / 0.3, 0.7) if age < 0.3 else 1.5
+                lift = 8
+            half = g.text_width(text, scale) / 2
+            tx = min(max(x / U, half + 2), 318 - half)
+            g.text(text, tx, max(4, y / U - lift - age * 12), color, align="center", shadow=pal.balsam,
+                   layer="hd", scale=scale)
         for key, x, y, age, extra in r.floaters:
             if key == "SODS" and age < 0.9:              # the fine slaps in, then fades
                 p = pop_in(age, 0.18)
@@ -484,6 +522,15 @@ class KanalaPiles(Game):
         self._hud(g)
         self._crowd_hint(g, r.cheer_ready, r.t)
 
+    def _ghost(self, g, gh):
+        f = gh["age"] / gh["life"]
+        e = ease_out_cubic(f)
+        gx = gh["x0"] + (gh["x1"] - gh["x0"]) * e
+        gy = gh["y0"] + (gh["y1"] - gh["y0"]) * f * f - math.sin(f * math.pi) * 22
+        self.st.draw(g, self.ctx.image(gh["name"] + ".png"), gx, gy, 27 * (1 - 0.45 * f),
+                     1 + 0.15 * math.sin(f * math.pi), 1 - 0.1 * math.sin(f * math.pi),
+                     anchor="center", flip=gh["x1"] < gh["x0"], angle=math.sin(f * 9) * 14)
+
     def _crowd_hint(self, g, ready, clock):
         """Tell the people standing behind the player that they can join in."""
         if getattr(self, "watchers", 0) and ready and int(clock * 2) % 4:
@@ -493,13 +540,15 @@ class KanalaPiles(Game):
     def _hud(self, g):
         r, ctx, pal = self.round, self.ctx, g.pal
         if r.phase == "SPELE":
-            low = r.left <= 10
-            g.text(ctx.t("hud.laiks", s=int(math.ceil(r.left))), 4, 3,
-                   pal.lite(pal.carmine, 0.45) if low else pal.plaster, shadow=pal.balsam, layer="hd", plate=pal.balsam,
-                   scale=self.fx.bump_scale("time"))
             met = r.hour_caught >= r.norm                 # this hour's norm, under the clock
-            g.text(ctx.t("hud.norma", n=r.hour_caught, of=r.norm), 4, 15, pal.amber if met else pal.plaster,
-                   shadow=pal.balsam, layer="hd", plate=pal.balsam)
+            danger = r.left <= 10 and not met             # the clock only threatens while the norm is short
+            red = pal.lite(pal.carmine, 0.45)
+            g.text(ctx.t("hud.laiks", s=int(math.ceil(r.left))), 4, 3,
+                   red if danger else pal.amber if met else pal.plaster, shadow=pal.balsam, layer="hd",
+                   plate=pal.balsam, scale=self.fx.bump_scale("time"))
+            g.text(ctx.t("hud.norma", n=r.hour_caught, of=r.norm), 4, 15,
+                   pal.amber if met else red if danger else pal.plaster,
+                   shadow=pal.balsam, layer="hd", plate=pal.balsam, scale=self.fx.bump_scale("norm", 1.0, 0.5, 0.35))
             if ctx.record is not None:
                 g.text(ctx.t("hud.rekords", n=ctx.record), 316, 3, pal.amber, align="right",
                        shadow=pal.balsam, layer="hd", plate=pal.balsam)
@@ -512,8 +561,12 @@ class KanalaPiles(Game):
             g.text(f"1: {r.by[0]}", 118, 3, pal.amber, shadow=pal.balsam, layer="hd")
             g.text(f"2: {r.by[1]}", 170, 3, pal.lite(pal.tram), shadow=pal.balsam, layer="hd")
         if r.banner and r.phase != "BEIGAS":
-            g.text(ctx.t("banner." + r.banner[0]), 160, 44, pal.amber, scale=2, align="center",
-                   shadow=pal.balsam, layer="hd")
+            text = ctx.t("banner." + r.banner[0])
+            scale = 2 if g.text_width(text, 2) <= 312 else 1.5    # never wider than the screen
+            g.text(text, 160, 44, pal.amber, scale=scale, align="center", shadow=pal.balsam, layer="hd")
+            if r.banner[0] == "NORMA":                   # what the new hour asks for
+                g.text(ctx.t("hud.nakama", n=r.norm), 160, 66, pal.plaster, scale=1.5, align="center",
+                       shadow=pal.balsam, layer="hd", plate=pal.balsam)
         if r.phase == "GATAVS":
             n = max(1, int(math.ceil(rules.COUNTDOWN - r.t)))
             g.text(ctx.t("hud.gatavs"), 160, 54, pal.plaster, scale=2, align="center",

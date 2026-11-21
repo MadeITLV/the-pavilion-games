@@ -5,6 +5,7 @@ Game feel (ctx.fx) is worked out here from how the state changes between two
 ticks, so rules.py stays free of it: take-off, landing, squat, clean dodge,
 near miss, stumble, the stop, the boarding and the tram leaving for good."""
 import math
+import os
 import random
 
 import pygame
@@ -24,6 +25,7 @@ NEAR_SQUAT = 0.15                # ducked less than this many seconds before a h
 JUMP_WAIT = 0.15                 # seconds a jump made just before landing is remembered
 LAND_SECS = 0.35                 # landing squash
 TAKEOFF_SECS = 0.12              # take-off stretch
+W2 = rules.W / 2
 AFTER_LAYER = {'fons_tali': 'after_far', 'fons_majas': 'after_houses', 'iela': 'after_street'}
 
 
@@ -44,6 +46,10 @@ class PedejaisTramvajs(Game):
         self.watch = {}             # id(obstacle) -> [min clearance, squat age at entry, near shown]
         self._squashed = {}
         self.jump_wait = 0.0             # seconds a jump made in the air is still remembered
+        assets = os.path.join(os.path.dirname(__file__), 'assets')
+        for name in sorted(os.listdir(assets)):       # load every picture now, not on its first frame
+            if name.endswith('.png'):
+                ctx.image(name)
         self.life = StreetLife(ctx)       # backdrop life, its own random stream
         # character animation: draw-time only, its own random stream
         self.arng = random.Random()
@@ -55,6 +61,7 @@ class PedejaisTramvajs(Game):
         self.tok_age = {}                 # id(talons) -> age, for the ones that appear on screen
         self.ghosts = []                  # taken talons flying off
         self.ob_hit = {}                  # id(obstacle) -> age since the hare hit it
+        self.depot_paid = True
 
     def _tell_flow(self, hits=0, misses=0):
         """Tell the engine's dial how the player is doing. Three misses in a row
@@ -169,13 +176,40 @@ class PedejaisTramvajs(Game):
                 fx.big(x + 20, rules.GROUND - 30, '+250')
                 fx.confetti()
                 ctx.sound('power', 0.8)
+            elif s.phase == 'depot':
+                self.depot_paid = False
+                fx.big(tram_x - 10, rules.GROUND - 34)
+                fx.confetti(n=70)
+                fx.flash(pal.amber, 0.2, 80)
+                if s.depots > 1:                          # the second, third... depot of the night
+                    fx.pop(ctx.t('s.depot_n', n=s.depots), 58, 100, pal.plaster, scale=2, life=2.4, rise=6)
             elif s.phase == 'gone':
                 fx.shake(0.6)
                 fx.flash(pal.carmine, 0.35, 120)
                 ctx.sound('lose', 0.8)
             elif s.phase == 'run' and self.phase == 'board':
                 fx.dust(x, FEET, 10, width=16)
+            elif s.phase == 'run' and self.phase == 'depot':   # off again, faster than before
+                fx.dust(x, FEET, 12, width=18)
+                fx.banner(rules.T['c_faster'], pal.carmine, scale=2.5, life=1.1, y=40)
+                fx.bump('tokens')
+                fx.shake(0.15)
+                ctx.sound('whoosh', 0.7)
+                ctx.sound('zvans', 0.6)
             self.phase = s.phase
+        if s.phase == 'depot' and not self.depot_paid and s.phase_t > 1.2:
+            self.depot_paid = True                        # the depot bonus lands
+            fx.ring(W2, 52, 4, 46, pal.amber, 0.5, 2)
+            fx.burst(W2, 52, pal.amber, 18, 90)
+            fx.bump('depot')
+            ctx.sound('coin', 0.8)
+        if 'burkans' in s.sounds:                         # five talons: a carrot comes back
+            i = rules.MAX_STUMBLES - s.stumbles - 1
+            cx, cy = 10 + max(0, i) * 11, 19
+            fx.ring(cx, cy, 2, 14, pal.amber, 0.4, 2)
+            fx.burst(cx, cy, pal.amber, 12, 60)
+            fx.bump('carrot')
+            fx.bump('score')
         if s.phase == 'board' and 'klup' in s.sounds:      # thrown out of the tram door
             fx.shake(0.2)
             fx.burst(x, FEET - 20, pal.plaster, 8, 60)
@@ -338,6 +372,8 @@ class PedejaisTramvajs(Game):
     def draw(self, g):
         s, ctx = self.s, self.ctx
         score_label = rules.T['score'] + ' '
+        tokens_label = rules.T['tokens'] + ' '
+        depot_label = rules.T['depot_bonus'] + ' +'
         ghosts = True
         for cmd in rules.draw(s):
             kind = cmd[0]
@@ -382,6 +418,10 @@ class PedejaisTramvajs(Game):
                 scale = TEXT_SCALE[size]
                 if text.startswith(score_label):
                     scale = ctx.fx.bump_scale('score', scale, 0.5)
+                elif text.startswith(tokens_label):
+                    scale = ctx.fx.bump_scale('tokens', scale, 0.6, 0.4)
+                elif text.startswith(depot_label):
+                    scale = ctx.fx.bump_scale('depot', scale, 0.8, 0.35)
                 g.text(text, x, y, getattr(g.pal, colour), scale=scale,
                        align={'l': 'left', 'c': 'center', 'r': 'right'}[align],
                        shadow=g.pal.balsam, layer='hd')

@@ -708,10 +708,11 @@ class Sound:
         if names:
             self.play(rng.choice(names), vol, pitch=pitch + rng.choice((-1, 0, 0, 1)))
 
-    def music_volume(self, v):
-        """0..1 of the normal music level, e.g. 0.3 while paused."""
+    def music_volume(self, v, now=True):
+        """0..1 of the normal music level, e.g. 0.3 while paused. now=False only sets
+        the level the next loop starts at (a loop fading out is left alone)."""
         self._music_vol = MUSIC_VOLUME * max(0.0, min(1.0, v))
-        if self.ok and self._music_chan is not None:
+        if now and self.ok and self._music_chan is not None:
             self._music_chan.set_volume(self._music_vol)
 
     def warm(self, moods):
