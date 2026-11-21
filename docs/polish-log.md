@@ -2,6 +2,39 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 2: every game reacts to every move
+
+Each game's adapter now turns what happens into effects and sound through
+`ctx.fx`, so a body move always gets an answer within a frame:
+
+- **Baravika**: picks spray into the basket with a "+1" pop and a climbing
+  combo note (KOMBO banner at 5/10/15), fly agaric empties the basket as
+  flying shards, the giant baravika gets a staged grab, pull and lift, side
+  steps throw moss dust, a jar sealed to the cellar rings green, music hurries
+  in the last 15 s.
+- **Kanāla pīles**: catches splash and pop at the basket, golden duck sheds
+  sparkles and ends in confetti, swans hit hard (hit-stop, feathers), the
+  countdown and whistle have sound and flashes.
+- **Tirgus cirtiens**: cuts throw sparks and shards in the fruit's own
+  colours, double cuts freeze a beat longer, kicks thud with floor dust, the
+  kettlebell is a red flash and a shake, dishes are big moments, the closing
+  sale hurries the music, the last ten seconds tick up in pitch.
+- **Pēdējais tramvajs**: take-off dust and a stretch, landing squash, clean
+  dodges climb a combo scale, near misses flash a red "!", boarding the tram
+  is confetti.
+- **Jumta balodis**: feathers per flap scaled by its strength, wind streaks
+  while gliding, seeds chain into combo notes, luck sparkles around the
+  pigeon, districts arrive as banners.
+- **Uz kortočkām**: every seed cracks with a shell spray and combo note,
+  every 10 s held gets a banner, lost stripes freeze and flash, the LĪNIJA
+  label got a backing so it no longer runs into the windows.
+
+Rules modules only gained an `events` list (Baravika, Tirgus) recording what
+happened where; gameplay is unchanged and all game tests pass. The
+stand-alone runners (`baravika/preview.py`, `tirgus-cirtiens/play.py`) draw
+the effects too. Uz kortočkām's shell particles now draw from the effects'
+random stream, so a given seed plays differently than before.
+
 ## Round 1: shared juice and sound (engine)
 
 - **`engine/rbg/juice.py`, `ctx.fx`.** Every game had grown its own half

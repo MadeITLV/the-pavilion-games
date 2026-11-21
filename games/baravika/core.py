@@ -96,6 +96,7 @@ class Rules:
         self.trip = 0.0
         self.msgs = []               # floating messages
         self.sounds = []             # sound names fired this frame
+        self.events = []             # what happened this frame and where, for effects
         self.omite = None
         self.good_until_omite = self.rng.randint(*OMITE_EVERY)
         self.moose = None
@@ -115,6 +116,10 @@ class Rules:
 
     def sfx(self, name):
         self.sounds.append(name)
+
+    def event(self, kind, x=W / 2, y=FOOT, **kw):
+        """Note something for the adapter's effects. Changes nothing in the game."""
+        self.events.append(dict(kind=kind, x=x, y=y, **kw))
 
     @property
     def eff_lane(self):
@@ -163,6 +168,7 @@ class Rules:
     # ---- update ----
     def update(self, dt, inputs):
         self.sounds = []
+        self.events = []
         if self.phase == "done":
             return
         for m in self.msgs:
@@ -189,6 +195,7 @@ class Rules:
             if self.freeze > GIANT_WAIT_S and not self.haul:
                 giant["state"] = "gone"
                 self.say("milzis_prom", color="concrete")
+                self.event("giant_lost", *project(giant["lane"], giant["z"])[:2])
                 frozen = False
         if not frozen:
             adv = SPEED * dt
@@ -223,11 +230,13 @@ class Rules:
             self.score += FULL_BONUS
             self.say("grozs_pilns", y=60, color="amber", life=3.0)
             self.sfx("fanfara")
+            self.event("full", W / 2 + self.eff_lane * LANE_W, H - 20)
             self._end()
         elif self.t >= ROUND_S:
             self._end()
 
     def _end(self):
+        self.event("end")
         self.phase = "end"
         self.end_t = 0.0
         self.omite = None
@@ -239,6 +248,7 @@ class Rules:
         lane = self.eff_lane
         if self._blocked(lane):
             self.say("alnis", y=110, color="plaster", life=1.2)
+            self.event("blocked", *project(lane, 0.14)[:2])
             return
         cands = [i for i in self.items if i["lane"] == lane and i["state"] == "grow"
                  and PICK_NEAR <= i["z"] <= PICK_FAR]
@@ -250,11 +260,13 @@ class Rules:
         if k == "milzis":
             if hands < 0.5:
                 self.say("abam_rokam", y=110, color="amber", life=1.2)
+                self.event("one_hand", x, y)
             return                    # the grab itself is handled in _update_haul
         it["state"] = "gone"
         if self.omite and self.omite["item"] is it:
             self.omite["state"] = "beaten"
             self.say("omite_eh", x=min(max(self.omite["x"], 30), W - 30), y=96, color="concrete", life=1.2)
+            self.event("omite_beaten", self.omite["x"], FOOT - 30)
         if k in GOOD:
             self.score += POINTS[k]
             self.basket_points += POINTS[k]
@@ -262,13 +274,16 @@ class Rules:
             self.counts[k] += 1
             self.say(k, x=x, y=y - 40, color="amber", life=1.0)
             self.sfx("plink3" if k == "gailenes" else "plink")
+            self.event("pick", x, y, item=k, points=POINTS[k])
             if self.basket_points >= SEAL_AT:
                 self.basket_points -= SEAL_AT
                 self.sealed += SEAL_AT
                 self.say("pagraba", y=84, color="verdigris", life=1.6, n=SEAL_AT // 10)
                 self.sfx("klik")
+                self.event("seal", x, y, n=SEAL_AT // 10)
         elif k == "musmire":
             self.counts["musmire"] += 1
+            self.event("musmire", x, y, lost=self.basket_points, items=self.basket)
             self.score -= self.basket_points
             self.basket_points = 0
             self.basket = 0
@@ -279,8 +294,10 @@ class Rules:
             self.counts["tarpaina"] += 1
             self.say("tarpaina", x=x, y=y - 40, color="concrete", life=1.2)
             self.sfx("plop")
+            self.event("tarpaina", x, y)
         else:
             self.found.append(k)
+            self.event("junk", x, y, item=k)
             self.say(k, x=x, y=y - 40, color="plaster", life=1.4)
             self.sfx("klik")
 
@@ -294,14 +311,17 @@ class Rules:
                     h["progress"] = min(1.0, h["progress"] + dt / HAUL_HOLD_S)
                     if h["progress"] >= 1.0:
                         self.sfx("grab")
+                        self.event("giant_loose", *project(h["item"]["lane"], h["item"]["z"])[:2])
             elif h["progress"] >= 1.0:
                 h["item"]["state"] = "gone"
+                self.event("giant", *project(h["item"]["lane"], h["item"]["z"])[:2])
                 self.haul = None
                 self.has_giant = True
                 self.score += POINTS["milzis"]
                 self.say("milzis", y=64, color="amber", life=2.4)
                 self.sfx("fanfara")
             else:
+                self.event("giant_drop", *project(h["item"]["lane"], h["item"]["z"])[:2])
                 self.haul = None
                 self.say("lenam", y=110, color="plaster", life=1.2)
                 self.sfx("plop")
@@ -309,6 +329,7 @@ class Rules:
             if self.depth >= SQUAT_PICK and hands >= 0.5:
                 self.haul = {"item": giant, "progress": 0.0}
                 self.sfx("grab")
+                self.event("giant_grab", *project(giant["lane"], giant["z"])[:2])
 
     def _update_moose(self, dt, frozen):
         if self.moose is None:
@@ -319,6 +340,7 @@ class Rules:
                 self.moose = {"lane": self.rng.choice(lanes), "state": "stand", "t": 0.0,
                               "stay": self.rng.uniform(5.0, 9.0)}
                 self.sfx("alnis")
+                self.event("moose", *project(self.moose["lane"], 0.14)[:2])
             return
         m = self.moose
         m["t"] += dt
@@ -356,6 +378,7 @@ class Rules:
                 self.omite_taken += 1
                 o["state"], o["t"] = "took", 0.0
                 self.say("omite_ai", x=min(max(o["x"], 60), W - 60), y=88, color="plaster", life=1.6)
+                self.event("omite_took", *project(it["lane"], max(it["z"], 0.0))[:2])
                 self.sfx("ai")
         else:
             o["x"] += o["side"] * 150 * dt
@@ -460,8 +483,9 @@ class Rules:
         left = max(0, int(math.ceil(ROUND_S - self.t)))
         c.append(_rect(0, 0, W, 13, "balsam", layer="hd"))
         c.append(_text(f"{self.T('hud_grozs')} {min(self.basket, BASKET_CAP)}/{BASKET_CAP}", 4, 2, 8, "plaster"))
-        c.append(_text(format_score(self.score).upper(), W / 2, 2, 8, "amber", "center"))
-        c.append(_text(f"{self.T('hud_laiks')} {left}", W - 4, 2, 8, "plaster", "right"))
+        c.append(dict(_text(format_score(self.score).upper(), W / 2, 2, 8, "amber", "center"), id="score"))
+        c.append(dict(_text(f"{self.T('hud_laiks')} {left}", W - 4, 2, 8,
+                            "brick" if 0 < left <= 5 else "plaster", "right"), id="time"))
         if self.record:
             c.append(_text(f"{self.T('hud_rekords')} {format_score(self.record).upper()}",
                            W - 4, 15, 6, "concrete", "right"))
