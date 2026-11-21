@@ -42,7 +42,8 @@ HEIGHT = {
     "uz-kortockam": dict(seed=5, cat=12, skapis=74, skates=7, babushka=62, babushka_mirkt=62, babushka_prieks=62,
                          babushka_dusmas=62, tiklins=24, paklajs=12),
 }
-SKIP = {"backdrop", "fons_majas", "fons_tali", "iela", "makoni"}      # full-screen lo backdrops stay as drawn
+SKIP = {"backdrop", "fons_majas", "fons_tali", "iela", "makoni",     # full-screen lo backdrops stay as drawn
+        "kasete"}                                                       # made by tools/digitize_forest.py now
 
 # game -> sprite -> photo and how it sits on the sprite's canvas.
 #   fit: part of the canvas (w, h fractions) the subject is scaled into; anchor center/bottom
