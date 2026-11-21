@@ -132,6 +132,12 @@ BUILTIN = {
     "go": lambda p: voice(1320 * p, 0.35, duty=0.5, decay=0.2, vib=0.01),
     "quack": lambda p: voice(600 * p, 0.13, "saw", 0.3, f1=380 * p, vib=0.06, decay=0.08),
     "boing": lambda p: voice(180 * p, 0.3, "tri", 0.5, f1=420 * p, vib=0.08, decay=0.15),
+    # a small crowd: a swell of hiss with a few voices sliding up in it
+    "cheer": lambda p: mix(voice(900 * p, 1.1, noise=1.0, vol=0.22, attack=0.25, decay=0.6),
+                           *(voice(f * p, 0.9, "saw", 0.04, f1=f * 1.25 * p, attack=0.2, vib=0.05,
+                                   decay=0.5) for f in (330, 392, 466, 523))),
+    "clap": lambda p: seq(*(seq(voice(2500 * p, 0.03, noise=1.0, vol=0.3, decay=0.01), rest(0.05))
+                            for _ in range(3))),
     "bell": lambda p: mix(voice(1046 * p, 0.7, "sine", 0.3, decay=0.3),
                           voice(2093 * p, 0.5, "sine", 0.12, decay=0.15),
                           voice(2637 * p, 0.3, "sine", 0.08, decay=0.1)),
@@ -183,11 +189,21 @@ def _hz(semis_from_a4):
 
 
 def compose(mood="bouncy", seed=0, hurry=False):
-    """Returns 16-bit mono PCM of an 8-bar loop."""
+    """Returns 16-bit mono PCM of a 16-bar loop: an A section, then a B
+    section that climbs to another chord, thins the tune out and busies the
+    hats, then turns back home, so the loop takes half a minute to repeat."""
+    mixed = _section(mood, seed, hurry, "A") + _section(mood, seed, hurry, "B")
+    return array.array("h", (int(max(-1.0, min(1.0, v)) * 32767) for v in mixed))
+
+
+def _section(mood, seed, hurry, part):
     scale, key, bpm, prog, bass_kind, drum_kind, (lead_wave, duty) = MOODS.get(mood, MOODS["bouncy"])
     if hurry:
         bpm = int(bpm * 1.18)
-    r = random.Random(f"{mood}:{seed}")
+    b = part == "B"
+    if b:       # up a fourth for six bars, then the A cadence brings it home
+        prog = tuple((p + 3) % 7 if i < len(prog) - 2 else p for i, p in enumerate(prog))
+    r = random.Random(f"{mood}:{seed}" + (":B" if b else ""))
     step = 60.0 / bpm / 4                       # a sixteenth note
     n_step = int(RATE * step)
     bars = len(prog)
@@ -216,6 +232,8 @@ def compose(mood="bouncy", seed=0, hurry=False):
     # melody: a motif for bars 1-2, repeated over the chords, new tail at 4 and 8
     rhythms = [(4, 2, 2, 4, 4), (2, 2, 2, 2, 4, 4), (3, 3, 2, 4, 4), (4, 4, 2, 2, 4),
                (2, 2, 4, 2, 2, 4), (6, 2, 4, 4)]
+    if b:                                        # B sings in longer notes
+        rhythms = [(8, 4, 4), (4, 4, 8), (6, 2, 8), (4, 4, 4, 4)]
     motif = []
     for _ in range(2):
         rh = r.choice(rhythms)
@@ -289,6 +307,8 @@ def compose(mood="bouncy", seed=0, hurry=False):
         "none":  (set(), set(), set()),
     }
     ks, ss, hs = pats[drum_kind]
+    if b and hs:
+        hs = hs | {s for s in range(16) if s % 4 == 3}
     for bar in range(bars):
         fill = bar == bars - 1 and drum_kind not in ("none", "soft")
         for s in range(16):
@@ -299,8 +319,7 @@ def compose(mood="bouncy", seed=0, hurry=False):
                 put(drums, at, snare)
             if s in hs:
                 put(drums, at, hat)
-    mixed = ((a + b + c + d) * 0.8 for a, b, c, d in zip(lead, arp, bass, drums))
-    return array.array("h", (int(max(-1.0, min(1.0, v)) * 32767) for v in mixed))
+    return [(w + x + y + z) * 0.8 for w, x, y, z in zip(lead, arp, bass, drums)]
 
 
 def sting(mood="bouncy", kind="start"):
