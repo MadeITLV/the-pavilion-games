@@ -42,6 +42,7 @@ class Lastekas(Game):
         self.care_x = 30.0                             # where the caretaker is on the roof
         self.hats = []                                 # [x, y, vx, vy, spin]: hats knocked off
         self.drips = []                                # [x, y, vy]: water off the tips
+        self.spring = 0.0                              # > 0 for a moment of spring after each winter
         self.scaled = {}                               # (asset, w, h) -> surface scaled once for the hd layer
 
     def format_score(self, n):
@@ -101,15 +102,17 @@ class Lastekas(Game):
                 col = {"go": pal.amber, "thaw": pal.amber, "snow": pal.carmine, "sun": pal.amber}[key]
                 self.note = (t("say." + key), 2.2 if key != "go" else 1.2, col)
             elif key == "spring":
-                self.note = (t("say.spring"), 3.0, pal.amber)
-                fx.confetti()
-                self.ctx.sound("fanfare")
+                self._spring(fields["winter"])
             elif key == "lost":
                 self.note = (t("say.lost"), 9.0, pal.carmine)
                 self.ctx.sound("lose")
             elif key == "bonus":
-                fx.pop(t("say.bonus", n=fields["n"]), STAND[self.n][fields["player"]], 96, pal.amber, 1.0, life=2.5)
+                x = STAND[self.n][fields["player"]]
+                fx.pop(t("say.bonus", n=fields["n"]), x, 122, pal.amber, 1.5, life=2.5, rise=12)
+                fx.burst(x, 122, pal.amber, 16, 90)
+                fx.bump("score")
         self.note = (self.note[0], self.note[1] - dt, self.note[2])
+        self.spring = max(0.0, self.spring - dt)
 
         snow = r.snow
         want = snow["x"] + rules.SNOW_W / 2 if snow and snow["state"] == "warn" else 30 + math.sin(self.clock * 0.4) * 12
@@ -131,6 +134,23 @@ class Lastekas(Game):
         if r.done:
             return self._result()
         return None
+
+    def _spring(self, winter):
+        """A winter got through: the sun comes out on the house, every icicle still up
+        melts and drips away, and a big PAVASARIS! with the winter's number."""
+        pal, fx, t = self.ctx.pal, self.fx, self.ctx.t
+        self.spring = 3.0
+        for c in self.round.icicles:                   # the rules let go of them this tick; melt what was there
+            fx.shards(c.x, c.tip, ICE_LIGHT, n=5, speed=60)
+            for k in range(3):
+                self.drips.append([c.x + k - 1, c.tip - k * 4, k * 40.0])
+        fx.banner(t("say.spring"), pal.verdigris, 3.0, 2.6, y=58)
+        fx.pop(t("say.winter", n=winter), W / 2, 94, pal.plaster, 1.5, life=2.4, rise=4)
+        fx.flash(pal.amber, 0.3, 90)
+        fx.confetti(colors=(pal.verdigris, pal.amber, pal.plaster, ICE))
+        fx.shake(0.15)
+        self.ctx.sound("fanfare")
+        self.ctx.sound("chime", 0.7)
 
     def _result(self, **more):
         res = self.round.result()
@@ -155,7 +175,7 @@ class Lastekas(Game):
 
     def _street(self, g):
         lo, pal = g.lo, g.pal
-        sunny = self.round.sun > 0 or (self.round.phase == "END" and self.round.won)
+        sunny = self.round.sun > 0 or self.spring > 0
         # the house's front: a digitized photo, some windows lit; warm when the sun comes out
         lo.blit(self.ctx.image("fasade_saule.png" if sunny else "fasade.png"), (0, EAVE - 20))
         pygame.draw.rect(lo, pal.daugava if not sunny else pal.lite(pal.tram, 0.3), (0, 0, W, EAVE - 14))   # sky
@@ -278,15 +298,15 @@ class Lastekas(Game):
             g.text(f"1: {r.scores[0]}", 4, 2, pal.amber, shadow=shadow, layer="hd")
             g.text(f"2: {r.scores[1]}", W - 4, 2, pal.lite(pal.tram), align="right", shadow=shadow, layer="hd")
         else:
-            g.text(t("hud.score", n=r.score), 4, 2, ink, shadow=shadow, layer="hd",
+            g.text(t("hud.score", n=r.score), 4, 2, ink, shadow=shadow, layer="hd", plate=shadow,
                    scale=self.fx.bump_scale("score"))
             if self.ctx.record:
                 g.text(t("hud.record", n=self.ctx.record), W - 4, 2, pal.amber, align="right", shadow=shadow,
-                       layer="hd")
-        if r.phase == "PLAY":
+                       layer="hd", plate=shadow)
+        if r.phase == "PLAY":                                            # the count is to spring, not to the end
             low = r.left <= rules.THAW
             g.text(t("hud.time", s=int(math.ceil(r.left))), W / 2, 2, pal.amber if low else ink, align="center",
-                   shadow=shadow, layer="hd")
+                   shadow=shadow, layer="hd", plate=shadow)
             for i in range(self.n):                                      # the streak multiplier by the player
                 m = r.mult(i)
                 if m > 1 and r.alive(i):
