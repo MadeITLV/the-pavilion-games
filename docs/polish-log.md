@@ -2,6 +2,33 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 10z: a clean Zhiguli and a hat with ear flaps
+
+The car's rally number plate and stickers are painted off the photo (filled with
+the door colour around them) before it is cut out, so a rerun of
+`tools/digitize_games.py` keeps the door clean; the drawn wash sparkles are now
+found at full size, so they survive the move onto the pixel grid. The pigeon's
+hat is a 1950s children's flap hat from a museum photo, its ear flaps hanging
+down beside the head, in place of the shapeless pile of fur hats.
+## Round 10n: Mikriņš' cars are Volgas
+
+The cars ahead of the minibus are now a real Soviet GAZ-21 Volga from behind, in
+the same four paints and at the same widths. The photo is taken from the
+car's rear corner: its tail (fins, lamps, boot, bumper) is warped square as one
+plane, the rear window is warped from its near half and mirrored, the number
+plate is painted over, and the sky's reflections on the black paint take the
+new colour too.
+## Round 11x: Lāstekas moves to a Jugendstil house
+
+The palace behind the icicles is gone. Lāstekas' wall is now an old apartment
+house of the Riga kind: a Jugendstil block in Trondheim, four storeys of flats
+with a stair gable over a row of arched shop windows, photographed in winter.
+The photo is squared up with a perspective transform, the next house's shadow is
+lifted off the plaster, the tram wires are taken out, and the front is rebuilt
+bay by bay (the evenly lit left wing stands mirrored for the right) to the
+screen's width, with the stair gable behind the player. It keeps the plaster-grey
+grade, the sun's amber version and a few windows lamplit behind their curtains.
+
 ## Round 11: Jumta balodis comes home
 
 Reaching the golden rooster now feels like an arrival: the band swings in with
@@ -41,6 +68,37 @@ drawn exactly as wide as the rules' th.half, so what you see is what you steer
 around. House fronts are photographed facades, scaled once per size step and
 kept, and real old-town spires stand on the horizon. The steering wheel and
 hubcap counter moved to the hd layer so passing traffic never covers them.
+## Round 10y: Jumta balodis' animals and things are photographed too
+
+The pigeon's four frames come from one photo of a flock in flight: four birds
+at four points of the wing beat, all shrunk by the same amount and pinned by the
+beak to the same spot, so the head stays put while the wings move and the fur
+hat (a real ushanka from a market stall) sits on it in every frame; the bread
+in the beak follows. The gulls, a black cat (its yellow eyes enlarged so they
+survive the shrink, painted shut for the blink, a real paw raised for the
+swipe), the rooster on the spire (the drawn rod and ball kept), a Polski Fiat
+125p as the Zhiguli (the drawn wash sparkles and splat laid on), a sunflower
+seed, a meringue as the present and a feather are digitized photos as well,
+all from `tools/digitize_games.py`. Every canvas size and anchor is unchanged.
+The new options there (`pin`, `place`, `eyes`, `paw`, `keep_below`,
+`pale_from`, `drop_dark`, `tint`, `grey`, `lift`, `--only`) are general. The
+rooftop layers are now in its SKIP list, so a rerun leaves them alone.
+
+## Round 10x: Jumta balodis gets photographed rooftops
+
+The roofs, chimneys and skyline of Jumta balodis were flat drawn blocks. They
+are now digitized photos (Open Images, CC BY 2.0), made by
+`tools/digitize_rooftops.py`: a side-on pantile roof that tiles sideways,
+brick chimneys with a stone slab (the shaft fills exactly the gate's 18 units,
+the slab overhangs 2 like the drawn cap did), the grannies' walls as a
+plastered facade with windows and a tile eave, courtyards with a back wall in
+deep shadow, the Daugava under the bridge with long glints, and the near
+clouds as photographed cumulus puffs. The far houses are skylines cut out of
+photos as hazy silhouettes: wooden houses and chimneys in Āgenskalns, half-timbered
+roofs, two spires and a green tower in Vecrīga, a low far bank from the
+bridge; each district's strip starts where the district starts in front.
+Collision shapes are unchanged; every layer is a cached image blitted (with a
+clip) each frame.
 
 ## Round 9b: Rīta rosme's STOP! moment
 
