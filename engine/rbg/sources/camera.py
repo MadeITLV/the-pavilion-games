@@ -420,15 +420,47 @@ class CameraSource(Source):
             self._process(img, dep, intr.fx, intr.fy, intr.ppx, intr.ppy, t_cap)
 
     def _run_webcam(self):
+        # OpenCV on macOS hands out only pictures taken after read() was called. Reading
+        # and running the pose model one after the other therefore misses every other
+        # picture once the model takes longer than a frame (17 a second instead of 30).
+        # A second thread keeps reading; this one always takes the newest picture.
+        cond = threading.Condition()
+        box = {"img": None, "t": 0.0, "n": 0, "dead": None}
+
+        def grab():
+            try:
+                while self.running:
+                    ok, img = self.cap.read()
+                    if not ok:
+                        time.sleep(0.01)
+                        continue
+                    with cond:
+                        if box["img"] is not None:
+                            self.stats["skipped"] += 1
+                        box["img"], box["t"] = img, time.perf_counter()
+                        box["n"] += 1
+                        cond.notify()
+            except Exception as e:
+                box["dead"] = e
+                with cond:
+                    cond.notify()
+
+        reader = threading.Thread(target=grab, daemon=True)
+        reader.start()
         while self.running:
-            ok, img = self.cap.read()
-            if not ok:
-                time.sleep(0.01)
+            with cond:
+                while box["img"] is None and box["dead"] is None and self.running:
+                    cond.wait(0.5)
+                if box["dead"] is not None:
+                    raise box["dead"]
+                img, t_cap = box["img"], box["t"]
+                box["img"] = None
+            if img is None:
                 continue
-            t_cap = time.perf_counter()
             h, w = img.shape[:2]
             f = 0.73 * w                        # about a 69 degree wide lens, like the D435 colour camera
             self._process(img, None, f, f, w / 2, h / 2, t_cap)
+        reader.join(timeout=1.0)
 
     def _depth_at(self, dep, u, v, r=None):
         """Depth near a picture point. A limb is in front of whatever is behind it, so of
