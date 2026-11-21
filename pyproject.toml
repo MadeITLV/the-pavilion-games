@@ -13,12 +13,18 @@ camera = [
     "numpy",
     "opencv-python",
     "ultralytics",
+    "lap>=0.5.12",              # the tracker; ultralytics would otherwise try to pip-install it
+    "coremltools; sys_platform == 'darwin'",  # fast pose model on Apple Silicon
+    "numpy<=2.3.5; sys_platform == 'darwin'",  # newer numpy breaks the Core ML conversion
 ]
 # --input realsense: depth. macOS has no official build, so the community one.
 realsense = [
     "numpy",
     "opencv-python",
     "ultralytics",
+    "lap>=0.5.12",              # the tracker; ultralytics would otherwise try to pip-install it
+    "coremltools; sys_platform == 'darwin'",  # fast pose model on Apple Silicon
+    "numpy<=2.3.5; sys_platform == 'darwin'",  # newer numpy breaks the Core ML conversion
     "pyrealsense2-macosx; sys_platform == 'darwin'",
     "pyrealsense2; sys_platform != 'darwin'",
 ]

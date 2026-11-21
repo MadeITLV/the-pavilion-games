@@ -35,6 +35,7 @@ class Body:
     joints: dict
     conf: dict = field(default_factory=dict)
     color: tuple | None = None          # mean torso colour, RGB
+    raw: list | None = None             # the pose model's own points [u, v, conf], for tuning
 
     def has(self, *names):
         return all(n in self.joints for n in names)
@@ -56,12 +57,13 @@ class Body:
     def to_json(self):
         return {"id": self.track_id,
                 "j": {k: [round(c, 4) for c in v] for k, v in self.joints.items()},
-                "c": list(self.color) if self.color else None}
+                "c": list(self.color) if self.color else None,
+                **({"r": self.raw} if self.raw else {})}
 
     @staticmethod
     def from_json(d):
         return Body(d["id"], {k: tuple(v) for k, v in d["j"].items()},
-                    color=tuple(d["c"]) if d.get("c") else None)
+                    color=tuple(d["c"]) if d.get("c") else None, raw=d.get("r"))
 
 
 @dataclass

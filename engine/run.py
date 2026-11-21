@@ -32,7 +32,9 @@ def parse(argv=None):
                    help="test the RealSense step by step and save realsense-report.txt")
     p.add_argument("--versions", action="store_true", help="print Python, pygame and SDL versions")
     p.add_argument("--body", type=float, default=1.0, help="keyboard puppet size, 1.0 = 1.75 m tall")
-    p.add_argument("--model", default="yolo11n-pose.pt", help="pose model for realsense/webcam input")
+    p.add_argument("--model", default="auto",
+                   help="pose model for realsense/webcam input: auto (the biggest that keeps up), "
+                        "or a name such as yolo26s-pose.pt or yolo11n-pose.pt")
     p.add_argument("--camera", type=int, default=0, help="webcam index for --input webcam")
     p.add_argument("--device", default=None, help="torch device for the pose model: cpu, mps, cuda")
     a = p.parse_args(argv)
@@ -73,7 +75,8 @@ def make_source(args):
         return ReplaySource(args.replay)
     from rbg.sources.camera import CameraSource
     return CameraSource(depth=(args.input == "realsense"), model=args.model,
-                        camera=args.camera, device=args.device)
+                        camera=args.camera, device=args.device,
+                        models_dir=os.path.join(args.data, "models"))
 
 
 def pygame_ok():

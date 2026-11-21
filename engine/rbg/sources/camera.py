@@ -31,6 +31,10 @@ HOLD_S = 0.25                  # a joint the pose model loses for this long keep
 # the body's edge or the wall behind and only add noise (the figure seemed to turn).
 TRUNK = ("nose", "l_eye", "r_eye", "l_ear", "r_ear", "l_shoulder", "r_shoulder", "l_hip", "r_hip")
 REACH = (-0.9, 0.4)            # a limb may be this far in front of / behind the torso (m)
+# --model auto: the biggest pose model that keeps up with the camera. The bigger ones place
+# the joints far more steadily (the small one's points jitter by several pixels).
+AUTO_MODELS = ("yolo26m-pose.pt", "yolo26s-pose.pt", "yolo26n-pose.pt")
+POSE_BUDGET = 0.040            # seconds a picture: 25 a second still feels live
 STATS_EVERY = 10.0             # seconds between timing lines in the terminal
 PAIRS = (("l_eye", "r_eye"), ("l_ear", "r_ear"), ("l_shoulder", "r_shoulder"),
          ("l_elbow", "r_elbow"), ("l_wrist", "r_wrist"), ("l_hip", "r_hip"),
@@ -164,13 +168,15 @@ PREVIEW = (320, 240)
 class CameraSource(Source):
     name = "camera"
 
-    def __init__(self, depth=True, model="yolo11n-pose.pt", camera=0, device=None):
+    def __init__(self, depth=True, model="auto", camera=0, device=None, models_dir=None):
         self.np = _need("numpy", "uv sync --extra camera")
         self.cv2 = _need("cv2", "uv sync --extra camera")
         self.depth = depth
         self.rs = _need("pyrealsense2", "uv sync --extra realsense, "
                                          "or use --input webcam") if depth else None
         self.camera = camera
+        self.models_dir = models_dir or os.path.join(os.path.expanduser("~"), ".cache", "rbg-models")
+        self.pose_kw = {"device": device}
         self.queue = collections.deque(maxlen=8)
         self.reset_tracking()
         self.error = None
@@ -211,7 +217,6 @@ class CameraSource(Source):
         else:
             self._open_webcam()
         # 2. the pose model
-        _say(f"loading pose model {model}")
         try:
             import ultralytics as ul
         except ImportError:
@@ -224,19 +229,75 @@ class CameraSource(Source):
                           else "cuda" if torch.cuda.is_available() else "cpu")
             except Exception:
                 device = "cpu"
-        self.model = ul.YOLO(model)
-        blank = self.np.zeros((480, 640, 3), self.np.uint8)
+        test = self.np.random.default_rng(1).integers(0, 255, (480, 640, 3), dtype=self.np.uint8)
+        if model == "auto":
+            plan = [(m, "coreml") for m in AUTO_MODELS] if MAC else []
+            plan += [(m, "torch") for m in (AUTO_MODELS if not MAC else AUTO_MODELS[-1:])]
+        else:
+            plan = [(model, "coreml" if model.endswith(".mlpackage") else "torch")]
+        chosen = None
+        for i, (name, kind) in enumerate(plan):
+            last = i == len(plan) - 1
+            try:
+                m, kw = self._load_model(ul, name, kind, device)
+                secs = self._time_model(m, test, kw)
+            except Exception as e:
+                if last and chosen is None:
+                    raise CameraError(f"the pose model failed to run: {type(e).__name__}: {e}") from None
+                _say(f"{name} ({kind}) did not work: {type(e).__name__}: {e}")
+                continue
+            where = "neural engine" if kind == "coreml" else kw["device"]
+            _say(f"{name} on {where}: {secs * 1000:.0f} ms a picture")
+            if chosen is None or secs < chosen[3]:
+                chosen = (m, kw, f"{name} on {where}", secs)
+            if model != "auto" or secs <= POSE_BUDGET:
+                chosen = (m, kw, f"{name} on {where}", secs)
+                break
+            _say(f"too slow for {1 / POSE_BUDGET:.0f} pictures a second, trying a smaller one")
+        self.model, self.pose_kw, label, _ = chosen
+        self.device = self.pose_kw.get("device")
+        self.status["device"] = label.replace("-pose", "").replace(".pt", "").upper()
+        _say(f"ready, pose model {label}")
+
+    def _load_model(self, ul, name, kind, device):
+        """A pose model and the arguments to run it with. Model files are kept in the
+        data folder. On a Mac the model is converted once for Core ML, which runs it on the
+        neural engine several times faster than PyTorch does on the GPU."""
+        os.makedirs(self.models_dir, exist_ok=True)
+        path = name if os.path.sep in name else os.path.join(self.models_dir, name)
+        if kind == "coreml":
+            ml = path if path.endswith(".mlpackage") else os.path.splitext(path)[0] + ".mlpackage"
+            if not os.path.exists(ml):
+                _say(f"preparing {os.path.basename(ml)} for the neural engine (once, up to a minute)")
+                ml = ul.YOLO(path).export(format="coreml", imgsz=640, half=True, verbose=False)
+            return ul.YOLO(ml, task="pose"), {"device": "cpu", "imgsz": 640}
+        m = ul.YOLO(path)
+        if device is None:
+            try:
+                import torch
+                device = ("mps" if torch.backends.mps.is_available()
+                          else "cuda" if torch.cuda.is_available() else "cpu")
+            except Exception:
+                device = "cpu"
         try:
-            self.model.predict(blank, verbose=False, device=device)
+            m.predict(self.np.zeros((480, 640, 3), self.np.uint8), verbose=False, device=device)
         except Exception as e:
             if device == "cpu":
-                raise CameraError(f"the pose model failed to run: {type(e).__name__}: {e}") from None
+                raise
             _say(f"pose model failed on {device} ({type(e).__name__}), using cpu")
             device = "cpu"
-            self.model.predict(blank, verbose=False, device=device)
-        self.device = device
-        self.status["device"] = device
-        _say(f"ready, pose model on {device}")
+        return m, {"device": device}
+
+    def _time_model(self, m, img, kw):
+        """Seconds per picture, after warming up (the first runs compile for the GPU)."""
+        for _ in range(3):
+            m.predict(img, verbose=False, **kw)
+        times = []
+        for _ in range(5):
+            t = time.perf_counter()
+            m.predict(img, verbose=False, **kw)
+            times.append(time.perf_counter() - t)
+        return sorted(times)[len(times) // 2]
 
     def _open_realsense(self):
         rs = self.rs
@@ -414,7 +475,7 @@ class CameraSource(Source):
         if t is None:
             t = time.perf_counter()
         t_pose = time.perf_counter()
-        res = self.model.track(img, persist=True, verbose=False, device=self.device)[0]
+        res = self.model.track(img, persist=True, verbose=False, **self.pose_kw)[0]
         self._ema("pose", time.perf_counter() - t_pose)
         bodies = []
         kp = res.keypoints
@@ -587,6 +648,8 @@ class CameraSource(Source):
         core = ["l_shoulder", "r_shoulder", "l_hip", "r_hip"]
         # A joint the model misses for a frame or two keeps its last place, so a body does
         # not vanish (and the player is not lost) on one weak frame.
+        raw = [[round(float(p[0]), 1), round(float(p[1]), 1), round(float(c), 2)]
+               for p, c in zip(pts, cf)]
         pts = np.array(pts, np.float32, copy=True)
         cf = np.array(cf, np.float32, copy=True)
         for n in JOINTS:
@@ -654,4 +717,4 @@ class CameraSource(Source):
                 color = (int(m[2]), int(m[1]), int(m[0]))
         except Exception:
             color = None
-        return Body(int(pid), joints, confs, color)
+        return Body(int(pid), joints, confs, color, raw)

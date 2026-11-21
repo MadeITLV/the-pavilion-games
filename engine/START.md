@@ -67,6 +67,9 @@ If none does, this tests the camera step by step, prints which call fails and sa
 sudo .venv/bin/python engine/run.py --realsense-report
 ```
 
+**First camera start** downloads the pose models and, on a Mac, converts them for the neural
+engine. That takes a minute or two once; the terminal says which model it picked and how fast it is.
+
 **Debugging view.** `--debug` opens it, **F2** switches it on and off at any time. It shows the
 colour picture, the depth picture (RealSense only), every skeleton the pose model found with its
 ID, the frame rate, and for each body its distance, whether it stands in the play zone and whether
