@@ -689,3 +689,58 @@ if __name__ == "__main__":
             print("FAIL", t.__name__)
             traceback.print_exc()
     sys.exit(1 if failed else 0)
+
+
+def test_see_through_people():
+    """Everyone in view is drawn as a see-through figure over the menu screens:
+    the player amber, a bystander grey. Not in a game unless asked for."""
+    import copy
+    from rbg.palette import pal
+    pygame.mouse.get_focused = lambda: False
+
+    def tinted(app, col):
+        """Pixels of the hd layer that are this colour at the ghost's alpha."""
+        hd, n = app.g.hd, 0
+        for x in range(0, hd.get_width(), 2):
+            for y in range(0, hd.get_height(), 2):
+                c = hd.get_at((x, y))
+                if tuple(c)[:3] == tuple(col)[:3] and c.a == app.GHOST_ALPHA:
+                    n += 1
+        return n
+
+    app = make_app()
+    run_app(app, 0.3)
+    assert app.state == "attract" and tinted(app, pal.concrete) > 50      # seen before joining
+    run_app(app, 0.1, [key(pygame.K_u)])
+    run_app(app, 3.0)
+    run_app(app, 0.1, [key(pygame.K_u, down=False)])
+    run_app(app, 3.0)
+    assert app.lock.state == ACTIVE and app.state not in ("attract", "wait"), app.state
+    assert tinted(app, pal.amber) > 50
+    # a bystander next to the player stays grey, and the player is drawn on top
+    real_poll = app.source.poll
+
+    def poll(now):
+        out = real_poll(now)
+        for bf in out:
+            for b in list(bf.bodies):
+                other = copy.deepcopy(b)
+                other.track_id = b.track_id + 77
+                other.joints = {n: (x + 0.8, y, z + 0.6) for n, (x, y, z) in b.joints.items()}
+                bf.bodies.append(other)
+        return out
+
+    app.source.poll = poll
+    run_app(app, 0.2)
+    assert tinted(app, pal.amber) > 50 and tinted(app, pal.concrete) > 50
+    s, p = app.ghost_points(app.last_bodies.bodies[0])
+    assert p["r_wrist"][0] > p["l_wrist"][0] or abs(p["r_wrist"][0] - p["l_wrist"][0]) < 6   # mirror
+    run_app(app, 0.1, [key(pygame.K_F3), key(pygame.K_F3)])               # menu -> always -> off
+    assert app.ghosts == "off" and tinted(app, pal.amber) == 0
+    app.close()
+    # straight into a game: no figures over the play field by default
+    app = make_app(direct="paraugs")
+    run_app(app, 4.0)
+    assert app.state == "play", app.state
+    assert tinted(app, pal.amber) == 0
+    app.close()

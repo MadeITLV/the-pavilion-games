@@ -139,6 +139,8 @@ class App:
         self.overlay = False
         self.last_bodies = None
         self._cam_surfaces = {}
+        self.ghosts = getattr(args, "ghosts", "menu")       # see-through people: menu / always / off
+        self._ghost = None
         info = source.debug_info()
         # the debugging view opens by itself when asked for, or when the camera failed
         self.camview = bool(getattr(args, "debug", False) or (info and info.get("error")))
@@ -199,6 +201,9 @@ class App:
                 if e.key == pygame.K_F2:
                     self.camview = not self.camview
                     continue
+                if e.key == pygame.K_F3:
+                    self.ghosts = {"menu": "always", "always": "off", "off": "menu"}[self.ghosts]
+                    continue
                 if e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                     self.enter = True
                     continue
@@ -228,6 +233,8 @@ class App:
         self.frames = frames
         self.g.begin()
         getattr(self, "do_" + self.state)(dt)
+        if self.ghosts == "always" or (self.ghosts == "menu" and self.state not in ("play", "practice")):
+            self.draw_ghosts()
         if self.state not in ("play", "practice", "attract", "wait"):
             self.draw_pointer()
         if self.overlay:
@@ -738,6 +745,66 @@ class App:
         for n, c in (("l_wrist", pal.verdigris), ("r_wrist", pal.amber)):
             if n in b.joints:
                 pygame.draw.circle(g.hd, c, pt(n), k)
+
+    # ---- see-through people ---------------------------------------------------
+    GHOST_FLOOR = LO_H - 8          # where feet stand, lo units
+    GHOST_M = 46                    # lo units per metre for someone 2.5 m from the camera
+    GHOST_SPREAD = 1.5              # sideways steps are drawn wider than life, to fill the screen
+    GHOST_ALPHA = 96
+
+    def ghost_points(self, b):
+        """Screen points (lo units) for one body, as in a mirror: your right
+        hand is on the right. Nearer people are drawn bigger and lower."""
+        z = b.hip[2] if b.has("l_hip", "r_hip") else 2.5
+        s = self.GHOST_M * max(0.75, min(1.35, 2.5 / max(0.5, z)))
+        base = self.lock.base
+        if base is not None and b.track_id == self.lock.track_id and self.lock.state == ACTIVE:
+            floor = base.ankle_y                       # so a jump leaves the ground
+        else:
+            ys = [b.joints[n][1] for n in ("l_ankle", "r_ankle") if n in b.joints]
+            floor = min(ys) if ys else min(v[1] for v in b.joints.values())
+        return s, {n: (LO_W / 2 + x * s * self.GHOST_SPREAD, self.GHOST_FLOOR - (y - floor) * s)
+                   for n, (x, y, _) in b.joints.items()}
+
+    def draw_ghosts(self):
+        """Everyone the camera sees, as flat see-through figures over the screen.
+        The registered player is amber, someone joining is green, the rest grey."""
+        bodies = self.last_bodies.bodies if self.last_bodies else []
+        if not bodies:
+            return
+        g, k = self.g, self.g.scale
+        if self._ghost is None:
+            self._ghost = pygame.Surface((LO_W, LO_H), pygame.SRCALPHA, 32)
+        locked = self.lock.track_id if self.lock.state in (ACTIVE, LOST, ENROLLING) else None
+
+        def depth(b):
+            return -(b.hip[2] if b.has("l_hip", "r_hip") else 9.0)
+
+        for b in sorted(bodies, key=lambda b: (b.track_id == locked, depth(b))):    # player on top
+            if len(b.joints) < 4:
+                continue
+            if b.track_id == locked:
+                col = pal.verdigris if self.lock.state == ENROLLING else pal.amber
+            else:
+                col = pal.concrete
+            s, p = self.ghost_points(b)
+            surf = self._ghost
+            surf.fill((0, 0, 0, 0))
+            limb = max(3, round(0.11 * s))
+            for a, c in self.BONES:
+                if a in p and c in p:
+                    pygame.draw.line(surf, col, p[a], p[c], limb)
+                    pygame.draw.circle(surf, col, p[c], limb // 2)
+            if all(n in p for n in ("l_shoulder", "r_shoulder", "r_hip", "l_hip")):
+                pygame.draw.polygon(surf, col, [p["l_shoulder"], p["r_shoulder"], p["r_hip"], p["l_hip"]])
+            if "nose" in p:
+                pygame.draw.circle(surf, col, p["nose"], max(3, round(0.12 * s)))
+            for n in ("l_wrist", "r_wrist"):
+                if n in p:
+                    pygame.draw.circle(surf, col, p[n], max(2, round(0.06 * s)))
+            big = pygame.transform.scale(surf, (LO_W * k, LO_H * k))
+            big.set_alpha(self.GHOST_ALPHA)
+            g.hd.blit(big, (0, 0))
 
     def draw_overlay(self):
         g = self.g
