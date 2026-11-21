@@ -1,0 +1,10 @@
+id = "lastekas"
+title = "Lāstekas"
+cover = "../../covers/lastekas.png"
+players = [1, 2]
+rules = 1
+on_lost = "pause"
+practice = []            # the first icicles are the lesson: they grow slowly and the screen says what to do
+
+[score]
+format = "{n}"

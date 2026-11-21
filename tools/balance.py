@@ -248,9 +248,47 @@ def sardze(level, seed):
     return r.clock - rules.END_CARD, r.score, dict(held=r.held, stone=r.stone, won=r.won)
 
 
+def lastekas(level, seed):
+    rules = load("lastekas", "rules")
+    ok, late, _ = SKILL[level]
+    rng = random.Random(seed * 7 + 8)
+    r = rules.Round(seed)
+    ht, cx, t, play = 96.0, 160.0, 0.0, 0.0
+
+    def body(cx, reach=None):
+        def at(x, y):
+            return (cx + x * ht, rules.FLOOR - y * ht)
+        b = {"nose": at(0, 0.92), "l_shoulder": at(-0.11, 0.80), "r_shoulder": at(0.11, 0.80),
+             "l_elbow": at(-0.14, 0.63), "r_elbow": at(0.14, 0.63),
+             "l_wrist": at(-0.14, 0.47), "r_wrist": at(0.14, 0.47)}
+        if reach:
+            b["r_wrist"] = reach
+        return b
+
+    while not r.done and t < LIMIT:
+        reach, go = None, 0.0
+        for c in r.icicles:
+            will = decide(c, ok, rng)
+            dx = c.x - cx
+            if c.state == "fall":
+                if will and abs(dx) < 16:                      # step out from under it
+                    go = -1.0 if dx >= 0 else 1.0
+            elif will and c.len >= rules.TOUCH_LEN + late * 20 and abs(dx) < 50 and reach is None:
+                reach = (c.x, c.tip)                           # a hand up to the one within reach
+        s = r.snow
+        if s and s["state"] == "warn" and s["x"] - 4 <= cx <= s["x"] + rules.SNOW_W + 4 and decide(s, ok, rng):
+            go = -1.0 if cx < s["x"] + rules.SNOW_W / 2 else 1.0
+        cx = max(100.0, min(220.0, cx + go * 90.0 * DT))
+        if r.phase == "PLAY":
+            play += DT
+        r.update(DT, [body(cx, reach)])
+        t += DT
+    return play, r.score, dict(snapped=r.snaps, hits=r.hits, spring=r.won)
+
+
 BOTS = {"tirgus-cirtiens": tirgus, "pedejais-tramvajs": tramvajs, "jumta-balodis": balodis,
         "kanala-piles": piles, "baravika": baravika, "uz-kortockam": kortockas,
-        "goda-sardze": sardze}
+        "goda-sardze": sardze, "lastekas": lastekas}
 
 
 # ---------------------------------------------------------------- the report

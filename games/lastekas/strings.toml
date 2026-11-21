@@ -1,0 +1,35 @@
+# Lāstekas: every on-screen string. Latvian, needs a native read.
+
+tape = "UZMANĪBU! LĀSTEKAS!"
+
+[hud]
+score = "PUNKTI {n}"
+record = "REKORDS {n}"
+time = "LAIKS {s}"
+ready = "LĀSTEKAS AUG. SAGATAVOJIES!"
+how1 = "SIT TĀS NOST AR ROKU"
+how2 = "NESTĀVI ZEM TĀM"
+
+[say]
+go = "SIT NOST!"
+thaw = "ATKUSNIS! DUBULTI PUNKTI"
+snow = "SARGIES! SNIEGS!"
+sun = "SAULE! DUBULTI PUNKTI"
+out = "CEPURES BEIGUŠĀS"
+spring = "PAVASARIS!"
+bonus = "PAR CEPURĒM +{n}"
+lost = "SLIMNĪCĀ IR SILTI"
+near = "GANDRĪZ! +{n}"
+smash = "GAISĀ! +{n}"
+ouch = "AU!"
+buried = "PUF!"
+
+[crowd]
+hint = "SKATĪTĀJI: ROKAS AUGŠĀ!"
+
+[rank]
+r0 = "GARĀMGĀJĒJS"
+r1 = "SĒTNIEKA PALĪGS"
+r2 = "SĒTNIEKS"
+r3 = "JUMTU SARGS"
+r4 = "LĀSTEKU BENDE"

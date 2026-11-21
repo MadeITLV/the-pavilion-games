@@ -20,6 +20,29 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 7: a ninth game, Lāstekas, played with the whole body
+
+The engine can now put the player's own figure in the picture and say which joint a point
+touches. Research keeps saying the same two things: people are drawn to their own mirror
+image, and big stretched moves read best. So the new game is nothing but that: icicles grow
+on the eaves above your mirror image. Reach up and snap them, punch the falling ones, and
+do not be under the ones you missed. A caretaker shovels snow off the roof at you.
+The last ten seconds are the thaw, and whoever is still wearing a hat sees the spring.
+
+- Every Riga winter has the tape UZMANĪBU! LĀSTEKAS! on the pavement. That is the joke.
+- No moves are bound. The rules get joints as numbers and test hands, head, arms, shoulders.
+- Lives are hats, worn stacked on the figure's head. A hit knocks the top one off.
+- Two players stand under the same roof, each with their own hats and score.
+- Gentle start: 9 s with nothing right above a head, then a beginner is spared 80% of the
+  overhead ones, fading as the round gets harder.
+
+Bots, 100 rounds each: a first-timer lasts 39 s, a middling player 53 s (4 in 10 see the
+spring), a master sees it 9 times in 10. Scores 140 / 460 / 1030.
+
+Not yet known: whether the hand reach is right for a real body (the figure is 96 units
+tall, icicle tips hang 54 to 66 units above the pavement, a hand counts within 8 units).
+Icicles and snow are drawn in code, not photo sprites. Worth replacing with photographed ice.
+
 ## Round 6: three games for two players
 
 The engine runs two players since contract 3. Research said groups walk up, so the games
