@@ -31,6 +31,7 @@ moved = "TU KUSTĒJIES!"
 broke = "POZA IZJUKA!"
 late = "PAR LĒNU!"
 change = "SARDZES MAIŅA!"
+watch = "{n}. MAIŅA"
 bonus = "PAR ZVAIGZNĒM +{n}"
 out = "ATBRĪVOTS NO DIENESTA"
 
