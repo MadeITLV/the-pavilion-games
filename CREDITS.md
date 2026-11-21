@@ -23,7 +23,6 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 - `tools/digitize_homes.py`: Dīvāns' sofa, cushions, cat, obstacles, doors and windows; Rīta rosme's panel block, courtyard and radio.
 - `tools/digitize_mikrins.py`: Mikriņš' street (the white minibus, the old sedans, the tram, the potholes,
   the "H" stop sign, the house fronts and the spires on the horizon).
-- `tools/digitize_mikrins.py`: Mikriņš' minibus, cars, tram, pothole, stop plate, house fronts and skyline.
 - `games/tirgus-cirtiens/make_assets.py`: Tirgus cirtiens' goods.
 
 | Open Images id | Title | Author | Source |
