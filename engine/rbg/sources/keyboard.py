@@ -60,7 +60,7 @@ class Puppet:
         self.present = True
         self.t = 0.0
         self.zlane = 0                   # W / S: a step toward the camera or back
-        self.zpos = z
+        self.zoff = 0.0
         self.run_ph = None               # T held: running on the spot
         self.clap = None
         self.one_leg = 0.0               # Z held: left foot off the floor
@@ -73,7 +73,7 @@ class Puppet:
         self.x = _ease(self.x, self.home_x + self.lane * 0.42 * self.k, dt, 2.2)
         self.squat = _ease(self.squat, 1.0 if self.squat_key else 0.0, dt, 4.0)
         self.lean = _ease(self.lean, self.lean_target, dt, 5.0)
-        self.zpos = _ease(self.zpos, self.z - self.zlane * 0.34 * self.k, dt, 2.0)
+        self.zoff = _ease(self.zoff, -self.zlane * 0.34 * self.k, dt, 2.0)
         keys = self.keys
         self.run_ph = (self.run_ph or 0.0) + dt * 3.2 if pygame.K_t in keys else None
         self.one_leg = _ease(self.one_leg, 1.0 if pygame.K_z in keys else 0.0, dt, 4.0)
@@ -116,7 +116,7 @@ class Puppet:
         drop = self.squat * 0.42 * leg
         ankle_y = floor + 0.08 * k + jump
         hip_y = floor + 0.08 * k + leg - drop + jump
-        x, z = self.x, self.zpos
+        x, z = self.x, self.z + self.zoff
         a = math.radians(self.lean * 28.0)
         sx, sy = math.sin(a), math.cos(a)
 

@@ -49,4 +49,4 @@ under where they ended last time (new `skill` table in the score file).
 because the input was ticked while the game was not. The camera frames of a freeze
 are now held and fed on the first tick after it.
 
-Tests: `uv run pytest engine/tests` (33 tests; `test_extend.py` holds the new ones).
+Tests: `uv run pytest engine/tests` (34 tests; `test_extend.py` holds the new ones).
