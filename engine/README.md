@@ -111,7 +111,7 @@ Defaults are starting values to be tuned on the real camera.
 | `arms_out` | 1 when both arms are held out flat and still | same | no | `on` (0.6) |
 | `swing` | current speed of the fastest hand, 0 to 1 | same | once when a hand passes `min_speed`: `side`, `strength`, and the path so far `x0,y0` to `x,y`. To cut along the rest of the swing, follow `inp.pointer(side)` while its `.speed` stays high | `min_speed` (3.0 arm lengths per second) |
 | `kick` | 0 | 0 | once per kick, `side`, `strength` | `min_speed` (2.5 leg lengths per second) |
-| `lunge` | reach of the furthest hand toward the camera | same | once per lunge, `side`, `strength`, `x,y` | `min_reach` (0.55 arm length), `min_speed` (1.5) |
+| `lunge` | reach of the furthest hand toward the camera | same | once per grab, `side`, `strength`, `x,y`. A grab is a hand thrust toward the camera (depth camera only) or a hand brought down fast that then stops (any webcam) | `min_reach` (0.55 arm length), `min_speed` (1.5), `down_speed` (2.0 arm lengths per second), `down_drop` (0.25 arm length) |
 | `hand_to_mouth` | closeness of the nearer hand to the mouth | same | once each time a hand arrives, `side` | `on` (0.7) |
 | `wave` | 1 while a hand is waving | same | once per wave started, `side` | `on` (0.5) |
 | `hands_up` | 1 when both wrists are above the head | same | no | `on` (0.6) |
@@ -520,7 +520,7 @@ sudo .venv/bin/python engine/run.py --input realsense   # RealSense colour + dep
 - `realsense` needs `pyrealsense2`. On macOS use the community build `pyrealsense2-macosx` and start with `sudo .venv/bin/python engine/run.py --input realsense`: macOS only gives the library USB access as administrator. The engine opens the RealSense once in a child process first, so a crash in the library becomes a message.
 - The camera is opened on the main thread before the window, which is what lets macOS show its camera permission prompt.
 - `--debug` or F2 shows the camera debugging view. A camera that failed to open does not stop the program: the view comes up and says why.
-- `webcam` needs no RealSense software and can read the D435's colour camera like any webcam. Everything works except moves toward the camera (lunge), which need depth.
+- `webcam` needs no RealSense software and can read the D435's colour camera like any webcam. Everything works. The one move toward the camera (lunge) also fires on a hand brought down fast, which needs no depth.
 - Mount the camera level at about chest height. The player stands 1.4 to 3.8 m away, within 0.9 m of the centre line.
 - `--record session.jsonl` saves what the camera saw (skeleton numbers only, no pictures); `--replay session.jsonl` plays it back.
 

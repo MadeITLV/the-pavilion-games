@@ -167,6 +167,35 @@ def test_moves():
         assert r.inp.level("HANDS_LOW") < 0.1 and r.inp.level("HANDS_UP") < 0.1
 
 
+def test_a_grab_needs_no_depth():
+    """A hand brought down fast and stopped fires the lunge with no movement toward the
+    camera at all, so a plain webcam can play. Sweeps, slow hands and tracker jumps do not."""
+    r = Rig(); r.join()
+    p = r.p
+    p.mouse_hand, p.mouse_live = "right", True
+
+    def glide(a, b, seconds):
+        for i in range(1, round(seconds / DT) + 1):
+            k = i * DT / seconds
+            p.mouse = (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
+            r.step(DT)
+        r.step(0.3)
+
+    p.mouse = (214, 50); r.step(0.5); r.log.clear()
+    glide((214, 50), (216, 112), 0.15)                      # the dive
+    l = r.fired("LUNGE"); assert len(l) == 1 and l[0][1] == "right", r.log
+    at = r.inp.pointer("right"); assert abs(at.y - 112) < 10, at.y
+    r.log.clear()
+    glide((216, 112), (214, 50), 0.15)                      # back up, fast
+    glide((214, 50), (90, 70), 0.15)                        # a sweep sideways
+    glide((90, 70), (90, 130), 1.2)                         # slowly down
+    glide((90, 130), (90, 60), 0.4)
+    p.mouse = (90, 150); r.step(0.3)                        # the tracker jumps
+    assert not r.fired("LUNGE"), r.log
+    from rbg import ui                                      # and the demonstration shows that grab
+    assert not ui.SCRIPTS["lunge"][1] and ui.SCRIPTS["lunge"][2]
+
+
 def test_standing_and_squatting_is_not_leaving():
     r = Rig(); r.join()
     r.p.key(pygame.K_DOWN, True); r.step(3.0)
