@@ -24,6 +24,8 @@ milzis = "MILZU BARAVIKA!"
 milzis_prom = "PALIKA MEŽĀ."
 grozs_pilns = "GROZS PILNS!"
 pagraba = "{n} BURKAS PAGRABĀ!"
+lietus = "SĒŅU LIETUS NO PUBLIKAS!"
+crowd_hint = "SKATĪTĀJI: ROKAS AUGŠĀ!"
 
 omite_ai = "AI, AI, AI!"
 omite_eh = "EH!"

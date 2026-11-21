@@ -28,8 +28,12 @@ bumba = "TĀ IR SVARU BUMBA!"
 bill = "NO JUMS {sum}!"
 order = "VAJAG: {dish}"
 sale = "SLĒDZAM! ŅEM VISU!"
+crowd = "PUBLIKAI BANĀNU!"
 end_time = "SANITĀRĀ STUNDA!"
 end_lives = "VISS UZ GRĪDAS!"
+
+[crowd]
+hint = "SKATĪTĀJI: ROKAS AUGŠĀ!"
 
 [pop]
 purr = "MURR"

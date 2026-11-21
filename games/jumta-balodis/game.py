@@ -11,6 +11,7 @@ from .core import PIGEON_X, ROOF_Y, YARD_Y, W, H
 
 SOUNDS = {            # rule event -> (engine sound, volume); the rest get juice in _react
     "kaija": ("blip", 0.5),
+    "publika": ("coin", 0.8),
 }
 RANKS = ((600, "rank.gailis"), (300, "rank.jumtu"), (100, "rank.pagalma"), (0, "rank.zvirbulis"))
 
@@ -37,6 +38,10 @@ class JumtaBalodis(Game):
         flap = ev.strength if ev else None
         was_started = r.started
         presents = {id(p): p for p in r.presents}
+        crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
+        self.watchers = crowd.count if crowd else 0
+        if crowd and (crowd.cheered or crowd.jumps):
+            r.cheer()
         r.update(dt,
                  flap=flap,
                  glide=inp.level("PLANE"),
@@ -46,6 +51,12 @@ class JumtaBalodis(Game):
             title = next(self.ctx.t(key) for m, key in RANKS if r.metres >= m)
             return Result(r.score, detail=r.details(), title=title)
         return None
+
+    def _crowd_hint(self, g, ready, clock):
+        """Tell the people standing behind the player that they can join in."""
+        if getattr(self, "watchers", 0) and ready and int(clock * 2) % 4:
+            g.text(self.ctx.t("crowd.hint"), 160, 168, self.ctx.pal.plaster, align="center",
+                   shadow=self.ctx.pal.balsam, layer="hd")
 
     def _react(self, dt, flap, was_started, presents):
         """Turn this frame's rule events and state changes into game feel."""
@@ -250,6 +261,7 @@ class JumtaBalodis(Game):
         self._pigeon(g)
 
         self._hud(g)
+        self._crowd_hint(g, r.cheer_ready, r.t)
 
     # far skyline, sky and clouds
     def _backdrop(self, g):

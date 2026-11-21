@@ -12,6 +12,9 @@ VICINI = "VICINI ROKAS!"
 PLANE = "IZPLET ROKAS UN TURI!"
 TUPIES = "PIETUPIES!"
 
+[crowd]
+hint = "SKATĪTĀJI: ROKAS AUGŠĀ!"
+
 [zone]
 agenskalns = "ĀGENSKALNS"
 tilts = "AKMENS TILTS"
@@ -24,6 +27,7 @@ PUH = "PUH!"
 USANKA = "CEPURE PROM!"
 PALAIMEJAS = "PALAIMĒJĀS!"
 CEPURE = "JAUNA CEPURE!"
+PUBLIKA = "PUBLIKA MET SĒKLAS!"
 
 [crash]
 bang = "BLĪKŠ!"

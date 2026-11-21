@@ -28,6 +28,8 @@ DROP_BACK = 1.5        # seconds allowed to get back down after the babushka
 GAP = {1: (5.0, 7.0), 2: (3.5, 5.0), 3: (2.2, 3.5)}   # pause between events
 BABUSHKA_BONUS = 3     # seeds she hands you for being polite
 PIGEON_THEFT = 1.0     # seconds per stolen seed while pigeons sit on the bag
+CHEER_GAP = 10.0       # seconds between two handfuls of seeds from a cheering crowd
+CHEER_SEEDS = 2
 
 # What the babushka carries, by how many times she has passed.
 CARGO = ["TIKLINS", "KARPA", "PAKLAJS", "SKAPIS", "SKRITULSLIDAS"]
@@ -59,6 +61,9 @@ class Round:
         self.babushka_passes = 0
         self.since_babushka = 0.0
         self.theft = 0.0
+        self.cheer_cd = 4.0        # seconds until the crowd can earn the next handful
+        self.cheers = 0
+        self._gift = False         # the crowd cheered since the last frame
         self.messages = []         # text keys raised this frame, for the HUD
         self.sounds = []           # sound keys raised this frame
 
@@ -79,6 +84,21 @@ class Round:
         return {"score": self.score, "seeds": self.seeds,
                 "seconds": int(self.t), "rank": rank_for(self.t)}
 
+    # ---- the people watching ----------------------------------------------
+    @property
+    def cheer_ready(self):
+        return self.phase == "SPELE" and self.cheer_cd <= 0
+
+    def cheer(self):
+        """The crowd behind the player cheered: friends toss a few seeds into the bag.
+        Call before update; the message comes out with that frame's messages."""
+        if not self.cheer_ready:
+            return False
+        self.cheer_cd = CHEER_GAP
+        self.cheers += 1
+        self._gift = True
+        return True
+
     # ---- the frame --------------------------------------------------------
     def update(self, dt, depth, lean=0.0, events=()):
         self.messages, self.sounds = [], []
@@ -92,6 +112,12 @@ class Round:
             return
 
         self.t += dt
+        self.cheer_cd = max(0.0, self.cheer_cd - dt)
+        if self._gift:
+            self._gift = False
+            self.seeds += CHEER_SEEDS
+            self.messages.append("PUBLIKA")
+            self.sounds.append("DAVANA")
         self.since_babushka += dt
         self.seed_cd = max(0.0, self.seed_cd - dt)
         self.excused = max(0.0, self.excused - dt)

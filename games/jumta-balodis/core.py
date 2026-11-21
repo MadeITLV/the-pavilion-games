@@ -38,6 +38,7 @@ ZONE_M = 180.0            # length of one district
 SEED_PTS, CAR_PTS, LUCK_PTS = 10, 50, 25
 SQUAT_REST = 0.8
 CRASH_TIME = 2.2
+CHEER_GAP = 10.0          # seconds between two gifts from a cheering crowd
 
 ZONES = ("agenskalns", "tilts", "vecriga")
 
@@ -123,6 +124,8 @@ class Balodis:
     state: str = "play"           # play | crash | done
     crash_t: float = 0.0
     crash_by: str = ""
+    cheer_cd: float = 4.0         # seconds until the crowd can earn the next gift
+    cheers: int = 0
 
     gates: list = field(default_factory=list)
     seed_items: list = field(default_factory=list)
@@ -178,6 +181,33 @@ class Balodis:
         return {"seklinas": self.seeds, "metri": self.metres,
                 "zigulis": self.cars, "rajons": self.zone,
                 "iemesls": self.crash_by}
+
+    # ---- the people watching ----------------------------------------------
+    @property
+    def cheer_ready(self) -> bool:
+        return self.state == "play" and self.started and self.cheer_cd <= 0
+
+    def cheer(self) -> bool:
+        """The crowd behind the player cheered. A pigeon without its hat gets a
+        new one; otherwise a row of seeds appears at the height it is flying."""
+        if not self.cheer_ready:
+            return False
+        self.cheer_cd = CHEER_GAP
+        self.cheers += 1
+        if not self.ushanka:
+            self.ushanka = True
+            self.popups.append([PIGEON_X, self.y - 14, "CEPURE", 0.0])
+        else:
+            y = max(36.0, min(112.0, self.y))
+            for i in range(5):
+                x = W + 10.0 + i * 14.0
+                in_gate = any(g.x - 12 < x < g.x + g.w + 12 and not (g.wires + 10 < y < g.top - 10)
+                              for g in self.gates)
+                if not in_gate:
+                    self.seed_items.append(Seed(x, y))
+            self.popups.append([PIGEON_X + 40, self.y - 14, "PUBLIKA", 0.0])
+        self.events.append("publika")
+        return True
 
     # ---- level generation -------------------------------------------------
     def _gap(self) -> float:
@@ -278,6 +308,7 @@ class Balodis:
             self.y, self.vy = 6.0, max(self.vy, 0.0)
 
         self.squat_rest = max(0.0, self.squat_rest - dt)
+        self.cheer_cd = max(0.0, self.cheer_cd - dt)
         if squat and self.squat_rest == 0.0 and self.fat > 0:
             self.fat = max(0, self.fat - 3)
             self.presents.append(Present(PIGEON_X - 4, self.y + 6))

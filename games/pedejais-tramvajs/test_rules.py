@@ -117,8 +117,21 @@ def test_talons_reward_jumps_and_give_a_carrot_back():
     print('talons: %d taken in 120 s by the perfect player' % run(2, limit=120.0)[0].taken)
 
 
+def test_a_cheering_crowd_gets_talons_thrown():
+    s = rules.start(4)
+    assert not rules.cheer(s)                  # not in the first seconds
+    while not rules.cheer_ready(s):
+        rules.update(s, DT, False, False)
+    n = len(s.tokens)
+    assert rules.cheer(s) and len(s.tokens) == n + 3 and not rules.cheer(s)
+    for x, _ in s.tokens[-3:]:                 # they land on a clear stretch of street
+        assert all(not (o.x - 20 < x < o.x + KINDS[o.kind][1] + 20) for o in s.obstacles)
+    s.watchers = 2
+    assert rules.draw(s)
+
 if __name__ == '__main__':
     test_talons_reward_jumps_and_give_a_carrot_back()
+    test_a_cheering_crowd_gets_talons_thrown()
     test_idle_player_loses()
     test_perfect_player_reaches_the_depot()
     test_warm_up_is_free_and_a_stop_gives_a_carrot_back()

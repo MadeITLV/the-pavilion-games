@@ -129,3 +129,12 @@ def test_the_last_seconds_are_a_rush_and_the_basket_holds():
         r.update(1 / 60)
     assert r.rush and r.score == 5 and r.escaped == 0
     assert len([s for s in r.swimmers if s.kind in rules.REAL]) >= 6
+
+
+def test_a_cheering_crowd_throws_bread():
+    r = playing()
+    r.cheer_cd = 0
+    assert r.cheer() and r.bread
+    assert not r.cheer()                       # one loaf at a time
+    assert len([s for s in r.swimmers if s.kind in rules.REAL]) >= 3
+    assert r.cheers == 1

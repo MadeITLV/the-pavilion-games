@@ -2,7 +2,7 @@ id = "uz-kortockam"
 title = "Uz kortočkām"
 cover = "../../covers/uz-kortockam.png"
 players = [1]            # two players side by side is planned; engine v1 runs one
-rules = 1
+rules = 2
 on_lost = "pause"
 practice = ["TUPIENS", "SEKLINA", "SVERIES", "VICINI"]
 

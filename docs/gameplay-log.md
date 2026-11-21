@@ -20,6 +20,28 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 4: the people behind the player can join in
+
+Research said groups walk up, not soloists, and that the ones watching decide whether
+the next person steps in. Goda sardze already used the crowd. Now the six older games
+do too. When the engine sees bystanders (`inp.crowd`), a line at the edge of the screen
+says SKATĪTĀJI: ROKAS AUGŠĀ! and a cheer or a jump from them sends the player a gift.
+Each gift has its own cooldown, so a crowd helps a few times a round and never plays
+the game for the player.
+
+| Game | The gift | Wait between gifts |
+|---|---|---|
+| Tirgus cirtiens | the tante throws a banana (not during the closing sale) | 12 s |
+| Pēdējais tramvajs | passengers throw three talons on a clear stretch | 10 s |
+| Jumta balodis | a new hat if it is lost, otherwise a row of five seeds | 10 s |
+| Kanāla pīles | a loaf of bread, three ducks swim to it (not in the rush) | 18 s |
+| Baravika | a mushroom rain: the next row is good in all three lanes | 15 s |
+| Uz kortočkām | two seeds in the bag (rules version 2) | 10 s |
+
+Keyboard puppet: O adds a bystander, L makes them cheer, J makes them jump. Every game
+has a test for its gift. Not yet known: how often a real crowd triggers the cheer
+detector, which decides whether these waits are right.
+
 ## Round 3: a seventh game, Goda sardze
 
 Every game so far rewards moving. The research keeps saying two things that pull the
@@ -118,5 +140,5 @@ set the threshold), anything in Baravika and Uz kortočkām (next round, with nu
 ## Ideas waiting
 
 - Two-player rules for each game, once the engine runs two players.
-- Bystanders in the six older games (the engine reports them as `inp.crowd` now).
+- ~~Bystanders in the six older games~~ done in round 4 (the engine reports them as `inp.crowd` now).
 - The new moves (run, clap, one_leg, reach, step, steer) where they add something.

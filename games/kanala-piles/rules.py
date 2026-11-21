@@ -37,6 +37,7 @@ PAIR_T = 0.30                      # both hands catch a duck within this: one mo
 STREAK_N = 3                       # every this many catches in a row without a slip: one more duck
 RUSH = 8.0                         # the last seconds: the canal fills up and the basket holds
 RUSH_GAP = (0.30, 0.50)            # seconds between arrivals in the rush
+CHEER_GAP = 18.0                   # seconds between two loaves thrown for a cheering crowd
 
 # kind: (points, speed range in units per second, grab message key)
 KINDS = {
@@ -87,6 +88,8 @@ class Round:
         self.pairs = 0             # two-hand catches
         self.rush = False          # the last seconds are on
         self._last_catch = {"L": -9.0, "R": -9.0}   # phase time of each hand's last real catch
+        self.cheer_cd = 5.0        # seconds until the crowd can earn the next loaf
+        self.cheers = 0
 
         self.swimmers = []
         self.splashes = []         # [x, y, age]
@@ -212,6 +215,30 @@ class Round:
                 away = 1 if s.x >= hx else -1
                 s.vx = away * max(abs(s.vx), 260)
 
+    # ------------------------------------------------------------ bread, and the people watching
+    def _throw_bread(self, banner, ducks):
+        bx = self.rng.uniform(420, 900)
+        self.bread = {"x": bx, "y": LANES[1], "t": 0.0}
+        self.granny_x = bx
+        self._banner(banner, 2.0)
+        self.sounds.append("maize")
+        for i in range(ducks):       # word gets round fast
+            self._add("PILE", side=(-1 if i % 2 else 1))
+
+    @property
+    def cheer_ready(self):
+        return self.phase == "SPELE" and self.cheer_cd <= 0 and not self.bread and not self.rush
+
+    def cheer(self):
+        """The crowd behind the player cheered: the granny throws a loaf for them,
+        and the ducks pile onto it within reach."""
+        if not self.cheer_ready:
+            return False
+        self.cheer_cd = CHEER_GAP
+        self.cheers += 1
+        self._throw_bread("PUBLIKA", 3)
+        return True
+
     # ------------------------------------------------------------ per frame
     def update(self, dt, hands=None, lunges=()):
         hands = hands or {}
@@ -269,15 +296,10 @@ class Round:
             self._add("ZELTA")
             self.sounds.append("zelta_nak")
 
-        if self._bread_at is not None and self.t >= self._bread_at:
+        self.cheer_cd = max(0.0, self.cheer_cd - dt)
+        if self._bread_at is not None and self.t >= self._bread_at and not self.bread:
             self._bread_at = None
-            bx = self.rng.uniform(420, 900)
-            self.bread = {"x": bx, "y": LANES[1], "t": 0.0}
-            self.granny_x = bx
-            self._banner("MAIZE", 2.0)
-            self.sounds.append("maize")
-            for i in range(5):       # word gets round fast
-                self._add("PILE", side=(-1 if i % 2 else 1))
+            self._throw_bread("MAIZE", 5)
         if self.bread:
             self.bread["t"] += dt
             if self.bread["t"] >= BREAD_T + 0.6:
@@ -361,4 +383,4 @@ class Round:
         return {"score": self.score,
                 "details": {"caught": self.caught, "fines": self.fines,
                             "fooled": self.fooled, "escaped": self.escaped,
-                            "pairs": self.pairs, "streak": self.best_streak}}
+                            "pairs": self.pairs, "streak": self.best_streak, "cheers": self.cheers}}

@@ -63,3 +63,11 @@ def test_pigeons_steal():
     r.event = {"kind": "BALOZI", "state": "LIVE", "t": 0, "ok": False, "held": 0, "side": 1, "cargo": "", "stage": 1}
     run(r, 3.05); assert r.seeds == 7
     r.update(DT, 1.0, 0, {"VICINI"}); assert r.event is None
+
+def test_a_cheering_crowd_tosses_seeds():
+    r = Round(1); r.update(DT, 1.0)
+    assert not r.cheer()                       # not in the first seconds
+    r.cheer_cd = 0; n = r.seeds
+    assert r.cheer() and not r.cheer()
+    r.update(DT, 1.0)
+    assert r.seeds == n + rules.CHEER_SEEDS and "PUBLIKA" in r.messages

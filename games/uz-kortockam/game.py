@@ -68,6 +68,10 @@ class UzKortockam(Game):
                               title=self.ctx.t("rank." + res["rank"]))
             return None
 
+        crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
+        self.watchers = crowd.count if crowd else 0
+        if crowd and (crowd.cheered or crowd.jumps):
+            r.cheer()
         seeds_before = r.seeds
         was_excused = r.excused > 0
         r.update(dt, self.depth, self.lean, events)
@@ -114,6 +118,9 @@ class UzKortockam(Game):
                 fx.pop(f"X{n}", mx + 34, my - 20, pal.amber, scale=1.6, life=0.9)
                 fx.ring(mx, my, 3, 16, pal.amber, 0.3)
             fx.bump("score")
+        if "DAVANA" in r.sounds:                                 # the crowd tossed seeds in
+            ctx.sound("coin", 0.8)
+            fx.good(BAG_X, GROUND - 14, f"+{rules.CHEER_SEEDS}", pal.amber)
         if "SVITRA" in r.sounds:                                 # a stripe peels off
             ctx.sound("miss")
             ctx.sound("hurt", 0.6)
@@ -181,7 +188,7 @@ class UzKortockam(Game):
             return self._banner("say." + key, 6.0, pal.amber)
         if key == "VECMAMINA":
             return self._banner("say." + key, 5.0, pal.amber)
-        good = key in ("AIZIET", "NOTUREJIES", "PIEKLAJIGI", "PROM")
+        good = key in ("AIZIET", "NOTUREJIES", "PIEKLAJIGI", "PROM", "PUBLIKA")
         long = 2.2 if key == "KAJAS_PADEVAS" else 1.3
         if key == "KAJAS_PADEVAS" or not (self.banner[0] == "say.KAJAS_PADEVAS"):
             self._banner("say." + key, long, pal.verdigris if good else pal.carmine)
@@ -212,6 +219,12 @@ class UzKortockam(Game):
         self.bits = [b for b in self.bits if b["life"] > 0]
 
     # ============================================================ draw ====
+    def _crowd_hint(self, g, ready, clock):
+        """Tell the people standing behind the player that they can join in."""
+        if getattr(self, "watchers", 0) and ready and int(clock * 2) % 4:
+            g.text(self.ctx.t("crowd.hint"), 160, 168, self.ctx.pal.plaster, align="center",
+                   shadow=self.ctx.pal.balsam, layer="hd")
+
     def draw(self, g):
         r = self.round
         pal = g.pal
@@ -236,6 +249,7 @@ class UzKortockam(Game):
             self._babushka(g, ev)
         self._bits(g)
         self._hud(g)
+        self._crowd_hint(g, r.cheer_ready, self.clock)
 
     # ---------------------------------------------------------- backdrop --
     def _backdrop(self, g):
