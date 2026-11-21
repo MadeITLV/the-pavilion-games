@@ -5,7 +5,7 @@ error. So every step here runs in its own child process: the report says which
 call was the last one that worked, what the camera said about itself, and which
 ways of starting it deliver pictures.
 
-    python engine/run.py --realsense-report
+    uv run engine/run.py --realsense-report
     sudo .venv/bin/python engine/run.py --realsense-report      (macOS, from a .venv)
 
 The engine uses `first_working_mode` at start to pick a start-up that works.

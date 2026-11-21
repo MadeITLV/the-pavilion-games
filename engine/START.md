@@ -3,11 +3,14 @@
 Copy the whole project folder (it holds `engine/`, `games/` and `covers/`) to the Mac, open Terminal in it, then:
 
 ```
-python3 -m pip install pygame-ce
-python3 engine/run.py
+uv sync
+uv run engine/run.py
 ```
 
-Python 3.11 or newer is needed (`python3 --version`).
+This needs [uv](https://docs.astral.sh/uv/) (`brew install uv`, or
+`curl -LsSf https://astral.sh/uv/install.sh | sh`). `uv sync` makes the project's `.venv` with the
+right Python and pygame-ce. It also removes plain `pygame` if it was installed there, which clashes
+with pygame-ce.
 
 ## Without the camera
 
@@ -18,13 +21,13 @@ The keyboard and mouse move a puppet that stands in for your body.
 3. Play. The keys: Space jump, Down squat (hold), Left/Right sidestep, Q/E lean, A/D kick, F/R flap, G glide (hold), mouse = right hand, fast mouse drag = chop, click or X = lunge, M hand to mouth, V wave (hold), B hands low (hold), P step out of view.
 4. Esc goes back. F1 shows the skeleton and what the engine detects.
 
-One game on its own, no menu: `python3 engine/run.py --game tirgus-cirtiens`
+One game on its own, no menu: `uv run engine/run.py --game tirgus-cirtiens`
 
 ## With the camera (first real tests, expect tuning)
 
 ```
-python3 -m pip install -r engine/requirements-camera.txt
-python3 engine/run.py --input webcam --debug
+uv sync --extra camera
+uv run engine/run.py --input webcam --debug
 ```
 
 `webcam` uses the D435 as an ordinary camera (or the Mac's own) and needs nothing else. Start here.
@@ -36,13 +39,14 @@ System Settings > Privacy & Security > Camera, switch on your terminal app, quit
 For real depth:
 
 ```
-python3 -m pip install pyrealsense2-macosx
-sudo "$(which python3)" engine/run.py --input realsense --debug
+uv sync --extra realsense
+sudo .venv/bin/python engine/run.py --input realsense --debug
 ```
 
-macOS only lets the RealSense library reach the camera as administrator, hence `sudo`. The
-`"$(which python3)"` part keeps your virtual environment. Without `sudo` the engine now says so
-instead of crashing. Use a USB 3 port and cable.
+macOS only lets the RealSense library reach the camera as administrator, hence `sudo`. Under
+`sudo` start the `.venv` Python that `uv sync` made, not `uv run`: uv run as administrator can leave
+files in `.venv` that only the administrator may change. Without `sudo` the engine says so instead
+of crashing. Use a USB 3 port and cable.
 
 **If the RealSense will not start.** The engine now tries four ways of starting it (colour or
 infrared picture, two sizes), each in a child process, and uses the first that delivers pictures.
@@ -50,7 +54,7 @@ If none does, this tests the camera step by step, prints which call fails and sa
 `realsense-report.txt`:
 
 ```
-sudo "$(which python3)" engine/run.py --realsense-report
+sudo .venv/bin/python engine/run.py --realsense-report
 ```
 
 **Debugging view.** `--debug` opens it, **F2** switches it on and off at any time. It shows the

@@ -6,13 +6,13 @@ Written in Python with pygame. All on-screen text is Latvian.
 
 ## Start
 
-Python 3.11 or newer.
+Needs [uv](https://docs.astral.sh/uv/); it fetches Python 3.11 or newer itself.
 
 ```
-python3 -m pip install pygame-ce
-python3 engine/run.py                    # full shell: join, menu, game, results
-python3 engine/run.py --game baravika    # straight into one game
-python3 engine/run.py --check            # load and validate every game
+uv sync                                  # make .venv (add --extra camera or --extra realsense)
+uv run engine/run.py                     # full shell: join, menu, game, results
+uv run engine/run.py --game baravika     # straight into one game
+uv run engine/run.py --check             # load and validate every game
 ```
 
 Hold **U** for two seconds to join, point with the mouse, Enter to pick a game.
@@ -35,12 +35,12 @@ pure rules module with its own tests. `games/paraugs` is a tiny example to copy.
 
 | What | Command |
 | --- | --- |
-| Engine | `python3 -m pytest engine/tests` |
-| Baravika | `cd games && python3 -m baravika.test_core` |
-| Jumta balodis | `cd games/jumta-balodis && python3 -m unittest test_core` |
-| Kanāla pīles | `cd games && python3 -m pytest kanala-piles` |
-| Pēdējais tramvajs | `cd games/pedejais-tramvajs && python3 test_rules.py` |
-| Tirgus cirtiens | `cd games/tirgus-cirtiens && python3 test_core.py` |
-| Uz kortočkām | `cd games/uz-kortockam && python3 -m pytest tools` |
+| Engine | `uv run pytest engine/tests` |
+| Baravika | `cd games && uv run python -m baravika.test_core` |
+| Jumta balodis | `cd games/jumta-balodis && uv run python -m unittest test_core` |
+| Kanāla pīles | `cd games && uv run pytest kanala-piles` |
+| Pēdējais tramvajs | `cd games/pedejais-tramvajs && uv run test_rules.py` |
+| Tirgus cirtiens | `cd games/tirgus-cirtiens && uv run test_core.py` |
+| Uz kortočkām | `cd games/uz-kortockam && uv run pytest tools` |
 
 Scores and profiles are kept in `data/rbg.sqlite`, which is not checked in.

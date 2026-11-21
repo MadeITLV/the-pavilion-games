@@ -1,0 +1,30 @@
+[project]
+name = "the-pavilion-games"
+version = "0.1.0"
+description = "Whole-body retro games on a shared engine"
+requires-python = ">=3.11"
+dependencies = [
+    "pygame-ce>=2.4",
+]
+
+[project.optional-dependencies]
+# --input webcam (and the picture side of --input realsense)
+camera = [
+    "numpy",
+    "opencv-python",
+    "ultralytics",
+]
+# --input realsense: depth. macOS has no official build, so the community one.
+realsense = [
+    "numpy",
+    "opencv-python",
+    "ultralytics",
+    "pyrealsense2-macosx; sys_platform == 'darwin'",
+    "pyrealsense2; sys_platform != 'darwin'",
+]
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = ["pytest"]
