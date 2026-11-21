@@ -13,6 +13,7 @@ ROOMY = 14.0          # extra pixels of gap in a gate for a beginner, none for a
 SOUNDS = {            # rule event -> (engine sound, volume); the rest get juice in _react
     "kaija": ("blip", 0.5),
     "publika": ("coin", 0.8),
+    "zagle": ("hurt", 0.6),
 }
 RANKS = ((600, "rank.gailis"), (300, "rank.jumtu"), (100, "rank.pagalma"), (0, "rank.zvirbulis"))
 

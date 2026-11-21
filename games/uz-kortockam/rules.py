@@ -21,6 +21,8 @@ SEED_COOLDOWN = 0.35   # seconds between two cracked seeds
 LEAN_NEEDED = 0.40     # how far to lean for the tram
 LEAN_HOLD = 1.0        # seconds of lean needed while the tram passes
 STAGE_2, STAGE_3 = 30.0, 60.0
+CLOSING = 90.0         # the market closes: whoever is still down has won. Nobody squats longer than this
+CLOSING_BONUS = 150    # points for every stripe still on the tracksuit at closing time
 
 WARN = {"TRAMVAJS": 1.5, "VECMAMINA": 1.5, "BALOZI": 0.0}
 WINDOW = {"TRAMVAJS": 2.5, "VECMAMINA": 3.5, "BALOZI": 6.0}
@@ -35,7 +37,7 @@ CHEER_SEEDS = 2
 CARGO = ["TIKLINS", "KARPA", "PAKLAJS", "SKAPIS", "SKRITULSLIDAS"]
 
 # Rank by seconds held. The words are in strings.toml under [rank].
-RANKS = [(0, "r0"), (20, "r1"), (45, "r2"), (75, "r3"), (120, "r4")]
+RANKS = [(0, "r0"), (15, "r1"), (35, "r2"), (60, "r3"), (CLOSING, "r4")]
 
 
 def rank_for(seconds):
@@ -53,6 +55,8 @@ class Round:
         self.t = 0.0               # seconds held
         self.seeds = 0
         self.stripes = STRIPES
+        self.won = False           # held until the market closed
+        self.bonus = 0
         self.up_timer = 0.0
         self.seed_cd = 0.0
         self.excused = 0.0         # seconds during which standing is allowed
@@ -74,7 +78,7 @@ class Round:
 
     @property
     def score(self):
-        return self.seeds * int(self.t)
+        return self.seeds * int(self.t) + self.bonus
 
     @property
     def over(self):
@@ -82,7 +86,7 @@ class Round:
 
     def result(self):
         return {"score": self.score, "seeds": self.seeds,
-                "seconds": int(self.t), "rank": rank_for(self.t)}
+                "seconds": int(self.t), "rank": rank_for(self.t), "won": self.won}
 
     # ---- the people watching ----------------------------------------------
     @property
@@ -124,6 +128,13 @@ class Round:
 
         self._events(dt, depth, lean, events)
         if self.over:
+            return
+        if self.t >= CLOSING:                # closing time: stand up, you have earned it
+            self.t = CLOSING
+            self.phase, self.won, self.event = "BEIGAS", True, None
+            self.bonus = CLOSING_BONUS * self.stripes
+            self.messages.append("SLEDZAS")
+            self.sounds.append("UZVARA")
             return
 
         # Seeds: hand to mouth, only while down and with no pigeons on the bag.

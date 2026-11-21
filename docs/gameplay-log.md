@@ -20,6 +20,38 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 9: bots over all eight games, and four fixes from their numbers
+
+`uv run tools/balance.py -n 100` after this round (median round length in seconds and median score):
+
+| Game | First-timer | Middling | Master | Ends |
+|---|---|---|---|---|
+| Tirgus cirtiens | 27 s, 712 | 51 s, 2982 | 60 s, 6832 | 60 s or five drops |
+| Pēdējais tramvajs | 46 s, 746 | 107 s, 3284 | 110 s, 4192 | the depot at stop 4, or the tram leaves |
+| Jumta balodis | 28 s, 304 | 66 s, 802 | 50 s, 556 (crude bot) | a crash |
+| Kanāla pīles | 60 s, 34 | 60 s, 59 | 60 s, 80 | 60 s |
+| Baravika | 75 s, 100 | 75 s, 163 | 73 s, 191 | 75 s or a full basket |
+| Uz kortočkām | 43 s, 1004 | 70 s, 3958 | 90 s, 11610 | closing time at 90 s, or four stripes lost |
+| Goda sardze | 54 s, 1645 | 52 s, 2947 | 50 s, 3031 | eight posts or three stars lost |
+| Lāstekas | 39 s, 140 | 53 s, 462 | 60 s, 1032 | spring at 60 s, or three hats lost |
+
+What the numbers showed, and what changed:
+
+- **Uz kortočkām had no end.** A master held the squat for over two minutes (126 s median)
+  while a queue waits and legs burn. Now the market closes at 90 s: TIRGUS SLĒDZAS! TU IZTURĒJI!,
+  150 points for every stripe left, and the top rank is reaching closing time. Rules version 3.
+- **Jumta balodis: gulls were the top killer at every level,** often inside a gate where there
+  is no room to dodge. Gulls now only come when they will meet the pigeon in open sky, and a
+  gull that reaches a pigeon with seeds in it steals up to three seeds and leaves instead of
+  ending the flight ("gulls want the bread"). Only an empty pigeon gets the beak. First-timers
+  went from 22 s to 28 s, middling players from 49 s to 66 s.
+- **Baravika was the longest fixed round** at 90 s. Now 75 s, with the moose and the giant
+  bolete moved earlier to fit. Rules version 3.
+- **Goda sardze's top rank was out of reach** (3100 points, a perfect bot makes 3039). Now 2900.
+
+Still open: Pēdējais tramvajs runs 110 s for a good player. It has rests at every stop, so
+it may be fine, but it is the longest round in the set.
+
 ## Round 8: the six older games tell the engine how the player is doing
 
 The engine's dial (`ctx.flow`) and the onboarding help box both need games to report
