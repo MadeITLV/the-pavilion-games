@@ -28,6 +28,19 @@ left open and the lit or dark pane and the neighbour are drawn behind it. The
 courtyard grass and paved strip come from the same photo, and the radio on its
 sill is an old transistor radio that still bounces, rattles and shows static on
 its speaker during STOP!. Made by `tools/digitize_homes.py`.
+## Round 10m: Mikriņš drives down a photographed street
+
+Mikriņš' street is now digitized photographs instead of block art
+(`tools/digitize_mikrins.py`, photos in CREDITS.md). The minibus is a white van
+seen from behind (given a rear window for the passengers' heads), still leaning,
+rattling and jumping as before; the cars are one old sedan from behind in four
+paints, the tram a red and cream streetcar head-on, the potholes a real
+water-filled pothole, and both kerbs' stops get a round "H" plate on a taller
+post, above the heads of the people waiting (who stay drawn). Each picture is
+drawn exactly as wide as the rules' th.half, so what you see is what you steer
+around. House fronts are photographed facades, scaled once per size step and
+kept, and real old-town spires stand on the horizon. The steering wheel and
+hubcap counter moved to the hd layer so passing traffic never covers them.
 
 ## Round 9b: Rīta rosme's STOP! moment
 
