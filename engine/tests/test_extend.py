@@ -1052,17 +1052,20 @@ def test_the_result_screen_opens_with_the_replay():
     assert run.parse(["--no-replay"]).no_replay
 
 
-def test_one_player_only_unless_asked_for_two():
-    """A second person who raises their hands stays a bystander: nothing waits for them."""
+def test_one_player_only_when_asked_for():
+    """Started with --one-player, a second person who raises their hands stays a
+    bystander: nothing waits for them."""
     app = _shell_with_player_one()
-    assert not app.two_players and not app.p2_open
+    assert app.two_players and app.p2_open               # two can play unless told otherwise
+    app.two_players = False
+    assert not app.p2_open
     run_app(app, 0.5, [key(pygame.K_o)])
     run_app(app, 3.5, [key(pygame.K_i), key(pygame.K_l)])     # onto the play area, join pose held
     assert app.lock2.state == "idle" and app.player2 is None and not app.two
     assert app.crowd.count == 1 and app.lock.state == "active"
     app.close()
     import run
-    assert run.parse(["--two-players"]).two_players and not run.parse([]).two_players
+    assert run.parse(["--one-player"]).one_player and not run.parse([]).one_player
 
 
 def test_a_long_round_keeps_few_frames_and_still_finds_its_moment():

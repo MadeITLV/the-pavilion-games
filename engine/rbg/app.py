@@ -229,7 +229,7 @@ class App:
         self.lock = PlayerLock(0, auto=bool(self.direct))
         # the second player: joins with the same pose once the first is in, between rounds
         self.want_two = bool(self.direct) and getattr(args, "players", 1) == 2
-        self.two_players = bool(getattr(args, "two_players", False)) or getattr(args, "players", 1) == 2
+        self.two_players = not getattr(args, "one_player", False) or getattr(args, "players", 1) == 2
         self.lock2 = PlayerLock(1, auto=self.want_two, x_min=-ZONE2_HALF_WIDTH, x_max=ZONE2_HALF_WIDTH)
         self.locks = [self.lock, self.lock2]
         self.player2 = None
@@ -506,8 +506,8 @@ class App:
     @property
     def p2_open(self):
         """True while a second person may join: the first is in and no round is on.
-        Never, unless the program was started with --two-players: the games are for
-        one player, and a second body is then a bystander like any other."""
+        Never when the program was started with --one-player: a second body is
+        then a bystander like any other."""
         if not self.two_players:
             return False
         if self.direct:
@@ -665,6 +665,8 @@ class App:
         if self.player and self.state not in ("attract", "wait"):
             # top right: the bottom corner is where the BEIGT tile sits
             g.text(self.player.name, LO_W - 4, 4, pal.concrete, align="right", shadow=pal.balsam)
+            if self.player2 is not None and self.lock2.state in (ACTIVE, LOST):
+                g.text(self.player2.name, 4, 4, self.player_color(1), shadow=pal.balsam)
 
     def board_lines(self, spec, x, y, limit=5, mark=None):
         g = self.g
@@ -826,8 +828,8 @@ class App:
         """A word over each person in view on how to join: come closer, to the
         middle, raise your hands, hold on. Follows their see-through figure."""
         bodies = self.last_bodies.bodies if self.last_bodies else []
-        second = False                     # single player only: nobody is invited to join a player
-        if not bodies or self.lock.state in (ACTIVE, LOST):
+        second = self.lock.state in (ACTIVE, LOST)       # the first is in: invite a second
+        if not bodies or (second and not self.p2_open):
             return
         lock = self.lock2 if second else self.lock
         col = self.player_color(1) if second else pal.verdigris
@@ -1008,6 +1010,17 @@ class App:
         pygame.draw.rect(g.hd, col, r, border_radius=2 * k)
         g.text(word, rect.centerx, rect.bottom - 5, pal.plaster, align="center", layer="hd")
 
+    def draw_two_badge(self, spec, rect):
+        """A tag on covers of games two can play; lit when two players stand ready."""
+        if 2 not in spec.players or not self.two:     # only worth a tag when two stand ready
+            return
+        g, k = self.g, self.g.scale
+        tag = pygame.Rect((rect.right - 15) * k, (rect.y - 3) * k, 17 * k, 11 * k)
+        on = self.two
+        pygame.draw.rect(g.hd, pal.balsam, tag.inflate(2 * k, 2 * k), border_radius=2 * k)
+        pygame.draw.rect(g.hd, self.player_color(1) if on else pal.concrete, tag, border_radius=2 * k)
+        g.text("x2", rect.right - 6.5, rect.y - 1, pal.balsam, align="center", layer="hd")
+
     def do_menu(self, dt):
         g = self.g
         self.backdrop(T["choose"])
@@ -1023,6 +1036,7 @@ class App:
                     lifted = t
                 else:
                     self.draw_cover(self.specs[t.id[1]], t.rect)
+                    self.draw_two_badge(self.specs[t.id[1]], t.rect)
                     self.draw_cover_tag(self.specs[t.id[1]], t.rect)
         if lifted is not None:                       # the one pointed at comes forward
             grow = 0.25 if getattr(self, "menu_rows", 1) == 1 else 0.12
@@ -1030,6 +1044,7 @@ class App:
             r.top = max(24, lifted.rect.top - 4) if grow > 0.2 else r.top
             r.left = max(2, min(LO_W - 2 - r.w, r.left))
             self.draw_cover(self.specs[lifted.id[1]], r, lit=True)
+            self.draw_two_badge(self.specs[lifted.id[1]], r)
             self.draw_cover_tag(self.specs[lifted.id[1]], r)
             if self.dwell.progress > 0:
                 w = int((r.w + 4) * min(1.0, self.dwell.progress))

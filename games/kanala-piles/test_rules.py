@@ -213,3 +213,7 @@ def test_two_players_get_a_busier_canal():
             n += max(0, len(r.swimmers) - before)
         return n
     assert arrivals(2) > arrivals(1) * 1.2
+
+
+def test_two_players_have_a_bigger_norm():
+    assert Round(1, players=2).norm == Round(1).norm * 3 // 2

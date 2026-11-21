@@ -23,9 +23,9 @@ has to learn anything beforehand. The notice board on the right shows the exerci
   come to their windows and the more every repetition is worth, up to double.
 - The norm follows the engine's difficulty dial: 70% for a beginner, 130% for a regular.
 
-One player at a time. After the free programme the radio starts a new programme with
+One or two players, each counting their own repetitions. After the free programme the radio starts a new programme with
 higher norms. An exercise done at under half the norm earns a remark (the very first
-exercise is forgiven), and three remarks send the player home. Nothing else ends it.
+exercise is forgiven), and three remarks end the round. With two, a remark comes only when both fall short. Nothing else ends it.
 
 ## Exercises
 

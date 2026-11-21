@@ -48,3 +48,5 @@ hands are in the picture, so a plain webcam is enough.
   is a careful carrier, used by the tests and by `tools/balance.py`.
 - `game.py` the adapter and the drawing
 - `strings.toml` every word on screen
+
+Two players hold an end each of a longer sofa (`--players 2`, or a second person raises their hands in the menu).

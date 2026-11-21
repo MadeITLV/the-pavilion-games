@@ -16,7 +16,7 @@ uv run engine/run.py --game baravika     # straight into one game
 uv run engine/run.py --check             # load and validate every game
 ```
 
-Hold **U** for two seconds to join, point with the mouse, Enter to pick a game.
+Hold **U** for two seconds to join (a second player joins from the menu: **O**, **I**, then hold **L**; `--one-player` turns that off), point with the mouse, Enter to pick a game.
 The full key list and the camera setup are in [engine/START.md](engine/START.md).
 
 ## Layout

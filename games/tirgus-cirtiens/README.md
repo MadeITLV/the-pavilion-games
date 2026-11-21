@@ -41,3 +41,5 @@ Enter plays again, Esc quits.
 The numbers to play with are at the top of `core.py`: `TUNING` (round length,
 crates, how fast a hand must be to cut), `GOODS` (prices) and
 `RECIPES` (what each order needs, and its bonus).
+
+Two players work the same counter and one till (`--players 2`): the goods come faster.

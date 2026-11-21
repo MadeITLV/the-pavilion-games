@@ -155,7 +155,8 @@ class Round:
     @property
     def norm(self):
         """Ducks to catch this hour."""
-        return NORM + NORM_STEP * self.hour
+        n = NORM + NORM_STEP * self.hour
+        return n * 3 // 2 if self.players == 2 else n     # four hands and a busier canal: half as many again
 
     @property
     def pace(self):
