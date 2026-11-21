@@ -58,7 +58,9 @@ def parse(argv=None):
     p.add_argument("--model", default="auto",
                    help="pose model for realsense/webcam input: auto (the biggest that keeps up), "
                         "or a name such as yolo26s-pose.pt or yolo11n-pose.pt")
-    p.add_argument("--camera", type=int, default=0, help="webcam index for --input webcam")
+    p.add_argument("--camera", default="0",
+                   help="camera for --input webcam: a number, or part of its name (see --list-cameras)")
+    p.add_argument("--list-cameras", action="store_true", help="list the cameras by number and name, then exit")
     p.add_argument("--device", default=None, help="torch device for the pose model: cpu, mps, cuda")
     a = p.parse_args(argv)
     explicit_window = a.window is not None or a.windowed
@@ -169,6 +171,13 @@ def main(argv=None):
         print("pygame", pygame.version.ver, "ce" if getattr(pygame, "IS_CE", False) else "",
               "SDL", pygame.get_sdl_version())
         return 0
+    if args.list_cameras:
+        from rbg.sources import cameras
+        try:
+            import cv2
+        except ImportError:
+            cv2 = None
+        return cameras.report(cv2)
     if args.realsense_report:
         from rbg.sources import rsdiag
         return rsdiag.report()
