@@ -2,6 +2,14 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 9b: Rīta rosme's STOP! moment
+
+When the radio crackles, it now sounds like it (new built-in `static`), rattles
+and throws off sparks of static, and the neighbours in the windows freeze
+mid-move with the player. While the player holds still, a soft tick rises every
+half second and a ring beside each player closes; a player who moves gets a red
+cross instead. Holding all the way rings a chime.
+
 ## Round 9: the scenes make their own noises
 
 Between the music and the hits, each game's scene now makes a quiet far-off sound
