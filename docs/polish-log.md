@@ -67,3 +67,12 @@ random stream, so a given seed plays differently than before.
   `G.present`. It ties the photo-digitized sprites and the flat 8-bit
   backdrops together, so they read as one picture on one old screen.
   `--crt off` gives clean pixels.
+
+## Round 3a: jingles in each game's own key
+
+- **`Sound.sting(mood, kind)`**: a short phrase written in the game's mood
+  scale and lead sound. `start` plays as the round begins (a rising call, so
+  the player hears "go" in the same voice the music then takes up), `win` on a
+  new record and `end` otherwise replace the generic fanfare/coin at the
+  result, and `lose` is there for games that end in a fall. The ending now
+  sounds like it belongs to the game you just played.
