@@ -773,6 +773,32 @@ def test_move_demos_and_join_hints():
     app.close()
 
 
+def test_second_player_is_invited():
+    """With one player in the menu, a second person in view is asked to join,
+    and gets a ring in the second player's colour while holding the pose."""
+    from rbg import ui
+    from rbg.app import T as T_
+    pygame.mouse.get_focused = lambda: False
+    app = make_app()
+    app.source.puppet.mouse_hand = None
+    run_app(app, 1.0)
+    run_app(app, 2.2, [key(pygame.K_u)]); run_app(app, 0.2, [key(pygame.K_u, False)]); run_app(app, 4.0)
+    assert app.state == "menu", app.state
+    said = []
+    real = ui.callout
+    ui.callout = lambda g, x, y, text, *a, **k: said.append(text)
+    try:
+        run_app(app, 0.3, [key(pygame.K_o)]); run_app(app, 0.3, [key(pygame.K_i)])
+        run_app(app, 4.0)
+        assert T_["join2p"] in said, said
+        said.clear()
+        run_app(app, 0.8, [key(pygame.K_l)])
+        assert app.lock2.state == "enrolling" and T_["hold_on"] in said, (app.lock2.state, said)
+    finally:
+        ui.callout = real
+    app.close()
+
+
 def test_see_through_people():
     """Everyone in view is drawn as a see-through figure over the menu screens:
     the player amber, a bystander grey. Not in a game unless asked for."""
