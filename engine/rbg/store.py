@@ -20,6 +20,10 @@ CREATE TABLE IF NOT EXISTS rounds(
   score INTEGER NOT NULL, detail TEXT, title TEXT,
   played_at REAL NOT NULL, duration REAL, seed INTEGER);
 CREATE INDEX IF NOT EXISTS rounds_board ON rounds(game, rules, mode, score);
+CREATE TABLE IF NOT EXISTS skill(
+  profile_id INTEGER NOT NULL, game TEXT NOT NULL, rules INTEGER NOT NULL,
+  level REAL NOT NULL, rounds INTEGER DEFAULT 1, updated REAL,
+  PRIMARY KEY(profile_id, game, rules));
 """
 NAME_MAX = 8
 COLOR_FRESH = 12 * 3600          # clothing colour only helps on the same day
@@ -99,6 +103,7 @@ class Store:
     def forget(self, pid):
         """Delete a profile and every score saved under it."""
         self.db.execute("DELETE FROM rounds WHERE profile_id=?", (pid,))
+        self.db.execute("DELETE FROM skill WHERE profile_id=?", (pid,))
         self.db.execute("DELETE FROM profiles WHERE id=?", (pid,))
         self.db.commit()
 
@@ -148,3 +153,24 @@ class Store:
             (r["game"], r["rules"], r["mode"], round_id, r["score"], r["score"], r["played_at"])
         ).fetchone()["n"]
         return n + 1
+
+    # ---- difficulty a player ended on (see flow.py) ----------------------
+    def skill(self, profile_id, game, rules):
+        if profile_id is None:
+            return None
+        r = self.db.execute("SELECT level FROM skill WHERE profile_id=? AND game=? AND rules=?",
+                            (profile_id, game, rules)).fetchone()
+        return r["level"] if r else None
+
+    def set_skill(self, profile_id, game, rules, level, now=None):
+        """Blend this round's ending level into what is remembered."""
+        if profile_id is None:
+            return
+        old = self.skill(profile_id, game, rules)
+        level = level if old is None else old * 0.4 + level * 0.6
+        self.db.execute(
+            "INSERT INTO skill(profile_id,game,rules,level,rounds,updated) VALUES(?,?,?,?,1,?)"
+            " ON CONFLICT(profile_id,game,rules) DO UPDATE SET level=excluded.level,"
+            " rounds=rounds+1, updated=excluded.updated",
+            (profile_id, game, rules, float(level), now or time.time()))
+        self.db.commit()

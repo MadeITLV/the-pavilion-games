@@ -10,7 +10,14 @@ class Recorder:
         self.f = open(path, "w", encoding="utf-8")
 
     def write(self, frame):
+        self.t = frame.t
         self.f.write(json.dumps(frame.to_json(), separators=(",", ":")) + "\n")
+
+    def mark(self, kind, **data):
+        """A note between the frames: a round began, the player was lost... The
+        tools in engine/tools read these; playback skips them."""
+        self.f.write(json.dumps({"m": kind, "t": round(getattr(self, "t", 0.0), 4), **data},
+                                separators=(",", ":"), ensure_ascii=False) + "\n")
 
     def close(self):
         self.f.close()
@@ -21,7 +28,9 @@ class ReplaySource(Source):
 
     def __init__(self, path, loop=True):
         with open(path, encoding="utf-8") as f:
-            self.frames = [BodiesFrame.from_json(json.loads(line)) for line in f if line.strip()]
+            rows = [json.loads(line) for line in f if line.strip()]
+        self.marks = [r for r in rows if "m" in r]
+        self.frames = [BodiesFrame.from_json(r) for r in rows if "b" in r]
         if not self.frames:
             raise ValueError(f"{path}: no frames")
         self.loop = loop
