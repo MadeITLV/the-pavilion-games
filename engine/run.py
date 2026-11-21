@@ -73,6 +73,22 @@ def make_source(args):
                         camera=args.camera, device=args.device)
 
 
+def pygame_ok():
+    """Plain pygame and pygame-ce share the 'pygame' folder. Removing one after the
+    other was installed leaves a 'pygame' with no insides. Say how to fix that."""
+    try:
+        import pygame
+        if hasattr(pygame, "init"):
+            return
+        why = "pygame is installed but broken (pygame and pygame-ce were mixed)"
+    except ImportError as e:
+        why = f"pygame cannot be imported ({e})"
+    raise SystemExit(f"{why}. Fix it with:\n"
+                     "    uv pip uninstall pygame pygame-ce\n"
+                     "    uv sync --reinstall-package pygame-ce\n"
+                     "  (add --extra camera or --extra realsense to the sync if you use them)")
+
+
 def main(argv=None):
     args = parse(argv)
     import faulthandler
@@ -87,6 +103,7 @@ def main(argv=None):
     if args.realsense_report:
         from rbg.sources import rsdiag
         return rsdiag.report()
+    pygame_ok()
     if args.check:
         return check(args)
     from rbg.app import App
