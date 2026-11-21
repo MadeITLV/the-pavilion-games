@@ -3,6 +3,7 @@ translates between the engine (rbg) and the rules, and adds the game feel:
 core.Rules notes what happened where in `events`, and react() turns each one
 into particles, pops and sounds through ctx.fx."""
 import math
+import os
 import random
 
 import pygame
@@ -41,6 +42,10 @@ class Baravika(Game):
         self.haul_t = 0.0
         self.last_sec = None
         self.hurry = False
+        assets = os.path.join(os.path.dirname(__file__), "assets")
+        for name in sorted(os.listdir(assets)):    # load every picture now, not on its first frame
+            if name.endswith(".png"):
+                ctx.image(name)
         self.life = ForestLife(ctx.image)          # backdrop life, its own random stream
         self.photos = ForestPhotos(ctx.image)      # the forest itself, from photographs
         # character animation: draw-time only, its own random stream
@@ -53,6 +58,10 @@ class Baravika(Game):
         self.ghosts = []                           # picked things on their way out
         self.om_state = None
         self.end_said = False
+        self.prev_basket = 0                       # what was in the basket last tick, for the dusk
+        self.norm_met = False                      # today's norm already reached
+        self.norm_label = ctx.t("b.hud_norma") + " "
+        self.day_line = ctx.t("b.jauna_diena")
 
     def format_score(self, n):
         return format_score(n).upper()
@@ -140,11 +149,23 @@ class Baravika(Game):
                 self.sound("count", 0.6, pitch=0 if sec > 1 else 5)
                 fx.bump("time")
             self.last_sec = sec
+            if (not self.norm_met and r.day_picked >= r.need
+                    and not any(e["kind"] == "day" for e in r.events)):  # enough for today: the rest is extra
+                self.norm_met = True
+                fx.ring(W / 2, 19, 4, 34, pal.verdigris, 0.45, 2)
+                fx.burst(W / 2, 19, pal.verdigris, 14, 70)
+                fx.pop(self.ctx.t("b.norma_ir"), W / 2, 34, pal.verdigris, 1.5, life=1.2, rise=8)
+                fx.bump("norm")
+                self.sound("chime", 0.7)
+            if 0 < sec <= 5 and not self.norm_met and sec != getattr(self, "_norm_sec", None):
+                fx.bump("norm")                          # short of the norm: it shouts with the clock
+            self._norm_sec = sec
         kinds = [e["kind"] for e in r.events]
         self._tell_flow(hits=kinds.count("pick") + kinds.count("giant"),
                         misses=sum(kinds.count(k) for k in ("musmire", "tarpaina", "omite_took", "giant_lost")))
         for e in r.events:
             self.react(e, bx, by)
+        self.prev_basket = r.basket
 
     def react(self, e, bx, by):
         fx, pal, k = self.fx, self.ctx.pal, e["kind"]
@@ -233,6 +254,20 @@ class Baravika(Game):
             fx.ring(bx, by - 30, 4, 26, pal.verdigris, 0.5, 2)
             fx.burst(bx, by - 30, pal.verdigris, 12, 70)
             self.sound("chime", 0.6)
+        elif k == "day":                                     # dusk with the norm met: a new day
+            self.norm_met = False
+            self.clk.start("day")
+            fx.flash(pal.amber, 0.25, 90)
+            fx.confetti(n=70)
+            fx.ring(W / 2, 19, 4, 44, pal.amber, 0.5, 2)
+            fx.pop("+" + jar(core.DAY_BONUS), W / 2 + 46, 10, pal.amber, 1.5, life=1.2, rise=6)
+            fx.bump("score")
+            fx.bump("norm")
+            for i in range(min(self.prev_basket, 8)):         # the day's basket goes off to the cellar
+                self.ghosts.append(dict(name="baravika" if i % 3 else "gailenes", x0=bx - 20 + (i % 6) * 8,
+                                        y0=by - 22, x1=W / 2, y1=6, h=18, age=-0.07 * i, life=0.5, how="fly"))
+            if self.prev_basket:
+                fx.burst(bx, by - 30, pal.verdigris, 12, 70)
         elif k == "full":
             fx.big(bx, by - 30, "+" + jar(core.FULL_BONUS), pal.amber)
             fx.confetti(n=80)
@@ -315,6 +350,8 @@ class Baravika(Game):
             self.clk.start("moose")
 
     def draw_ghost(self, g, gh):
+        if gh["age"] < 0:                            # waiting its turn
+            return
         img = self.ctx.image(gh["name"] + ".png")
         f = gh["age"] / gh["life"]
         if gh["how"] == "fly":                       # into the basket on an arc, shrinking
@@ -529,7 +566,20 @@ class Baravika(Game):
                              anchor="midbottom", flip=c["flip"], alpha=c["alpha"])
             elif op == "text":
                 scale = 2 if c["size"] >= 12 else 1
+                color, plate, text = c["color"], None, c["text"]
                 if c.get("id") in ("score", "time"):
                     scale = fx.bump_scale(c["id"], scale)
-                g.text(c["text"], round(c["x"]), round(c["y"]), c["color"],
-                       scale=scale, align=c["align"], layer="hd")
+                if c.get("id") == "time" and self.norm_met and r.phase == "play":
+                    color = core.P["verdigris"]          # the norm is in: the clock is no threat
+                elif text.startswith(self.norm_label) and r.phase == "play":
+                    plate = core.P["balsam"]             # today's norm: readable over the forest
+                    scale = fx.bump_scale("norm", 1.0, 0.5, 0.35)
+                    if not self.norm_met and r.day_left <= 10:
+                        color = core.P["brick"]          # short of it with the day running out
+                elif text == self.day_line:
+                    da = self.clk.age("day")             # the new day's line, big and punching in
+                    scale = 2 * (pop_in(da, 0.3) if da < 0.3 else 1.0)
+                    if scale <= 0.1:
+                        continue
+                g.text(text, round(c["x"]), round(c["y"]), color, scale=scale, align=c["align"],
+                       layer="hd", shadow=core.P["balsam"], plate=plate)
