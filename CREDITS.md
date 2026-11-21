@@ -18,6 +18,14 @@ Kanāla pīles' canal scenery (`fons_foto.png`: the old town houses, willows, gr
 | `08b3c320192522bd` | grass2 | Thanasis Anastasiou | https://c6.staticflickr.com/4/3405/3440241803_006b1fb521_o.jpg |
 | `10640e5a9704050e` | Dresden mit Frauenkirche | Dirk Vorderstraße | https://c7.staticflickr.com/8/7459/10566265365_752704c324_o.jpg |
 | `04644a8486f5fa0c` | Above Ground Tree Roots | frankieleon | https://www.flickr.com/photos/armydre2008/3205168138 |
+(`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`. Tirgus cirtiens' market
+pavilions, its counter, awning valance and floor, and its scale come from `tools/digitize_market.py` (a sports hall's
+block wall, glass-block windows, corrugated roof and concrete floor; a garden awning's folds; a weathered plank wall;
+a dial kitchen scale).
+
+| Open Images id | Title | Author | Source |
+| --- | --- | --- | --- |
+| `02e4ed82c924eb5f` | P1080974 | Sarah | https://www.flickr.com/photos/dm-set/3730083545 |
 | `15af9b72490c2251` | Watermelon. | Henrique Yasuda | https://www.flickr.com/photos/henriquetyds/12854773935/ |
 | `183bbe471e68c820` | bear scratches in tree | Jimmie | https://www.flickr.com/photos/jimmiehomeschoolmom/4814516065 |
 (`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`. Goda sardze's square
@@ -47,6 +55,9 @@ child's balloon and tourist's camera are made by `tools/digitize_sardze.py`.
 | `4a7ce6fc500d9432` | Obelisk | Christine Wagner | https://www.flickr.com/photos/christine-wagner/15875108540 |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
 | `652ae6572f100bea` | Red Balloons | Kendall | https://www.flickr.com/photos/kendallsentertaininglife/3551551191 |
+| `4ebfa52f6d06a18c` | Leifheit's Soehnle Silvia kitchen scale | Leifheit International USA | https://www.flickr.com/photos/mediacenterleifheitusa/6880646611 |
+| `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
+| `66971d46b0209da9` | Yellow & Green Retractable Awning | European Rolling Shutters | https://www.flickr.com/photos/ersshading/16992654531 |
 | `68e5366037a672d9` | Jew's Ear | OakleyOriginals | https://www.flickr.com/photos/oakleyoriginals/3569013292 |
 | `73a1ffb704222608` | Cut Flowers | Shaun Battick | https://www.flickr.com/photos/sbat65/6444908947 |
 | `787157682055e26b` | Clouds | TannerWilliamTackett:) | https://www.flickr.com/photos/30439330@N07/4596870049 |
@@ -63,6 +74,7 @@ child's balloon and tourist's camera are made by `tools/digitize_sardze.py`.
 | `cc2cd347c10183c5` | Seagulls | Just some dust | https://www.flickr.com/photos/craigallen/11759147595 |
 | `cccb74cb779e583d` | The Wall | Tripp | https://c6.staticflickr.com/2/1332/1029750589_6ffd8fdc5b_o.jpg |
 | `ccc24c5734983c88` | Pink Granite | S. Rae | https://www.flickr.com/photos/35142635@N05/5474453747 |
+| `cd8b201d73fe64dd` | Colegio Pies Descalzos | Corona Mejora Tu Vida CORONA | https://www.flickr.com/photos/disenoyarquitectura/4707723782 |
 | `cf7514ac8da0b6fd` | Split Oak Basket | Bob | https://www.flickr.com/photos/mullica/9599145637 |
 | `d5e88c84f58b9a82` | Water off a duck's back | Paul Albertella | https://www.flickr.com/photos/paulspace/86203474 |
 | `dc70d4ba179015ea` | Mallard - Male (Anas platyrhynchos) | Hafiz Issadeen | https://www.flickr.com/photos/yimhafiz/3672460350 |

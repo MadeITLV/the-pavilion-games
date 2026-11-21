@@ -45,6 +45,18 @@ inscription readable), red granite steps from a photo of pink granite, cobbles
 from a cobbled street, and heaps of carnations at the foot. The child's balloon
 and the tourist's camera are photo sprites too. The square is composed once into
 one cached layer; the guard, officer, tourists and watchers stay drawn.
+## Round 10f: Tirgus cirtiens' market is photographed
+
+The blocky scenery behind and in front of the stall is now digitized from real
+photos (Open Images, CC BY 2.0), made by the new `tools/digitize_market.py`. The
+pavilions keep their generic arched-gable shape but are faced with a photographed
+block wall and window band, a half-moon lunette of glass blocks and a corrugated
+roof edge; the sky behind them stays clear for the drifting clouds. The counter is
+weathered boards in staggered lengths, under a carmine and plaster valance that
+takes its folds and scalloped hem from an awning photo; the floor is a hall's
+concrete. The painted foot marks are gone (the kick was removed). The scale is a
+digitized kitchen scale on the sprite layer; its needle still quivers on the dial.
+All layers are loaded once and blitted; the shoppers and the tante stay drawn.
 
 ## Round 9: the scenes make their own noises
 
