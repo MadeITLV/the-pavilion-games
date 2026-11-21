@@ -7,7 +7,8 @@ import math
 import random
 
 import pygame
-from rbg import Game, Result
+from rbg import Game, Result, font
+from rbg.juice import clamp01, ease_out_back, punch
 
 from . import core
 from .core import COUNTER_Y, FLOOR_Y, Rules, money
@@ -158,6 +159,114 @@ class Life:
         lo.fill(pal.balsam, (269, 99, 2, 2))
 
 
+WINDUP = 0.28                    # seconds before a throw that she cocks her arm
+TANTE_X, TANTE_Y = 20, 62        # top-left of her 48 x 64 frame; her feet are behind the counter
+
+
+class Tante:
+    """The tante's body language: she breathes, blinks, shifts her weight, winds up
+    before a throw, stretches into it, and claps or scolds at what the player does.
+    Own random stream, so a seeded round plays exactly the same."""
+
+    def __init__(self, seed):
+        self.rng = random.Random(f"tirgus-tante-{seed}")
+        self.t = 0.0
+        self.blink = 0.0                 # seconds left with her eyes shut
+        self.next_blink = self.rng.uniform(1.5, 3.5)
+        self.sway, self.sway_to, self.next_sway = 0.0, 0.0, self.rng.uniform(3, 6)
+        self.react, self.react_t = None, 0.0     # "clap" or "scold", seconds left
+        self.throw_age = 9.0             # seconds since her arm went up
+        self.was_up = False
+
+    def cheer(self, secs=0.55):
+        if self.react != "scold" or self.react_t < 0.2:
+            self.react, self.react_t = "clap", secs
+
+    def scold(self, secs=0.65):
+        self.react, self.react_t = "scold", secs
+
+    def update(self, dt, throwing):
+        k = self.rng
+        self.t += dt
+        self.blink = max(0.0, self.blink - dt)
+        self.next_blink -= dt
+        if self.next_blink <= 0:
+            self.blink = 0.12
+            self.next_blink = k.uniform(2.0, 5.0) if k.random() < 0.8 else 0.25   # now and then a double blink
+        self.next_sway -= dt
+        if self.next_sway <= 0:                  # she shifts her weight from foot to foot
+            self.sway_to = k.choice((-1.0, 0.0, 1.0))
+            self.next_sway = k.uniform(2.5, 6.0)
+        self.sway += (self.sway_to - self.sway) * min(1.0, dt * 3)
+        self.react_t = max(0.0, self.react_t - dt)
+        if self.react_t == 0:
+            self.react = None
+        if throwing and not self.was_up:
+            self.throw_age = 0.0
+        self.was_up = throwing
+        self.throw_age += dt
+
+    def frame(self, r, clock):
+        """Which picture, and how much to squash (sx, sy) it."""
+        sx = sy = 1.0
+        if self.react and r.throw_t <= 0:
+            name = "tante_plauksti" if self.react == "clap" else "tante_bar"
+            if self.react == "clap":             # a little hop on each clap
+                sy = 1 + 0.03 * abs(math.sin(self.react_t * 18))
+            else:                                # the finger wags
+                sx = 1 + 0.02 * math.sin(self.react_t * 30)
+        elif r.throw_t > 0:
+            name = "tante_met"
+            sy = punch(self.throw_age / 0.35, 0.16)               # springs up into the throw
+            sx = 1 / sy
+        elif r.state == "play" and r.next_spawn < WINDUP:
+            name = "tante_vezas"                  # the wind-up: she crouches a little
+            k = 1 - clamp01(r.next_spawn / WINDUP)
+            sx, sy = 1 + 0.05 * k, 1 - 0.06 * k
+        elif r.bubble_t > 0 and int(clock * 6) % 2:
+            name = "tante_runa"
+        elif self.blink > 0:
+            name = "tante_mirkt"
+        else:
+            name = "tante"
+        breath = math.sin(self.t * 2.4)
+        sy *= 1 + 0.015 * breath
+        sx *= 1 - 0.008 * breath
+        return name, sx, sy
+
+    def draw(self, g, img, r, clock):
+        name, sx, sy = self.frame(r, clock)
+        im = img(f"lo/{name}.png")
+        w, h = im.get_size()
+        sw, sh = max(1, round(w * sx)), max(1, round(h * sy))
+        if (sw, sh) != (w, h):
+            im = pygame.transform.scale(im, (sw, sh))
+        foot_x = TANTE_X + w / 2 + round(self.sway)
+        g.lo.blit(im, (round(foot_x - sw / 2), TANTE_Y + h - sh))
+
+
+def stretched(g, cache, img, x, y, h=None, angle=0.0, sx=1.0, sy=1.0, alpha=255):
+    """g.sprite with a squash or stretch (sx, sy) laid on after the turn, so a
+    flying good stretches along its mostly up-and-down path whatever its spin."""
+    if abs(sx - 1) < 0.02 and abs(sy - 1) < 0.02:
+        return g.sprite(img, x, y, h=h, angle=angle, alpha=alpha)
+    if h is None:
+        h = img.get_height() / 4
+    h_px = max(1, round(h * g.scale))
+    key = (id(img), h_px)
+    fit = cache.get(key)
+    if fit is None or fit[0] is not img:
+        w_px = max(1, round(img.get_width() * h_px / img.get_height()))
+        fit = cache[key] = (img, pygame.transform.scale(img, (w_px, h_px)))
+    s = pygame.transform.rotate(fit[1], angle) if angle else fit[1]
+    s = pygame.transform.scale(s, (max(1, round(s.get_width() * sx)), max(1, round(s.get_height() * sy))))
+    if alpha < 255:
+        s.set_alpha(max(0, int(alpha)))
+    r = s.get_rect(center=(round(x * g.scale), round(y * g.scale)))
+    g.hd.blit(s, r)
+    return r
+
+
 class TirgusCirtiens(Game):
     def start(self, ctx):
         self.ctx = ctx
@@ -172,6 +281,11 @@ class TirgusCirtiens(Game):
         self.intro_ticks = 0
         self.last_tick = None
         self.life = Life(ctx)
+        self.tante = Tante(ctx.seed)
+        self.fit_cache = {}         # goods fitted to size, for the stretched draw
+        self.lives_seen = self.rules.lives
+        self.crate_hit = [9.0] * self.rules.k["lives"]   # seconds since each crate emptied
+        self.bubble_seen, self.bubble_age = "", 9.0
 
     # ------------------------------------------------------------------ input
     def update(self, dt, inp):
@@ -203,6 +317,16 @@ class TirgusCirtiens(Game):
             r.cheer()
         r.update(dt)
         self.life.update(dt, r.throw_t > 0)
+        self.tante.update(dt, r.throw_t > 0)
+        self.crate_hit = [c + dt for c in self.crate_hit]
+        if r.lives < self.lives_seen:                # the crate that just emptied jolts
+            for i in range(r.lives, min(self.lives_seen, len(self.crate_hit))):
+                self.crate_hit[i] = 0.0
+        self.lives_seen = r.lives
+        if r.bubble_t > 0 and r.bubble != self.bubble_seen:
+            self.bubble_age = 0.0
+        self.bubble_seen = r.bubble if r.bubble_t > 0 else ""
+        self.bubble_age += dt
         r.sounds.clear()            # every sound now comes from the events below, with its effect
         self.feel()
         if r.state == "done":
@@ -255,9 +379,12 @@ class TirgusCirtiens(Game):
                 if info["bonus"]:
                     ctx.sound("coin")
                     fx.burst(x, y, pal.amber, 18, 110)
+                if info["streak"] >= 3 or info["bonus"]:
+                    self.tante.cheer()
                 if info["streak"] >= 3:
                     fx.pop(f"x{info['streak']}", x, y - 22, pal.amber, scale=1.5, life=0.7)
             elif kind == "bumba":
+                self.tante.scold()
                 fx.break_combo()
                 fx.bad(x, y)
                 fx.sparks(x, y, pal.amber, 14, 150)
@@ -265,6 +392,7 @@ class TirgusCirtiens(Game):
                 ctx.sound("hurt")
                 ctx.sound("thud", 0.8, pitch=-6)
             elif kind == "drop":
+                self.tante.scold()
                 fx.break_combo()
                 fx.burst(x, y - 4, pal.carmine, 10, 45, gravity=200)
                 fx.dust(x, y + 4, 6)
@@ -277,6 +405,7 @@ class TirgusCirtiens(Game):
                 ctx.sound("thud", 0.6, pitch=-8)
                 ctx.sound("bell", 0.25, pitch=-12)
             elif kind == "dish":
+                self.tante.cheer(0.9)
                 fx.big(x, y, color=pal.amber)
                 if info["bonus"] >= 100:             # the big one (silķe kažokā) earns confetti
                     fx.confetti(n=40)
@@ -351,17 +480,21 @@ class TirgusCirtiens(Game):
         # ---- 8-bit world
         lo = g.lo
         self.life.draw_back(g)
-        lo.blit(img("lo/tante_met.png" if r.throw_t > 0 or r.bubble_t > 0 and int(self.clock * 6) % 2 else "lo/tante.png"), (20, 62))
+        self.tante.draw(g, img, r, self.clock)
         lo.blit(img("lo/svari.png"), (250, 86))
         self.life.draw_needle(g)
         if r.bubble_t > 0:
-            w = g.text_width(r.bubble) + 8
-            pygame.draw.rect(lo, pal.balsam, (64, 54, w + 2, 18))
-            pygame.draw.rect(lo, pal.plaster, (65, 55, w, 16))
-            pygame.draw.polygon(lo, pal.plaster, [(66, 70), (74, 70), (62, 78)])
-            g.text(r.bubble, 69, 57, pal.balsam)
+            self.draw_bubble(g)
         for i in range(r.k["lives"]):
-            lo.blit(img("lo/kaste.png" if i < r.lives else "lo/kaste_tuksa.png"), (4 + i * 16, 4))
+            crate = img("lo/kaste.png" if i < r.lives else "lo/kaste_tuksa.png")
+            age = self.crate_hit[i] if i < len(self.crate_hit) else 9.0
+            if age < 0.4:                            # an emptied crate jumps and settles
+                k = punch(age / 0.4, 0.6)
+                cw, ch = crate.get_size()
+                big = pygame.transform.scale(crate, (round(cw * k), round(ch * k)))
+                lo.blit(big, (4 + i * 16 + cw // 2 - big.get_width() // 2, 4 + ch // 2 - big.get_height() // 2))
+            else:
+                lo.blit(crate, (4 + i * 16, 4))
         tcol = pal.carmine if r.time_left < 10 and int(self.clock * 4) % 2 else pal.balsam
         g.text(ctx.t("hud.time", s=math.ceil(r.time_left)), 160, 4, tcol, align="center")
         if r.record:
@@ -375,7 +508,10 @@ class TirgusCirtiens(Game):
         for it in r.items:
             if not it.low:
                 wig = math.sin(self.clock * 30) * 8 if it.purr > 0 else 0
-                g.sprite(img(f"hd/{it.kind}.png"), it.x, it.y, angle=it.rot + wig)
+                # fast goods stretch along their path (mostly up and down), slow ones at the top are round
+                k = 0.0 if it.purr > 0 else min(0.16, abs(it.vy) / 1300)
+                stretched(g, self.fit_cache, img(f"hd/{it.kind}.png"), it.x, it.y, angle=it.rot + wig,
+                          sx=1 - k * 0.6, sy=1 + k)
         g.sprite(img("hd/lete_hd.png"), 160, 90)
         g.text(ctx.t("hud.sum", sum=money(r.score)), 272, 133, pal.balsam, align="center", layer="hd",
                scale=ctx.fx.bump_scale("score", 1.0, 0.5))
@@ -385,10 +521,27 @@ class TirgusCirtiens(Game):
             g.sprite(img(f"hd/{name}.png"), 92 + i * 32, COUNTER_Y + 2, h=h, anchor="midbottom")
         for it in r.items:
             if it.low:
-                g.sprite(img(f"hd/{it.kind}.png"), it.x, it.y, h=34 if it.kind == "arbuzs" else 26, angle=it.rot)
+                sx = sy = 1.0
+                if it.kind == "kartupelis":          # a hopping potato squashes where it lands
+                    hop = abs(math.sin(it.age * 7 + it.hop))
+                    if hop < 0.2:
+                        sq = (0.2 - hop) / 0.2 * 0.18
+                        sx, sy = 1 + sq, 1 - sq
+                    else:
+                        sy = 1 + 0.06 * hop
+                stretched(g, self.fit_cache, img(f"hd/{it.kind}.png"), it.x, it.y,
+                          h=34 if it.kind == "arbuzs" else 26, angle=it.rot, sx=sx, sy=sy)
         for p in r.pieces:
             a = int(255 * max(0.0, min(1.0, p.life / 0.3)))
-            g.sprite(img(f"hd/{p.image}.png"), p.x, p.y, h=p.h, angle=p.rot, alpha=a)
+            age = p.life0 - p.life
+            if p.image == "zvaigzne":                # the cut's star snaps open, then fades
+                k = 0.4 + 0.6 * ease_out_back(age / 0.08)
+            elif p.image == "sirds":                 # hearts swell in
+                k = ease_out_back(age / 0.18)
+            else:                                    # halves burst apart a touch bigger, then tumble
+                k = punch(age / 0.22, 0.25)
+            base = p.h if p.h is not None else img(f"hd/{p.image}.png").get_height() / 4
+            g.sprite(img(f"hd/{p.image}.png"), p.x, p.y, h=max(1.0, base * k), angle=p.rot, alpha=a)
 
         # ---- the hands
         s = g.scale
@@ -414,6 +567,29 @@ class TirgusCirtiens(Game):
         self._crowd_hint(g, r.cheer_ready, self.clock)
         if r.state in ("end", "done"):
             self.draw_sign(g)
+
+    def draw_bubble(self, g):
+        """The tante's speech bubble pops open from its tail and shrinks away when she is done."""
+        r, pal = self.rules, g.pal
+        w = g.text_width(r.bubble) + 8
+        k = min(ease_out_back(self.bubble_age / 0.16), clamp01(r.bubble_t / 0.08))
+        if k >= 0.999:
+            self._bubble_on(g.lo, g, 0, 0, w)
+            return
+        if k <= 0.05:
+            return
+        surf = pygame.Surface((w + 4, 26), pygame.SRCALPHA, 32)
+        self._bubble_on(surf, g, -62, -54, w)
+        sw, sh = max(1, round(surf.get_width() * k)), max(1, round(surf.get_height() * k))
+        surf = pygame.transform.scale(surf, (sw, sh))
+        g.lo.blit(surf, (62, round(78 - 24 * k)))      # grows out of the tail's tip at (62, 78)
+
+    def _bubble_on(self, dst, g, ox, oy, w):
+        pal = g.pal
+        pygame.draw.rect(dst, pal.balsam, (64 + ox, 54 + oy, w + 2, 18))
+        pygame.draw.rect(dst, pal.plaster, (65 + ox, 55 + oy, w, 16))
+        pygame.draw.polygon(dst, pal.plaster, [(66 + ox, 70 + oy), (74 + ox, 70 + oy), (62 + ox, 78 + oy)])
+        dst.blit(font.render(self.rules.bubble, pal.balsam, 1), (69 + ox, 57 + oy))
 
     def _crowd_hint(self, g, ready, clock):
         """Tell the people standing behind the player that they can join in."""

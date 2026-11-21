@@ -165,7 +165,8 @@ def pigeon_suit():
     c.save("pigeon_suit.png")
 
 
-def babushka():
+def babushka(face="calm", name="babushka.png"):
+    """face: calm, blink (eyes shut), glad (beaming at a polite squatter), cross (frowning)."""
     c = Canvas(26, 50)
     coat = (112, 78, 92)
     # legs, boots
@@ -186,14 +187,36 @@ def babushka():
     c.ell(13.8, 11.4, 4.3, 4.5, SKIN)
     for x, y in [(10.2, 6.2), (15.6, 5.2), (8.2, 10), (17.9, 8.4), (12.6, 4.6)]:
         c.ell(x, y, 0.55, 0.55, PLASTER, outline=False)        # dots on the scarf
-    c.ell(12.4, 10.8, 0.6, 0.8, BALSAM, outline=False)
-    c.ell(15.8, 10.8, 0.6, 0.8, BALSAM, outline=False)
+    if face in ("blink", "glad"):                               # shut, or smiling, eyes
+        dy = -0.3 if face == "glad" else 0.0
+        c.line((11.8, 11.0 + dy), (13.0, 11.0 - dy), BALSAM, 0.4)
+        c.line((15.2, 11.0 - dy), (16.4, 11.0 + dy), BALSAM, 0.4)
+    else:
+        c.ell(12.4, 10.8, 0.6, 0.8, BALSAM, outline=False)
+        c.ell(15.8, 10.8, 0.6, 0.8, BALSAM, outline=False)
+    if face == "cross":                                         # brows down to the nose
+        c.line((11.6, 9.0), (13.2, 9.7), BALSAM, 0.4)
+        c.line((16.6, 9.0), (15.0, 9.7), BALSAM, 0.4)
     c.ell(11.3, 12.9, 1.0, 0.7, PINK, outline=False)
     c.ell(16.9, 12.9, 1.0, 0.7, PINK, outline=False)
-    c.line((13.2, 13.6), (15.2, 13.6), BALSAM, 0.35)
-    c.line((13.2, 13.6), (12.8, 13.2), BALSAM, 0.35)
-    c.line((15.2, 13.6), (15.6, 13.2), BALSAM, 0.35)
-    c.save("babushka.png")
+    if face == "glad":                                          # a wide smile
+        c.line((12.8, 13.2), (14.2, 14.2), BALSAM, 0.4)
+        c.line((14.2, 14.2), (15.6, 13.2), BALSAM, 0.4)
+    elif face == "cross":                                       # mouth turned down
+        c.line((13.2, 14.0), (15.2, 14.0), BALSAM, 0.35)
+        c.line((13.2, 14.0), (12.8, 14.4), BALSAM, 0.35)
+        c.line((15.2, 14.0), (15.6, 14.4), BALSAM, 0.35)
+    else:
+        c.line((13.2, 13.6), (15.2, 13.6), BALSAM, 0.35)
+        c.line((13.2, 13.6), (12.8, 13.2), BALSAM, 0.35)
+        c.line((15.2, 13.6), (15.6, 13.2), BALSAM, 0.35)
+    c.save(name)
+
+
+def babushka_faces():
+    babushka("blink", "babushka_mirkt.png")
+    babushka("glad", "babushka_prieks.png")
+    babushka("cross", "babushka_dusmas.png")
 
 
 def tiklins():
@@ -302,7 +325,7 @@ if __name__ == "__main__":
     pygame.init()
     pygame.display.set_mode((1, 1))
     OUT.mkdir(exist_ok=True)
-    for fn in (seed, shell, tuta, coin, pigeon, pigeon_suit, babushka, tiklins, karpa,
+    for fn in (seed, shell, tuta, coin, pigeon, pigeon_suit, babushka, babushka_faces, tiklins, karpa,
                paklajs, skapis, skates, cat, flag):
         fn()
     print("sprites written to", OUT)
