@@ -27,8 +27,9 @@ steering wheel, read from the flat picture, so a plain webcam is enough.
 - Passing a car by a hair pays 5.
 - Traffic that drives close together never takes more than two of the four lanes, and
   nothing is ever at the kerb exactly when people are, so every fare can be had.
-- After 60 seconds comes the last stop: 10 for every passenger still aboard and 50 for
-  every hubcap.
+- Every 60 seconds comes the last stop of a run: 10 for every passenger still aboard and
+  50 for every hubcap. Then the next run starts, faster and with a busier street. There
+  is no last run: only a wreck ends the shift.
 - The street gets faster through the shift. The engine's difficulty dial sets the speed
   and how thick the traffic is.
 - People watching can cheer a green wave: all traffic ahead pulls over for 4 seconds.

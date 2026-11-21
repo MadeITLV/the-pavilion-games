@@ -26,7 +26,9 @@ drawn behind it as a see-through shape, so nobody has to read to play.
 - Moving, leaving the pose or being too slow costs one of three stars.
   With no stars left the guard is relieved of duty.
 - Every hold kept in a row pays more than the last. Standing really still pays KĀ AKMENS.
-- After the eighth post the guard changes: a bonus, and more for every star left.
+- After the eighth post the guard changes: a bonus, and more for every star left. Then
+  the next watch starts with a longer order and less time for each move. Only losing
+  every star ends the round.
 - The people standing behind the player are in the picture too, along the bottom edge.
   If they cheer or jump during a hold and the guard keeps still, it pays PUBLIKA NEPIEVEICA.
   With the keyboard: O brings a bystander, hold L to make them cheer.

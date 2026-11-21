@@ -26,7 +26,9 @@ hands are in the picture, so a plain webcam is enough.
   along and is back at the next landing.
 - Sometimes two things come close together, one high and one low, and the sofa has to
   tilt. That is where the cat goes.
-- Five floors of 12 seconds. Getting home pays 100, and 50 for every cushion left.
+- Five floors of 12 seconds. Getting home pays 100, and 50 for every cushion left. Then
+  the next house starts from the ground floor, faster and with things reaching further.
+  Only dropping the sofa ends the round.
 - The engine's difficulty dial sets the pace and how far things reach.
 - People watching can cheer a cushion back (or 20 points if none is missing), once every
   12 seconds.

@@ -3,11 +3,12 @@
 Chop the goods the market tante throws at you. Fast hand cuts, slow hand only
 strokes (and the herring purrs). Watermelons and potatoes roll
 along the floor: chop them with a low hand. Nothing needs feet. Never hit the svaru bumba.
-60 seconds, or five goods on the floor (the first 14 seconds forgive every drop,
+The round ends only at five goods on the floor (the first seconds forgive every drop,
 and a finished order brings a crate back). The score is your bill in lati and santīmi.
 
 The card top left is the customer's order: cut what it shows and the dish pays a
-bonus. The last 8 seconds are a sale: everything pays double and nothing dropped counts.
+bonus. The last 8 seconds of each market day are a sale: everything pays double and nothing
+dropped counts. Then a new day opens with more goods and more kettlebells. There is no last day.
 
 ## Play it
 
