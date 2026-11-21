@@ -8,6 +8,7 @@ import pygame
 from rbg import Game, Result
 from rbg.juice import squash
 from . import rules
+from .ambient import StreetLife
 
 SOUNDS = {'lec': 'jump', 'klup': 'miss', 'punkts': 'blip',
           'zvans': 'zvans', 'zvans2': 'zvans2', 'durvis': 'durvis',
@@ -18,6 +19,7 @@ NEAR_ALT = 5.0                   # cleared a ground thing by less than this: a n
 NEAR_SQUAT = 0.15                # ducked less than this many seconds before a hanging thing
 LAND_SECS = 0.35                 # landing squash
 TAKEOFF_SECS = 0.12              # take-off stretch
+AFTER_LAYER = {'fons_tali': 'after_far', 'fons_majas': 'after_houses', 'iela': 'after_street'}
 
 
 class PedejaisTramvajs(Game):
@@ -36,6 +38,7 @@ class PedejaisTramvajs(Game):
         self.jump_t = 9.0
         self.watch = {}             # id(obstacle) -> [min clearance, squat age at entry, near shown]
         self._squashed = {}
+        self.life = StreetLife(ctx)       # backdrop life, its own random stream
 
     def update(self, dt, inp):
         s = self.s
@@ -45,6 +48,7 @@ class PedejaisTramvajs(Game):
             rules.cheer(s)
         rules.update(s, dt, jump=bool(inp.fired('LEC')), squat=inp.held('TUPIES') > 0,
                      pace=inp.level('SKREJIENS'))
+        self.life.tick(dt, s.scroll)
         for name in s.sounds:
             self.ctx.sound(SOUNDS[name], 0.6 if name == 'punkts' else 1.0)
         self.feel(dt)
@@ -185,6 +189,9 @@ class PedejaisTramvajs(Game):
                 x = -int(cmd[2]) % rules.W
                 g.lo.blit(img, (x - rules.W, 0))
                 g.lo.blit(img, (x, 0))
+                life = AFTER_LAYER.get(cmd[1])
+                if life:
+                    getattr(self.life, life)(g)
             elif kind == 'sprite':
                 _, name, x, y, anchor = cmd
                 if name.startswith('zakis'):

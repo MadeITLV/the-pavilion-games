@@ -4,6 +4,7 @@ This file is the only one that knows the engine. The rules live in rules.py.
 The longer the squat is held, the stranger the market gets (rules.Round.stage).
 """
 import math
+import random
 
 import pygame
 
@@ -17,6 +18,9 @@ PX = 160              # lo x of the player
 BAG_X = 204           # the paper cone of seeds
 PILE_X = 106          # the pile of shells
 RANK_KEYS = [k for _, k in rules.RANKS]
+WALK_FEET = 134       # passers-by walk along the far pavement, in front of the pavilions
+ROOSTS = ((116, 108), (126, 108), (198, 108), (276, 108), (284, 108), (58, 42))   # ledges pigeons sit on
+NEON = "PIENS"        # the sign on the middle pavilion: the dairy hall
 
 
 def lerp(a, b, t):
@@ -42,6 +46,16 @@ class UzKortockam(Game):
         self.last_event = None
         self.held_mark = 0           # whole tens of seconds held, for the milestone call
         self.was_down = False        # under the line last frame, for the squat puff
+        # the street goes on around you: own random stream, so seeded rounds stay the same
+        self.life_rng = random.Random(f"kortockas-life-{ctx.seed}")
+        self.walkers = []
+        self.next_walker = 1.0
+        self.roost = [dict(spot=i, x=float(ROOSTS[i][0]), y=float(ROOSTS[i][1]), fly=0.0, ph=i * 1.3,
+                           flip=i % 2 == 0) for i in (0, 2, 3, 5)]
+        self.neon_off = 0.0          # seconds the sign stays dark
+        self.neon_dead = -1          # a letter that buzzes out on its own
+        self.windows = {}            # panel-block windows switched from the drawn pattern: (row, col) -> lit
+        self.window_t = 3.0
 
     def update(self, dt, inp):
         r = self.round
@@ -58,6 +72,7 @@ class UzKortockam(Game):
         self.hand = max(0.0, self.hand - dt)
         self.wave = max(0.0, self.wave - dt)
         self._move_bits(dt)
+        self._street(dt)
 
         if self.end_wait is not None:            # a beat on KĀJAS PADEVĀS
             self.end_wait -= dt
@@ -218,6 +233,77 @@ class UzKortockam(Game):
                 b["y"], b["vx"], b["vy"], b["spin"] = b["floor"], 0, 0, 0
         self.bits = [b for b in self.bits if b["life"] > 0]
 
+    # ------------------------------------------------------ street life ----
+    def _street(self, dt):
+        """People, pigeons, the sign and the windows: none of it touches the round."""
+        k, r = self.life_rng, self.round
+        self.next_walker -= dt
+        if self.next_walker <= 0 and len(self.walkers) < 3:
+            d = k.choice((-1, 1))
+            self.walkers.append(dict(x=-8.0 if d > 0 else 328.0, d=d, v=k.uniform(9, 18), ph=k.random(),
+                                     coat=k.choice(("carmine", "brick", "concrete", "tram", "amber", "verdigris")),
+                                     hat=k.choice(("cap", "scarf", "fur", "bare")), bag=k.random() < 0.5,
+                                     tall=k.randint(0, 3)))
+            self.next_walker = k.uniform(3.0, 8.0)
+        for w in self.walkers:
+            w["x"] += w["d"] * w["v"] * dt
+        self.walkers = [w for w in self.walkers if -12 <= w["x"] <= 332]
+        # pigeons on the ledges: a tram coming scares them all off, then they drift back
+        ev = r.event
+        scared = ev is not None and ev["kind"] == "TRAMVAJS"
+        taken = {p["spot"] for p in self.roost}
+        for p in self.roost:
+            if scared and p["fly"] == 0.0:
+                p["fly"] = 0.001
+            if p["fly"] > 0:
+                p["fly"] += dt
+                p["x"] += (60 if p["flip"] else -60) * dt
+                p["y"] -= 40 * dt
+                if p["fly"] > 2.5 and not scared:              # land somewhere free
+                    free = [i for i in range(len(ROOSTS)) if i not in taken] or [p["spot"]]
+                    p["spot"] = k.choice(free)
+                    taken.add(p["spot"])
+                    p["x"], p["y"] = ROOSTS[p["spot"]]
+                    p["fly"] = 0.0
+            elif k.random() < dt * 0.15:                       # turn round now and then
+                p["flip"] = not p["flip"]
+        # the neon buzzes: mostly on, now and then it stutters out
+        self.neon_off = max(0.0, self.neon_off - dt)
+        if self.neon_off == 0.0 and k.random() < dt * 0.25:
+            self.neon_off = k.choice((0.06, 0.12, 0.25, 0.6))
+        if k.random() < dt * 0.08:
+            self.neon_dead = k.randrange(len(NEON)) if self.neon_dead < 0 else -1
+        # someone in the block switches a light on or off
+        self.window_t -= dt
+        if self.window_t <= 0:
+            self.window_t = k.uniform(2.0, 6.0)
+            key = (k.randrange(6), k.randrange(5))
+            self.windows[key] = not self.windows.get(key, (key[0] * 5 + key[1] * 3 + key[0] * key[1]) % 4 == 0)
+
+    def _walker(self, lo, pal, w):
+        """A passer-by on the far pavement, faded into the dusk."""
+        back = pal.dark(pal.daugava, 0.1)
+        haze = lambda c: pal.mix(c, back, 0.5)
+        x, d = int(w["x"]), w["d"]
+        step = int((self.clock * w["v"] * 0.3 + w["ph"]) * 2) % 2
+        top = WALK_FEET - 19 - w["tall"]
+        coat, ink = haze(getattr(pal, w["coat"])), haze(pal.balsam)
+        lo.fill(ink, (x - 2 + step * 2, WALK_FEET - 5, 1, 5))       # legs, one stepping out
+        lo.fill(ink, (x + 1 - step * 2, WALK_FEET - 5, 1, 5))
+        lo.fill(coat, (x - 3, top + 5 + step, 7, 10))               # coat
+        lo.fill(haze((226, 184, 156)), (x - 2, top + step, 5, 5))   # face
+        lo.fill(ink, (x + (1 if d > 0 else -1), top + 2 + step, 1, 1))
+        hat = w["hat"]
+        if hat == "cap":
+            lo.fill(ink, (x - 2, top - 1 + step, 5, 2))
+            lo.fill(ink, (x + 2 * d, top + step, 2, 1))
+        elif hat == "scarf":
+            lo.fill(haze(pal.carmine), (x - 3, top - 1 + step, 7, 3))
+        elif hat == "fur":
+            lo.fill(haze(pal.dark(pal.brick, 0.4)), (x - 3, top - 2 + step, 7, 3))
+        if w["bag"]:
+            lo.fill(haze(pal.plaster), (x + 4 * d - (1 if d < 0 else 0), top + 10 + step, 2, 4))
+
     # ============================================================ draw ====
     def _crowd_hint(self, g, ready, clock):
         """Tell the people standing behind the player that they can join in."""
@@ -233,6 +319,7 @@ class UzKortockam(Game):
             g.shake(0, int(math.sin(self.clock * 60) * 1.5))
 
         self._backdrop(g)
+        self._roost_pigeons(g)
         if ev and ev["kind"] == "TRAMVAJS":
             self._tram(g, ev)
         self._pile(g)
@@ -256,6 +343,12 @@ class UzKortockam(Game):
         lo, pal = g.lo, g.pal
         late = self.round.stage == 3
         lo.fill(pal.dark(pal.daugava, 0.25) if late else pal.daugava)
+        clouds = self.ctx.image("makoni.png")       # dusk clouds cut out of a photographed sky
+        clouds.set_alpha(150)
+        cw = clouds.get_width()
+        off = -int(self.clock * 1.8) % cw
+        lo.blit(clouds, (off - cw, 14))
+        lo.blit(clouds, (off, 14))
         if late:                                   # the sky gives up too
             for i in range(14):
                 x = (i * 53 + int(self.clock * 6)) % 320
@@ -269,7 +362,7 @@ class UzKortockam(Game):
         pygame.draw.rect(lo, pal.plaster, (0, 42, 76, 3))
         for row in range(6):
             for col in range(5):
-                lit = (row * 5 + col * 3 + row * col) % 4 == 0
+                lit = self.windows.get((row, col), (row * 5 + col * 3 + row * col) % 4 == 0)
                 pygame.draw.rect(lo, pal.amber if lit else pal.balsam, (5 + col * 14, 50 + row * 14, 8, 8))
         # the market pavilions: big arched hangars
         for i, x0 in enumerate((84, 164, 244)):
@@ -284,6 +377,9 @@ class UzKortockam(Game):
             pygame.draw.line(lo, pal.balsam, (x0 + 26, 88), (x0 + 53, 88))
             pygame.draw.rect(lo, pal.carmine, (x0 + 8, 108, 64, 5))
             pygame.draw.rect(lo, pal.balsam, (x0 + 30, 114, 20, 20))
+        self._neon(g, 204, 55)
+        for w in self.walkers:
+            self._walker(lo, pal, w)
         # street: rails behind, pavement in front
         pygame.draw.rect(lo, pal.dark(pal.concrete, 0.45), (0, 134, 320, 10))
         pygame.draw.line(lo, pal.concrete, (0, 137), (320, 137))
@@ -293,6 +389,30 @@ class UzKortockam(Game):
             pygame.draw.line(lo, pal.dark(pal.daugava, 0.2), (x, 144), (x - 12, 180))
         for y in (156, 170):
             pygame.draw.line(lo, pal.dark(pal.daugava, 0.2), (0, y), (320, y))
+
+    def _neon(self, g, cx, y):
+        """PIENS in red neon on the dairy hall's dome, buzzing. y is the top of the letters."""
+        lo, pal = g.lo, g.pal
+        w = g.text_width(NEON)
+        x = cx - w / 2
+        pygame.draw.rect(lo, pal.balsam, (int(x) - 3, y - 2, int(w) + 5, 11))
+        on = pal.lite(pal.carmine, 0.3)
+        for i, ch in enumerate(NEON):
+            lit = self.neon_off == 0.0 and i != self.neon_dead
+            g.text(ch, x + i * g.text_width("A"), y - 3, on if lit else pal.dark(pal.carmine, 0.3))
+
+    def _roost_pigeons(self, g):
+        img = self.ctx.image("pigeon.png")
+        for p in self.roost:
+            if p["fly"] > 0:
+                if p["x"] < -10 or p["x"] > 330 or p["y"] < -10:
+                    continue
+                flap = math.sin(p["fly"] * 30) * 20
+                g.sprite(img, p["x"], p["y"], h=6, anchor="midbottom", flip=p["flip"], angle=flap)
+            else:
+                peck = math.sin(self.clock * 2.3 + p["ph"]) > 0.75
+                g.sprite(img, p["x"], p["y"], h=6, anchor="midbottom", flip=p["flip"],
+                         angle=(-25 if p["flip"] else 25) if peck else 0)
 
     def _tram(self, g, ev):
         lo, pal = g.lo, g.pal
