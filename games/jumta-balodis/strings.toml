@@ -20,6 +20,7 @@ agenskalns = "ĀGENSKALNS"
 tilts = "AKMENS TILTS"
 vecriga = "VECRĪGA"
 rooster = "GAILIS VĒL GAIDA"
+lap = "{n}. APLIS"
 
 [pop]
 LAIME = "LAIME!"
@@ -35,6 +36,7 @@ ZAGLE = "KAIJA NOZOG SĒKLAS!"
 title = "GAILIS SAGAIDĪJA!"
 bread = "MAIZE PIEGĀDĀTA"
 hat = "MAIZE PIEGĀDĀTA, CEPURE GALVĀ"
+on = "LIDO TĀLĀK!"
 
 [crash]
 bang = "BLĪKŠ!"
