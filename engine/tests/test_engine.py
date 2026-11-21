@@ -260,7 +260,8 @@ def test_camera_maths_with_a_simulated_camera():
     from rbg.sources.camera import CameraSource
     from rbg.frames import JOINTS, measures
     cam = object.__new__(CameraSource)
-    cam.np, cam.filters = np, {}
+    cam.np = np
+    cam.reset_tracking()
     fx = fy = 600.0; cx, cy = 320.0, 240.0
     p = Puppet(1.0, x=0.3, z=2.5); p.mouse_hand = None
     truth = p.body()
@@ -274,19 +275,26 @@ def test_camera_maths_with_a_simulated_camera():
     conf = np.ones(17, np.float32)
     b = cam._body(5, pts, conf, img, dep, fx, fy, cx, cy, 0.0)
     assert b is not None and b.complete and b.track_id == 5
+    from rbg.sources.camera import TRUNK
+    body_z = truth.hip[2]
     for n in JOINTS:
-        for a, c in zip(b.joints[n], truth.joints[n]):
-            assert abs(a - c) < 0.02, (n, b.joints[n], truth.joints[n])
+        (x, y, z), (tx, ty, tz) = b.joints[n], truth.joints[n]
+        # every point is placed at the body's one steady distance: a few cm off sideways at most
+        assert abs(x - tx) < 0.035 and abs(y - ty) < 0.035, (n, b.joints[n], truth.joints[n])
+        if n in TRUNK:                  # head and trunk sit at the body's distance
+            assert abs(z - body_z) < 0.03, (n, z, body_z)
+        else:                           # limbs keep their own depth, for reaching
+            assert abs(z - tz) < 0.02, (n, b.joints[n], truth.joints[n])
     assert b.joints["r_wrist"][0] > b.joints["l_wrist"][0]      # the player's right is +x
     assert b.color == (60, 90, 160)
     m, mt = measures(b), measures(truth)
     assert all(abs(m[k] - mt[k]) < 0.03 for k in m), (m, mt)
     # no depth (webcam): distance from torso size, still about right
-    cam.filters = {}
+    cam.reset_tracking()
     b2 = cam._body(5, pts, conf, img, None, fx, fy, cx, cy, 0.0)
     assert abs(b2.hip[2] - 2.5) < 0.2, b2.hip
     # a wrist that landed on someone far behind is pulled back to the body
-    cam.filters = {}
+    cam.reset_tracking()
     u, v = pts[JOINTS.index("r_wrist")]
     dep[int(v) - 4:int(v) + 5, int(u) - 4:int(u) + 5] = 4.2
     b3 = cam._body(5, pts, conf, img, dep, fx, fy, cx, cy, 0.0)
@@ -298,6 +306,56 @@ def _fake_rs(how):
     fake = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake_rs")
     os.environ["PYTHONPATH"] = fake
     os.environ["FAKE_RS"] = how
+
+
+def test_camera_keeps_the_body_shape_when_the_model_mixes_up_sides():
+    """Seen on a real D435 session: for a few frames the pose model slides both
+    shoulders and hips onto the middle of the body, so the figure seemed to turn.
+    Also: a missed nose must not make the body incomplete, and without tracker IDs
+    a person keeps one number."""
+    try:
+        import numpy as np
+    except ImportError:
+        print("     (numpy missing, skipped)")
+        return
+    from rbg.sources.camera import CameraSource
+    from rbg.frames import JOINTS
+    cam = object.__new__(CameraSource)
+    cam.np = np
+    cam.reset_tracking()
+    fx = fy = 600.0; cx, cy = 320.0, 240.0
+    p = Puppet(1.0, x=0.0, z=2.5); p.mouse_hand = None
+    truth = p.body()
+    pts = np.array([[cx - truth.joints[n][0] / truth.joints[n][2] * fx,
+                     cy - truth.joints[n][1] / truth.joints[n][2] * fy] for n in JOINTS], np.float32)
+    dep = np.full((480, 640), 2.5, np.float32)
+    img = np.zeros((480, 640, 3), np.uint8)
+    conf = np.ones(17, np.float32)
+    t = 0.0
+    for _ in range(10):
+        b = cam._body(3, pts, conf, img, dep, fx, fy, cx, cy, t); t += 0.04
+    width = b.joints["r_shoulder"][0] - b.joints["l_shoulder"][0]
+    squeezed = pts.copy()
+    for a, c in (("l_shoulder", "r_shoulder"), ("l_hip", "r_hip"), ("l_wrist", "r_wrist")):
+        ia, ic = JOINTS.index(a), JOINTS.index(c)
+        m = (pts[ia] + pts[ic]) / 2
+        squeezed[ia] = m + (pts[ia] - m) * 0.1
+        squeezed[ic] = m + (pts[ic] - m) * 0.1
+    for _ in range(5):
+        b = cam._body(3, squeezed, conf, img, dep, fx, fy, cx, cy, t); t += 0.04
+        w = b.joints["r_shoulder"][0] - b.joints["l_shoulder"][0]
+        assert w > 0.8 * width, (w, width)
+    # a missed nose is put back above the shoulders, so the body is still whole
+    no_nose = conf.copy(); no_nose[0] = 0.0
+    no_nose[1:5] = 0.0
+    cam.reset_tracking()
+    b = cam._body(3, pts, no_nose, img, dep, fx, fy, cx, cy, 10.0)
+    assert b.complete and b.joints["nose"][1] > b.joints["l_shoulder"][1]
+    # no tracker IDs: one person keeps one number, a second person gets another
+    a = cam._own_ids([pts], 20.0, 640)
+    b2 = cam._own_ids([pts + 3.0], 20.04, 640)
+    two = cam._own_ids([pts + 3.0, pts + 300.0], 20.08, 640)
+    assert a == b2 and two[0] == a[0] and two[1] != a[0], (a, b2, two)
 
 
 def test_realsense_check_survives_a_crash():

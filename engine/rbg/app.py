@@ -888,6 +888,9 @@ class App:
         text(line, 6, y, pal.verdigris)
         text(f"{self.lock.state}", LO_W - 6, y, pal.amber, align="right")
         y += 11
+        if info.get("timing"):
+            text(str(info["timing"]), 6, y, pal.concrete)
+            y += 11
         if info.get("error"):
             text(C["failed"], 6, y, pal.carmine)
             y += 11

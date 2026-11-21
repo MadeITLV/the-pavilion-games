@@ -70,7 +70,9 @@ sudo .venv/bin/python engine/run.py --realsense-report
 **Debugging view.** `--debug` opens it, **F2** switches it on and off at any time. It shows the
 colour picture, the depth picture (RealSense only), every skeleton the pose model found with its
 ID, the frame rate, and for each body its distance, whether it stands in the play zone and whether
-its hands are up. The registered player is drawn in amber. If the camera could not be opened the
+its hands are up. The registered player is drawn in amber. A grey line gives how long the pose model
+takes per picture (POSE), the colour-to-depth aligning (ALIGN) and the delay from camera to game
+(LAG). Every 10 seconds the terminal prints the same with the frame rate. If the camera could not be opened the
 view comes up by itself and says why; the full message is also in the terminal.
 
 Add `--fullscreen` for the big screen and `--record session.jsonl` to save a session
