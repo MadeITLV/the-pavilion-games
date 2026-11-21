@@ -303,6 +303,36 @@ def compose(mood="bouncy", seed=0, hurry=False):
     return array.array("h", (int(max(-1.0, min(1.0, v)) * 32767) for v in mixed))
 
 
+def sting(mood="bouncy", kind="start"):
+    """A short phrase in the mood's key and lead sound: start (a rising call
+    to begin), win (a record), end (round over), lose (a sad fall)."""
+    scale, key, bpm, _prog, _b, _d, (wave, duty) = MOODS.get(mood, MOODS["bouncy"])
+    base = key - 9                               # middle-octave root, from A4
+    beat = 60.0 / bpm / 2                        # an eighth note
+
+    def deg(d, o=0):
+        q, i = divmod(d, len(scale))
+        return _hz(base + scale[i] + 12 * (q + o))
+
+    phrases = {
+        "start": [(0, 1), (2, 1), (4, 1), (7, 3)],
+        "win":   [(4, 1), (4, 1), (4, 1), (7, 2), (5, 1), (7, 1), (9, 1), (11, 4)],
+        "end":   [(4, 2), (3, 1), (1, 1), (0, 4)],
+        "lose":  [(4, 2), (3, 2), (2, 2), (0, 5)],
+    }
+    lead, bass = [], []
+    for d, ln in phrases.get(kind, phrases["start"]):
+        dur = ln * beat
+        lead.extend(voice(deg(d, 1), dur * 0.95, wave, 0.24, duty=duty, decay=dur * 1.5,
+                          vib=0.01 if ln >= 3 else 0))
+        lead.extend(rest(dur * 0.05))
+        bass.extend(voice(deg(0 if d % 7 in (0, 2, 4) else 4, -1), dur * 0.95, "tri", 0.35))
+        bass.extend(rest(dur * 0.05))
+    if kind == "lose":
+        lead = [v * (1 - i / len(lead) * 0.5) for i, v in enumerate(lead)]
+    return mix(lead, bass)
+
+
 class Sound:
     def __init__(self, enabled=True, music=True):
         self.ok = False
@@ -372,6 +402,18 @@ class Sound:
         snd = self.cache.get(key)
         if snd is None:
             snd = pygame.mixer.Sound(buffer=to_pcm(combo_note(n)).tobytes())
+            self.cache[key] = snd
+        snd.set_volume(volume)
+        snd.play()
+
+    def sting(self, mood, kind="start", volume=0.8):
+        """A short jingle in the game's own key: start, win, end or lose."""
+        if not self.ok:
+            return
+        key = ("@sting", mood, kind)
+        snd = self.cache.get(key)
+        if snd is None:
+            snd = pygame.mixer.Sound(buffer=to_pcm(sting(mood, kind)).tobytes())
             self.cache[key] = snd
         snd.set_volume(volume)
         snd.play()

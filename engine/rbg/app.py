@@ -726,6 +726,7 @@ class App:
         self.fx = ctx.fx
         self.held_frames = []
         self.go("play")
+        self.sound.sting(spec.music, "start")
         self.sound.music(spec.music, spec.id)
 
     def fail(self, msg):
@@ -876,7 +877,7 @@ class App:
         rid = self.save_round(res)
         self.game = None
         new_record = old is None or int(res.score) > old
-        self.sound.play("fanfare" if new_record else "coin")
+        self.sound.sting(spec.music, "win" if new_record else "end")
         if new_record:
             self.ufx.confetti()
         self.go("result", res=res, rid=rid, new_record=new_record, old_record=old,
