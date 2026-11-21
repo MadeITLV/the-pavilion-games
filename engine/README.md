@@ -9,7 +9,7 @@ Contract version: **1** (2026-11-20). Changes are announced to every game thread
 
 ## 1. Language and libraries
 
-- Python 3.11 or newer, drawing with **pygame** (`pip install pygame-ce`; plain `pygame` 2.x also works).
+- Python 3.11 or newer, drawing with **pygame** (`uv sync` installs pygame-ce; plain `pygame` 2.x also works).
 - Config files are **TOML** (read with the standard library `tomllib`), not YAML.
 - A game imports only `rbg` (the engine package), `pygame` and the standard library.
 - Keep your rules in a pure module if you like. Only `game.py` needs to know the engine.
@@ -237,9 +237,9 @@ SPERIENS = "SPER!"
 ## 7. Running
 
 ```
-python engine/run.py                         # full shell: join, menu, practice, game, results
-python engine/run.py --game tirgus-cirtiens  # straight into one game as a guest, no practice
-python engine/run.py --check                 # load every game, validate manifests, controls, strings
+uv run engine/run.py                         # full shell: join, menu, practice, game, results
+uv run engine/run.py --game tirgus-cirtiens  # straight into one game as a guest, no practice
+uv run engine/run.py --check                 # load every game, validate manifests, controls, strings
 ```
 
 Options: `--input keyboard|replay|realsense|webcam` (default keyboard), `--replay FILE`,
@@ -247,7 +247,7 @@ Options: `--input keyboard|replay|realsense|webcam` (default keyboard), `--repla
 `--data FOLDER` (scores and profiles, default `data/` beside `engine/`), `--body 0.7`
 (a smaller keyboard puppet, to test body scaling and recognition).
 
-Tests: `python engine/tests/test_engine.py` (headless).
+Tests: `uv run engine/tests/test_engine.py` (headless).
 
 ### Keyboard and mouse stand-in
 
@@ -277,13 +277,13 @@ you see with the keyboard is what the camera path will do.
 ## 8. Camera input (first runs on real hardware under way)
 
 ```
-pip install -r engine/requirements-camera.txt
-python engine/run.py --input webcam      # any camera, distance guessed from body size
-python engine/run.py --input realsense   # RealSense colour + depth
+uv sync --extra realsense                # or --extra camera for webcam only
+uv run engine/run.py --input webcam      # any camera, distance guessed from body size
+sudo .venv/bin/python engine/run.py --input realsense   # RealSense colour + depth
 ```
 
 - The pose model is Ultralytics YOLO pose with tracking (`--model yolo11n-pose.pt`, downloaded on first run). On an Apple Silicon Mac it runs on the GPU (`mps`) automatically.
-- `realsense` needs `pyrealsense2`. On macOS use the community build `pyrealsense2-macosx` and start with `sudo "$(which python3)" engine/run.py --input realsense`: macOS only gives the library USB access as administrator. The engine opens the RealSense once in a child process first, so a crash in the library becomes a message.
+- `realsense` needs `pyrealsense2`. On macOS use the community build `pyrealsense2-macosx` and start with `sudo .venv/bin/python engine/run.py --input realsense`: macOS only gives the library USB access as administrator. The engine opens the RealSense once in a child process first, so a crash in the library becomes a message.
 - The camera is opened on the main thread before the window, which is what lets macOS show its camera permission prompt.
 - `--debug` or F2 shows the camera debugging view. A camera that failed to open does not stop the program: the view comes up and says why.
 - `webcam` needs no RealSense software and can read the D435's colour camera like any webcam. Everything works except moves toward the camera (lunge), which need depth.

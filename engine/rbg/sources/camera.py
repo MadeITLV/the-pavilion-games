@@ -148,10 +148,10 @@ class CameraSource(Source):
     name = "camera"
 
     def __init__(self, depth=True, model="yolo11n-pose.pt", camera=0, device=None):
-        self.np = _need("numpy", "pip install numpy")
-        self.cv2 = _need("cv2", "pip install opencv-python")
+        self.np = _need("numpy", "uv sync --extra camera")
+        self.cv2 = _need("cv2", "uv sync --extra camera")
         self.depth = depth
-        self.rs = _need("pyrealsense2", "pip install pyrealsense2 (macOS: pyrealsense2-macosx), "
+        self.rs = _need("pyrealsense2", "uv sync --extra realsense, "
                                          "or use --input webcam") if depth else None
         self.camera = camera
         self.queue = collections.deque(maxlen=8)
@@ -188,7 +188,7 @@ class CameraSource(Source):
             import ultralytics as ul
         except ImportError:
             raise CameraError("camera input needs the 'ultralytics' package: "
-                              "pip install ultralytics") from None
+                              "uv sync --extra camera") from None
         if device is None:
             try:
                 import torch
