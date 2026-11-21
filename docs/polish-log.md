@@ -2,6 +2,22 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 7b: the square and the roofs make their own noises
+
+Four new built-in sounds: `coo`, `shutter`, `chatter` and `giggle`. In Goda
+sardze the pigeon that lands on the cap coos, the tourist's camera clicks,
+tourists babble and the child with the balloon giggles, instead of reusing
+blips and jumps. In Jumta balodis the pigeon coos at each new district and
+the cat meows when it is the one that got you.
+
+## Round 7: Goda sardze gets the same finish as the rest
+
+The guard and the bystanders were the last people drawn without an ink
+outline or a face. The guard now has the outline, two eyes that blink, a
+shadowed cap peak and polished boots; the bystanders get an outline and dot
+eyes. The square gains a paler sky toward the roofs, slow photographed clouds
+(the shared `makoni.png`) and carnations laid at the foot of the monument.
+
 ## Round 6c: Dīvāns joins in
 
 Dīvāns now draws the player with the dressed figure too, and the cat lets out

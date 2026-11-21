@@ -24,6 +24,34 @@ HEAD_M = 0.145
 EYES_M = 0.062
 
 
+def head_scale(body):
+    """How many times too big a body with no depth has been made: 1.0 for an adult,
+    about 1.4 for a small child. None if it cannot be told (depth, or no head seen)."""
+    j = body.joints
+    if not ("l_hip" in j and "r_hip" in j):
+        return None
+    z = body.hip[2]
+    if any(abs(p[2] - z) >= 1e-3 for p in j.values()):
+        return None
+    if "l_ear" in j and "r_ear" in j:
+        return abs(j["l_ear"][0] - j["r_ear"][0]) / HEAD_M
+    if "l_eye" in j and "r_eye" in j:
+        return abs(j["l_eye"][0] - j["r_eye"][0]) / EYES_M
+    return None
+
+
+def place(body):
+    """Where a body stands: (x, z) in real metres. A webcam puts a child too far
+    away and too far out, by as much as it makes them too big; this takes it back.
+    A head turned aside only looks narrower, so nobody is ever moved further off."""
+    x, _, z = body.hip
+    k = head_scale(body)
+    if k is not None and k > 1.0:
+        k = min(k, 1.6)
+        x, z = x / k, z / k
+    return x, z
+
+
 def true_height(bodies, height):
     """The real standing height in metres. bodies: the frames gathered while joining;
     height: what they measured. Bodies with depth are already true to size."""
@@ -33,13 +61,7 @@ def true_height(bodies, height):
     z = b0.hip[2]
     if any(abs(p[2] - z) >= 1e-3 for p in b0.joints.values()):
         return height
-    wide = []
-    for b in bodies:
-        j = b.joints
-        if "l_ear" in j and "r_ear" in j:
-            wide.append(abs(j["l_ear"][0] - j["r_ear"][0]) / HEAD_M)
-        elif "l_eye" in j and "r_eye" in j:
-            wide.append(abs(j["l_eye"][0] - j["r_eye"][0]) / EYES_M)
+    wide = [k for k in (head_scale(b) for b in bodies) if k is not None]
     if len(wide) < 3:
         return height
     # a head turned aside looks narrower, never wider: trust the wide readings
@@ -68,7 +90,7 @@ def color_distance(a, b):
 
 
 def in_zone(body, zone=ZONE, x_min=None, x_max=None):
-    x, _, z = body.hip
+    x, z = place(body)
     lo = -zone["half_width"] if x_min is None else x_min
     hi = zone["half_width"] if x_max is None else x_max
     return lo <= x <= hi and zone["z_min"] <= z <= zone["z_max"]

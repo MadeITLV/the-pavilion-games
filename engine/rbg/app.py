@@ -17,7 +17,7 @@ from .frames import LO_W, LO_H
 from .inputs import PlayerInput
 from .juice import FX
 from .loader import discover, GameError
-from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, ZONE, ZONE2_HALF_WIDTH, in_zone, join_pose
+from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, ZONE, ZONE2_HALF_WIDTH, in_zone, join_pose, place
 from .palette import pal
 from .render import G
 from .sound import Sound
@@ -94,6 +94,8 @@ T["join2p"] = "PACEL ROKAS: SPĒLĒ LĪDZI!"
 T["for_two"] = "DIVATĀ"
 T["make_room"] = "CITI GAIDA RINDĀ!"
 T["once_more"] = "VĒLREIZ!"
+T["hit"] = "HITS!"
+T["new"] = "JAUNA!"
 T["see_feet"] = "ATKĀP, LAI KAMERA REDZ TAVAS KĀJAS!"
 T["too_near"] = "ATKĀP TĀLĀK NO KAMERAS!"
 T["too_far"] = "NĀC TUVĀK KAMERAI!"
@@ -818,7 +820,7 @@ class App:
                 continue
             if not b.has("l_hip", "r_hip"):
                 continue
-            x, _, z = b.hip
+            x, z = place(b)          # real metres: a webcam puts a child too far away
             if not b.complete and z >= ZONE["z_min"]:     # feet out of the picture: can't join
                 word = T["see_feet"]
             elif z > ZONE["z_max"]:
@@ -851,7 +853,7 @@ class App:
         hint = None
         if bodies:
             b = min(bodies, key=lambda b: b.hip[2])
-            x, _, z = b.hip
+            x, z = place(b)
             if z < ZONE["z_min"]:
                 hint = T["too_near"]
             elif not b.complete:
@@ -929,21 +931,52 @@ class App:
     def enter_menu(self):
         self.sound.music("menu")
         n = max(1, len(self.specs))
-        gap = 5 if n <= 6 else 4
-        w = min(48, (LO_W - 8 - (n - 1) * gap) // n)       # as big as the row allows
+        rows = 1 if n <= 6 else 2                 # more than six: two rows of bigger covers
+        self.menu_rows = rows
+        cols = -(-n // rows)
+        gap = 5 if cols <= 6 else 4
+        w = min(48 if rows == 1 else 40, (LO_W - 8 - (cols - 1) * gap) // cols)
         h = round(w * 4 / 3)
-        total = n * w + (n - 1) * gap
-        x0 = (LO_W - total) // 2
-        tiles = [Tile(("game", i), (x0 + i * (w + gap), 30, w, h), kind="cover")
-                 for i in range(len(self.specs))]
+        y0 = 30 if rows == 1 else 29
+        tiles = []
+        for i in range(len(self.specs)):
+            r, c = divmod(i, cols)
+            in_row = min(cols, n - r * cols)
+            x0 = (LO_W - (in_row * w + (in_row - 1) * gap)) // 2
+            tiles.append(Tile(("game", i), (x0 + c * (w + gap), y0 + r * (h + 5), w, h), kind="cover"))
+        self.menu_bottom = y0 + rows * (h + 5)
         if self.player and not self.player.guest:
             tiles.append(Tile("forget", (4, 150, 92, 18), T["forget"]))
         tiles.append(Tile("quit", (254, 150, 62, 18), T["quit"]))
         self.dwell = Dwell(tiles)
+        # a word on a cover or two: today's favourite, and games nobody has tried yet
+        counts = self.store.play_counts()
+        today = self.store.play_counts(since=self.midnight())
+        self.cover_tags = {}
+        if today:
+            top, n = max(today.items(), key=lambda kv: kv[1])
+            if n >= 3:
+                self.cover_tags[top] = (T["hit"], pal.carmine)
+        if counts:                          # "new" only means something once others are played
+            for spec in self.specs:
+                if not counts.get(spec.id):
+                    self.cover_tags[spec.id] = (T["new"], pal.verdigris)
+
+    def draw_cover_tag(self, spec, rect):
+        tag = getattr(self, "cover_tags", {}).get(spec.id)
+        if tag is None:
+            return
+        g, k = self.g, self.g.scale
+        word, col = tag
+        w = g.text_width(word) + 4
+        r = pygame.Rect(round((rect.centerx - w / 2) * k), (rect.bottom - 6) * k, round(w * k), 11 * k)
+        pygame.draw.rect(g.hd, pal.balsam, r.inflate(2 * k, 2 * k), border_radius=2 * k)
+        pygame.draw.rect(g.hd, col, r, border_radius=2 * k)
+        g.text(word, rect.centerx, rect.bottom - 5, pal.plaster, align="center", layer="hd")
 
     def draw_two_badge(self, spec, rect):
         """A tag on covers of games two can play; lit when two players stand ready."""
-        if 2 not in spec.players:
+        if 2 not in spec.players or not self.two:     # only worth a tag when two stand ready
             return
         g, k = self.g, self.g.scale
         tag = pygame.Rect((rect.right - 15) * k, (rect.y - 3) * k, 17 * k, 11 * k)
@@ -968,18 +1001,30 @@ class App:
                 else:
                     self.draw_cover(self.specs[t.id[1]], t.rect)
                     self.draw_two_badge(self.specs[t.id[1]], t.rect)
+                    self.draw_cover_tag(self.specs[t.id[1]], t.rect)
         if lifted is not None:                       # the one pointed at comes forward
-            r = lifted.rect.inflate(round(lifted.rect.w * 0.25), round(lifted.rect.h * 0.25))
-            r.top = max(24, lifted.rect.top - 4)
+            grow = 0.25 if getattr(self, "menu_rows", 1) == 1 else 0.12
+            r = lifted.rect.inflate(round(lifted.rect.w * grow), round(lifted.rect.h * grow))
+            r.top = max(24, lifted.rect.top - 4) if grow > 0.2 else r.top
             r.left = max(2, min(LO_W - 2 - r.w, r.left))
             self.draw_cover(self.specs[lifted.id[1]], r, lit=True)
             self.draw_two_badge(self.specs[lifted.id[1]], r)
+            self.draw_cover_tag(self.specs[lifted.id[1]], r)
             if self.dwell.progress > 0:
                 w = int((r.w + 4) * min(1.0, self.dwell.progress))
                 pygame.draw.rect(g.lo, pal.amber, (r.x - 2, r.bottom + 3, w, 3))
         self.draw_tiles()
         if isinstance(hov, tuple):
             spec = self.specs[hov[1]]
+            two_rows = getattr(self, "menu_rows", 1) == 2
+            if two_rows:                     # little room below two rows: title and record only
+                y = self.menu_bottom + 2
+                g.text(spec.title, LO_W / 2, y, pal.plaster, align="center", shadow=pal.balsam)
+                rec = self.cached("record", spec.id, spec.rules)
+                line = T["record"].format(s=spec.format_score(rec)) if rec is not None else T["no_scores"]
+                g.text(line, LO_W / 2, y + 12, pal.amber, align="center")
+                spec = None
+        if isinstance(hov, tuple) and spec is not None:
             sc = 2 if font.text_width(spec.title, 2) < LO_W - 8 else 1
             g.text(spec.title, LO_W / 2, 100, pal.plaster, scale=sc, align="center", shadow=pal.balsam)
             rec = self.cached("record", spec.id, spec.rules)
@@ -1000,12 +1045,17 @@ class App:
                 x = LO_W / 2 + (i - (len(kinds) - 1) / 2) * 34
                 ui.draw_figure(g.lo, self.demo(kd, slot=10 + i).body(), x, 171, 28, pal.verdigris,
                                outline=pal.balsam, hands=pal.plaster)
-        else:
+        elif not isinstance(hov, tuple):
             # nothing pointed at yet: a figure shows how to point, and how to stop
-            ui.draw_figure(g.lo, self.demo("point", slot=30).body(), 56, 140, 40, pal.verdigris,
-                           outline=pal.balsam, hands=pal.plaster)
-            g.text(T["point"], LO_W / 2, 108, pal.plaster, align="center", shadow=pal.balsam)
-            g.text(T["leave"], LO_W / 2, 154, pal.concrete, align="center")
+            if getattr(self, "menu_rows", 1) == 1:
+                ui.draw_figure(g.lo, self.demo("point", slot=30).body(), 56, 140, 40, pal.verdigris,
+                               outline=pal.balsam, hands=pal.plaster)
+                g.text(T["point"], LO_W / 2, 108, pal.plaster, align="center", shadow=pal.balsam)
+            else:
+                g.text(T["point"], LO_W / 2, self.menu_bottom + 2, pal.plaster, align="center",
+                       shadow=pal.balsam)
+            g.text(T["leave"], LO_W / 2, 154 if getattr(self, "menu_rows", 1) == 1 else LO_H - 12,
+                   pal.concrete, align="center")
         self.draw_callouts()
         if not self.specs:
             g.text(T["no_games"], LO_W / 2, 60, pal.carmine, align="center")
