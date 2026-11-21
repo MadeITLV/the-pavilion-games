@@ -42,3 +42,5 @@ The game binds no moves. It only asks where your hands, head and shoulders are.
 - Icicles, snow and the caretaker are drawn in code. No image assets yet.
 
 Tests: `cd games && uv run pytest lastekas`. Bots: `uv run tools/balance.py lastekas`.
+
+Two players stand side by side under the same roof, each with their own hats and score (`--players 2`). One who runs out of hats is out and the other plays on.

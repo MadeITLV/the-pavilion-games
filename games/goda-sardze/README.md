@@ -42,3 +42,5 @@ drawn behind it as a see-through shape, so nobody has to read to play.
   the pigeon is the only image.
 - Stillness comes from the engine's `still` move (`NEKUSTIES` in `controls.toml`).
   If the real camera calls a still player moving, raise its `limit` there.
+
+Two players stand guard on either side of the monument and get the same commands (`--players 2`). Each has their own stars; a post both hold pays both a bonus, and one who is dismissed leaves the other to go on alone.
