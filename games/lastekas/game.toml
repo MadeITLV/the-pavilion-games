@@ -4,6 +4,7 @@ cover = "../../covers/lastekas.png"
 players = [1, 2]
 rules = 1
 on_lost = "pause"
+music = "frost"          # bright and a little nervous, like walking under the eaves in March
 practice = []            # the first icicles are the lesson: they grow slowly and the screen says what to do
 
 [score]

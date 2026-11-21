@@ -2,6 +2,84 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 5: frame rate back (webcam regression)
+
+The webcam's frame rate dropped after the polish rounds. Profiling a round at
+1080p and 1440p showed three costs, worst first:
+
+- **Sound synthesis in the game's process.** Built-in sounds were made on
+  first use and music loops in threads, all plain Python holding the
+  interpreter lock for seconds: frames, and the pose model sharing the
+  process, waited. Now `Sound` bakes everything (every built-in, combo
+  notes, jingles, every game's loop and its hurry loop) in a separate
+  process into `data/cache/sound/<version>/` and the game only loads wav
+  files. Pitch variants are a cheap resample of the baked sound. The first
+  start bakes in about 5 seconds behind the attract screen; later starts load
+  in a tenth of a second. With dummy audio (tests) or no cache folder it falls
+  back to making sounds itself, as before.
+- **The CRT overlay** was a full-screen per-pixel-alpha blit, 3.5 ms at
+  1440p. Now the scanlines are multiply-fills over a quarter of the rows and
+  the vignette is four thin edge strips: 0.2 ms at 720p, 0.7 ms at 1080p.
+- **Screen flash** allocated a full-resolution alpha surface every frame
+  (4.5 ms at 1440p). It now tints the 320x180 world layer with one kept
+  surface; sprites stay crisp on top of the flash.
+
+Whole step at 1080p, keyboard puppet, sound muted to isolate drawing:
+4.8 to 10.4 ms depending on the game (Tirgus cirtiens is the heaviest, from
+its many large HD sprites).
+
+## Round 4: characters that move (Baravika, Kanāla pīles, Pēdējais tramvajs)
+
+The people and the things you touch now breathe, wind up, follow through and
+react. All of it is drawn at draw time from the rules' public state (the rules
+are untouched), from each game's own `random.Random` (never `ctx.rng`), and
+the same seeded keyboard-puppet round ends with the same score and the same
+rules state, seed for seed. Each game has a small `anim.py` (non-uniform
+squash and stretch with a size cache, a tilt about the sprite's anchor,
+blinks, one-shot clocks, and `breathe`, `land`, `recoil`, `wobble`, `pop_in`
+built on `rbg.juice`). A frame costs about 0.1 to 0.7 ms more at 1280x720.
+
+- **Baravika**: omīte breathes, blinks (a new drawn frame) and waddles in with
+  a forward lean. When she gets your mushroom she hops with glee and walks off
+  grinning (a second new frame); when you beat her to it she huffs and shakes
+  her head. On the end card she pops in and gives her line a little hop.
+  Mushrooms sprout with an overshoot instead of a linear grow, the one in
+  reach bobs eagerly, and the giant strains taller while you pull it. Picked
+  mushrooms fly into the basket on an arc instead of vanishing; a fly agaric
+  puffs and is gone, a wormy one is flung aside, a find is held up. The
+  basket slides after a lane change and swings behind the step, dips and
+  springs on every catch, and shakes when a fly agaric empties it. The moose
+  plods in with a bob, plants its feet and breathes.
+- **Kanāla pīles**: every duck rocks fore and aft and sits deeper on the
+  down-beat, each on its own phase; a fleeing duck flattens out, a clap makes
+  ducks jump in surprise, a touched swan puffs up and shakes, and anything new
+  on the water (a duck escaping from the basket) pops in. The grandmother pops
+  up behind the railing, leans back, throws and ducks away again. Caught
+  ducks drop into the basket on an arc; the basket dips on a catch and
+  wobbles when one climbs out. The fist snaps shut on a lunge, jerks back up
+  with a duck and shakes off a rubber duck or a loaf. The fine card slaps in
+  and fades. The judge duck settles in, breathes, blinks (a new frame), nods
+  at each line of the verdict and shakes its head at a zero.
+- **Pēdējais tramvajs**: the hare stretches with its speed in the air (as
+  well as the old take-off stretch and landing squash), squashes as it ducks,
+  leans into the sprint, gives a proud pump after a clean dodge, jumps out of
+  its skin at a near miss and reels on a stumble. The tram rocks on the rail
+  joints. Its passengers are now separate silhouettes (bare head, hat,
+  headscarf) clipped to the windows, swaying on their own phases, lurching
+  forward when the tram brakes and bouncing when the hare gets on. The
+  conductor blinks and grins whenever the hare comes to grief (two new face
+  frames over the tram). Hanging signs and washing sway from their top and
+  swing hard when hit, crates shudder, the market bag waddles, the gull bobs,
+  the moose plods, the overtaking granny trots, taken talons spin off and
+  fade, and talons thrown by the crowd pop in.
+
+New frames come from each game's make_assets.py (`omite_mirkst`,
+`omite_prieks`; `tiesnesis_mirkst`; `konduktors_mirkst`, `konduktors_smaids`,
+`pasazieris1..3` and a tram without baked-in passengers). `--frames` writes
+only these, already digitized onto the grid `tools/digitize_games.py` gives
+drawn sprites, so no photos are needed; the full make_assets + digitize pass
+still reproduces every other sprite byte for byte. 0.4 to 7 KB each.
+
 ## Round 4: characters that move (Tirgus cirtiens, Jumta balodis, Uz kortočkām)
 
 The people and animals stopped being cut-outs. They breathe, blink and fidget
@@ -213,3 +291,11 @@ random stream, so a given seed plays differently than before.
   in a row climb the combo scale, KĀ AKMENS knocks grey chips and dust off
   the guard with a low thud, breaking a hold ends the chain with a hurt sound.
   No hit-stop added: this is the game about standing still.
+
+## Round 4c: Lāstekas
+
+- New music mood `frost` (mixolydian, 128 bpm, thin 12.5% pulse lead): bright
+  and a little nervous. New built-in `tink`, a glassy ice sound.
+- Snapped icicles tink and climb the combo scale with the clean streak, so a
+  run of five you hear building before the X2 lands. The thaw flashes amber,
+  shakes and speeds the music up for the last ten seconds.

@@ -71,11 +71,14 @@ class Lastekas(Game):
             if kind == "snap":
                 fx.good(x, y, f"+{info['points']}", tint)
                 fx.shards(x, y, ICE, n=6)
+                self.ctx.sound("tink", 0.6)
+                self.ctx.combo_sound(info["streak"], 0.6)     # a clean run climbs the scale
                 if info["streak"] % rules.STREAK_N == 0 and info["mult"] > 1:
                     fx.pop(f"X{info['mult']}", x, y - 16, pal.plaster, 1.6)
                     self.ctx.sound("coin", 0.7)
             elif kind == "smash":
                 fx.big(x, y, t("say.smash", n=info["points"]), tint)
+                self.ctx.combo_sound(info.get("streak", 1), 0.7)
                 fx.shards(x, y, ICE_LIGHT, n=12, speed=130)
             elif kind in ("hit", "buried"):
                 fx.bad(x, y, t("say.ouch" if kind == "hit" else "say.buried"))
@@ -90,6 +93,10 @@ class Lastekas(Game):
                 fx.burst(x, FLOOR - 4, SNOW, n=30, speed=90, life=0.7, size=2)
                 fx.shake(0.25)
         for key, fields in r.messages:
+            if key == "thaw":                          # the last seconds: everything lets go
+                fx.flash(pal.amber, 0.25, 70)
+                fx.shake(0.2)
+                self.ctx.music(hurry=True)
             if key in ("go", "thaw", "snow", "sun"):
                 col = {"go": pal.amber, "thaw": pal.amber, "snow": pal.carmine, "sun": pal.amber}[key]
                 self.note = (t("say." + key), 2.2 if key != "go" else 1.2, col)

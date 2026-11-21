@@ -165,7 +165,7 @@ class G:
             window.blit(pygame.transform.scale(self.lo, size), (ox, oy))
         window.blit(self.hd, (ox, oy))
         if self.crt != "off":
-            window.blit(self._crt_overlay(), (ox, oy))
+            self._crt(window, ox, oy, size)
 
     fast_present = True
 
@@ -182,20 +182,27 @@ class G:
         self._frame = pygame.Surface(size, 0, window) if ok else None
         return self._frame
 
-    def _crt_overlay(self):
+    def _crt(self, window, ox, oy, size):
         """Faint dark line every lo row and a soft vignette: a hint of an old
-        arcade tube, made once per window size."""
-        size = (LO_W * self.scale, LO_H * self.scale)
-        if self._crt_cache is not None and self._crt_cache.get_size() == size:
-            return self._crt_cache
-        ov = pygame.Surface(size, pygame.SRCALPHA, 32)
+        arcade tube. Cheap on purpose (the camera's pose model shares the CPU):
+        the lines are multiply-fills over a quarter of the rows' pixels, and the
+        vignette is four thin edge strips, not a full-screen alpha blit."""
         k = self.scale
         if k >= 3:
             line = max(1, k // 4)
-            for y in range(0, size[1], k):
-                ov.fill((0, 0, 0, 34), (0, y + k - line, size[0], line))
-        # vignette: darken the edges in a few soft rectangular steps
+            shade = (222, 222, 222)
+            w = size[0]
+            for y in range(oy + k - line, oy + size[1], k):
+                window.fill(shade, (ox, y, w, line), special_flags=pygame.BLEND_MULT)
+        for strip, pos in self._vignette(size):
+            window.blit(strip, (ox + pos[0], oy + pos[1]))
+
+    def _vignette(self, size):
+        if self._crt_cache is not None and self._crt_cache[0] == size:
+            return self._crt_cache[1]
         steps = 16
+        band = round(steps * min(size) * 0.007) + 1
+        ov = pygame.Surface(size, pygame.SRCALPHA, 32)
         for i in range(steps):
             a = 3 + i // 2
             inset = round((steps - i) * min(size) * 0.007)
@@ -204,8 +211,12 @@ class G:
             edge.fill((10, 6, 12, a))
             edge.fill((0, 0, 0, 0), r)
             ov.blit(edge, (0, 0))
-        self._crt_cache = ov
-        return ov
+        w, h = size
+        rects = [pygame.Rect(0, 0, w, band), pygame.Rect(0, h - band, w, band),
+                 pygame.Rect(0, band, band, h - 2 * band), pygame.Rect(w - band, band, band, h - 2 * band)]
+        strips = [(ov.subsurface(r).copy(), r.topleft) for r in rects]
+        self._crt_cache = (size, strips)
+        return strips
 
     def window_to_lo(self, window, pos):
         ww, wh = window.get_size()

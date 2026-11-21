@@ -8,10 +8,12 @@ with the chain. music(mood, seed) writes a short loop for the round (see
 MOODS) in a background thread and loops it under the effects.
 """
 import array
+import hashlib
 import math
 import os
 import random
 import threading
+import wave
 import pygame
 
 RATE = 22050
@@ -133,6 +135,10 @@ BUILTIN = {
     "quack": lambda p: voice(600 * p, 0.13, "saw", 0.3, f1=380 * p, vib=0.06, decay=0.08),
     "boing": lambda p: voice(180 * p, 0.3, "tri", 0.5, f1=420 * p, vib=0.08, decay=0.15),
     # a small crowd: a swell of hiss with a few voices sliding up in it
+    # ice: two glassy partials with a click in front
+    "tink": lambda p: mix(voice(2637 * p, 0.25, "sine", 0.25, decay=0.08),
+                          voice(3951 * p, 0.18, "sine", 0.12, decay=0.05),
+                          voice(5000 * p, 0.01, noise=1.0, vol=0.2)),
     "cheer": lambda p: mix(voice(900 * p, 1.1, noise=1.0, vol=0.22, attack=0.25, decay=0.6),
                            *(voice(f * p, 0.9, "saw", 0.04, f1=f * 1.25 * p, attack=0.2, vib=0.05,
                                    decay=0.5) for f in (330, 392, 466, 523))),
@@ -172,6 +178,7 @@ MOODS = {
     "chase":  (MINOR, 9, 160, (0, 5, 6, 4, 0, 5, 3, 4), "drive", "fast", ("square", 0.5)),
     "polka":  (MIXO, 7, 150, (0, 0, 4, 4, 3, 3, 4, 0), "oompah", "polka", ("square", 0.25)),
     "groove": (DORIAN, 4, 118, (0, 3, 0, 3, 5, 4, 0, 4), "walk", "swing", ("square", 0.125)),
+    "frost":  (MIXO, 1, 128, (0, 6, 5, 6, 0, 6, 3, 4), "octave", "beat", ("square", 0.125)),
     "march":  (MAJOR, 3, 104, (0, 3, 4, 0, 5, 3, 4, 0), "oompah", "march", ("square", 0.5)),
     "menu":   (MAJOR, 0, 96, (0, 5, 3, 4, 0, 5, 3, 4), "root5", "none", ("tri", 0.5)),
 }
@@ -358,10 +365,69 @@ def sting(mood="bouncy", kind="start"):
     return mix(lead, bass)
 
 
+# ---- baking: synthesis happens in another process, once, onto disk ---------
+# Synthesis is plain Python. Done in the game's own process it holds the
+# interpreter lock for seconds and steals frames from the drawing and the
+# camera's pose model. So the engine bakes every sound in a separate process
+# into data/cache/sound/<version>/ and the game only loads finished files.
+with open(__file__, "rb") as _f:
+    VERSION = hashlib.md5(_f.read()).hexdigest()[:10]     # a new synth means new files
+
+
+def job_pcm(job):
+    kind = job[0]
+    if kind == "music":
+        return compose(job[1], job[2], job[3]).tobytes()
+    if kind == "sfx":
+        return to_pcm(BUILTIN[job[1]](1.0)).tobytes()
+    if kind == "sting":
+        return to_pcm(sting(job[1], job[2])).tobytes()
+    if kind == "combo":
+        return to_pcm(combo_note(job[1])).tobytes()
+    raise ValueError(job)
+
+
+def job_file(cache_dir, job):
+    name = "-".join(str(x) for x in job)
+    return os.path.join(cache_dir, "".join(c if c.isalnum() or c in "-_" else "_" for c in name) + ".wav")
+
+
+def bake(cache_dir, jobs):
+    """Runs in the baking process: writes each job's wav unless it is there."""
+    os.makedirs(cache_dir, exist_ok=True)
+    out = []
+    for job in jobs:
+        path = job_file(cache_dir, job)
+        if not os.path.exists(path):
+            pcm = job_pcm(job)
+            tmp = f"{path}.{os.getpid()}.tmp"
+            with wave.open(tmp, "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(RATE)
+                w.writeframes(pcm)
+            os.replace(tmp, path)
+        out.append((job, path))
+    return out
+
+
+def shift(raw, semis):
+    """Pitch a 16-bit mono buffer by resampling (cheap, for built-in variants)."""
+    a = array.array("h")
+    a.frombytes(raw)
+    k = 2 ** (semis / 12)
+    n = max(1, int(len(a) / k))
+    return array.array("h", (a[int(i * k)] for i in range(n))).tobytes()
+
+
 class Sound:
-    def __init__(self, enabled=True, music=True):
+    def __init__(self, enabled=True, music=True, cache_dir=None):
         self.ok = False
         self.cache = {}
+        self.baked = {}               # job -> pygame Sound, loaded from the bake
+        self._pending = {}            # job -> callbacks waiting for it
+        self._pool = None
+        self.cache_dir = os.path.join(cache_dir, VERSION) if cache_dir else None
         self.music_on = music
         self._music_key = None
         self._music_chan = None
@@ -378,12 +444,99 @@ class Sound:
             self.ok = True
         except pygame.error:
             self.ok = False
+        if self.ok and self.cache_dir and os.environ.get("SDL_AUDIODRIVER") != "dummy":
+            try:
+                import concurrent.futures
+                import multiprocessing
+                self._pool = concurrent.futures.ProcessPoolExecutor(
+                    1, mp_context=multiprocessing.get_context("spawn"))
+            except Exception:
+                self._pool = None
+            self._load_baked()
+
+    # ---- baked files -------------------------------------------------------
+    def _load_baked(self):
+        """Whatever an earlier run baked is ready at once."""
+        try:
+            names = set(os.listdir(self.cache_dir))
+        except OSError:
+            return
+        for job in self._all_jobs([]):
+            if os.path.basename(job_file(self.cache_dir, job)) in names:
+                self._loaded(job, job_file(self.cache_dir, job))
+
+    def _loaded(self, job, path):
+        try:
+            snd = pygame.mixer.Sound(path)
+        except pygame.error:
+            return
+        with self._lock:
+            self.baked[job] = snd
+            waiting = self._pending.pop(job, [])
+        for cb in waiting:
+            cb(snd)
+
+    def _want(self, job, cb=None):
+        """Ask the baker for job; cb(sound) runs when it is ready. Returns
+        False when there is no baker (then the caller makes it itself)."""
+        if self._pool is None:
+            return False
+        with self._lock:
+            if job in self.baked:
+                snd = self.baked[job]
+            else:
+                first = job not in self._pending
+                self._pending.setdefault(job, [])
+                if cb:
+                    self._pending[job].append(cb)
+                snd = None
+        if snd is not None:
+            if cb:
+                cb(snd)
+            return True
+        if first:
+            self._submit([job])
+        return True
+
+    def _submit(self, jobs):
+        try:
+            fut = self._pool.submit(bake, self.cache_dir, jobs)
+        except Exception:
+            self._pool = None
+            return
+
+        def done(f):
+            try:
+                for job, path in f.result():
+                    self._loaded(job, path)
+            except Exception:
+                pass
+        fut.add_done_callback(done)
+
+    @staticmethod
+    def _all_jobs(games):
+        jobs = [("sfx", n) for n in BUILTIN] + [("combo", n) for n in range(1, 12)]
+        jobs += [("sting", m, k) for m in MOODS for k in ("start", "win", "end", "lose")]
+        for mood, seed in games:
+            jobs += [("music", mood, seed, False), ("music", mood, seed, True)]
+        return jobs
+
+    def close(self):
+        if self._pool is not None:
+            self._pool.shutdown(wait=False, cancel_futures=True)
+            self._pool = None
 
     def _builtin(self, name, semis=0):
         key = ("@", name, semis)
         snd = self.cache.get(key)
         if snd is None:
-            snd = pygame.mixer.Sound(buffer=to_pcm(BUILTIN[name](2 ** (semis / 12))).tobytes())
+            base = self.baked.get(("sfx", name))
+            if base is not None:                     # baked: variants are a cheap resample
+                snd = base if semis == 0 else pygame.mixer.Sound(buffer=shift(base.get_raw(), semis))
+            elif self._want(("sfx", name)):
+                return None                          # being baked; silent for this once
+            else:
+                snd = pygame.mixer.Sound(buffer=to_pcm(BUILTIN[name](2 ** (semis / 12))).tobytes())
             self.cache[key] = snd
         return snd
 
@@ -423,11 +576,9 @@ class Sound:
         if not self.ok:
             return
         n = max(1, min(int(n), 11))
-        key = ("@combo", n)
-        snd = self.cache.get(key)
+        snd = self._made(("combo", n), lambda: combo_note(n))
         if snd is None:
-            snd = pygame.mixer.Sound(buffer=to_pcm(combo_note(n)).tobytes())
-            self.cache[key] = snd
+            return
         snd.set_volume(volume)
         snd.play()
 
@@ -435,13 +586,19 @@ class Sound:
         """A short jingle in the game's own key: start, win, end or lose."""
         if not self.ok:
             return
-        key = ("@sting", mood, kind)
-        snd = self.cache.get(key)
+        snd = self._made(("sting", mood if mood in MOODS else "bouncy", kind), lambda: sting(mood, kind))
         if snd is None:
-            snd = pygame.mixer.Sound(buffer=to_pcm(sting(mood, kind)).tobytes())
-            self.cache[key] = snd
+            return
         snd.set_volume(volume)
         snd.play()
+
+    def _made(self, job, make):
+        snd = self.baked.get(job) or self.cache.get(job)
+        if snd is None:
+            if self._want(job):
+                return None
+            snd = self.cache[job] = pygame.mixer.Sound(buffer=to_pcm(make()).tobytes())
+        return snd
 
     # ---- music -------------------------------------------------------------
     def music(self, mood="bouncy", seed=0, hurry=False):
@@ -455,9 +612,11 @@ class Sound:
         if key == self._music_key and self._music_chan.get_busy():
             return
         self._music_key = key
-        snd = self._music_cache.get(key)
+        snd = self._music_cache.get(key) or self.baked.get(("music",) + key)
         if snd is not None:
             self._start(key, snd)
+            return
+        if self._want(("music",) + key, lambda s: self._start(key, s)):
             return
 
         def work():
@@ -490,8 +649,23 @@ class Sound:
             self._music_chan.set_volume(self._music_vol)
 
     def warm(self, moods):
-        """Make loops ahead of time (call during a menu)."""
-        if not (self.ok and self.music_on):
+        """Make every sound and these games' loops ahead of time (call at start-up)."""
+        if not self.ok:
+            return
+        if self._pool is not None:
+            todo = [j for j in self._all_jobs(moods if self.music_on else []) if j not in self.baked]
+            with self._lock:
+                todo = [j for j in todo if j not in self._pending]
+                for j in todo:
+                    self._pending[j] = []
+            small = [j for j in todo if j[0] != "music"]
+            if small:
+                self._submit(small)                     # effects first: they are needed at once
+            for j in todo:
+                if j[0] == "music":
+                    self._submit([j])
+            return
+        if not self.music_on:
             return
 
         # Composing is pure Python, nearly a second a loop. In a thread it holds the
