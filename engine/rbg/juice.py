@@ -100,6 +100,8 @@ class FX:
         self.t = 0.0
         self.combo_n = 0
         self.combo_t = 0.0
+        self._veil = None
+        self._puffs = {}
 
     # ---- what games call -------------------------------------------------
     def burst(self, x, y, color=None, n=14, speed=70.0, life=0.55, size=1.5,
@@ -331,9 +333,11 @@ class FX:
                 h = max(s, round(w * (0.4 + 0.6 * abs(math.sin(p.spin)))))
             px, py = round(p.x - size / 2) * s, round(p.y - size / 2) * s
             if p.kind == "puff":
-                col = col + (round(200 * (1 - f)),)
-                surf = pygame.Surface((w, h), pygame.SRCALPHA)
+                surf = self._puffs.get((w, h))
+                if surf is None:
+                    surf = self._puffs[(w, h)] = pygame.Surface((w, h))
                 surf.fill(col)
+                surf.set_alpha(round(200 * (1 - f)))
                 hd.blit(surf, (px, py))
             else:
                 hd.fill(col, (px, py, w, h))
@@ -353,9 +357,16 @@ class FX:
             c, life, age, a = self._flash
             alpha = round(a * (1 - age / life))
             if alpha > 0:
-                veil = pygame.Surface(hd.get_size(), pygame.SRCALPHA)
-                veil.fill(c + (alpha,))
-                hd.blit(veil, (0, 0))
+                # tint the 320x180 world layer, not the full-resolution one:
+                # the same flash for a hundredth of the pixels (sprites stay
+                # crisp on top, which reads well). Kept cheap for the camera.
+                if self._veil is None or self._veil[0] != c:
+                    v = pygame.Surface(g.lo.get_size())
+                    v.fill(c)
+                    self._veil = (c, v)
+                v = self._veil[1]
+                v.set_alpha(min(255, round(alpha * 1.3)))
+                g.lo.blit(v, (0, 0))
 
     def _add(self, p):
         if len(self.parts) >= MAX_PARTICLES:
