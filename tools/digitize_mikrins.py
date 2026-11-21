@@ -8,7 +8,7 @@ Writes into games/mikrins/assets (makoni.png, the clouds, is made by
 tools/digitize_games.py --scenery and left alone):
 
   hd sprites, 4 pixels per lo unit, drawn with g.sprite:
-    mikrins.png        the white minibus from behind (45 x 44 lo units, as rules.BUS_HALF)
+    mikrins.png        a RAF-2203 minibus from behind, built from photo parts (45 x 44 lo units, as rules.BUS_HALF)
     zigulis_0..3.png   a GAZ-21 Volga from behind in four paints (cropped to the car: its width is th.half * 2)
     tramvajs.png       a red and cream tram head-on (cropped to the tram)
     bedre.png          a water-filled pothole (cropped to the hole)
@@ -43,6 +43,7 @@ PLASTER = (239, 230, 207)
 
 VAN = "test/80a565efffd3c695"         # a white Mercedes Vito from behind
 SEDAN = "test/aca0707ff28643ea"       # a GAZ-21 Volga from the rear three-quarter
+OLDS = "test/5dd6d76d3a402eef"        # a 1957 Oldsmobile from behind: the minibus's window, lamps, bumper, tyres
 TRAMCAR = "test/989532067e3483bb"     # a Toronto streetcar head-on, red and cream like a Riga Tatra
 POTHOLE = "test/035c2cfd1aaed54a"     # Toronto potholes
 STOP = "test/03390446d74c6576"        # a Berlin "H" stop sign
@@ -75,29 +76,104 @@ def cut(ref, box, pad=0.03):
     return ps.largest_part(ps.cutout(crop(ps.photo(ref), box, pad)))
 
 
+class Filled:
+    """An ImageDraw whose shapes are filled white: for drawing masks."""
+
+    def __init__(self, draw):
+        self.draw = draw
+
+    def __getattr__(self, name):
+        fn = getattr(self.draw, name)
+        return lambda *a, **k: fn(*a, fill=255, **k)
+
+
 def minibus():
-    """The van's back, with a little of its side. A route minibus has a rear window,
-    so the panel van gets glass painted onto its tailgate before it is digitized.
-    The outline is traced by hand (the van is white against white houses)."""
-    im = ps.photo(VAN)
-    W, H = im.size
-    im = white_balance(im, (0.58, 0.72, 0.50, 0.58), 0.9)
-    d = ImageDraw.Draw(im)
-    glass = (int(0.535 * W), int(0.30 * H), int(0.748 * W), int(0.455 * H))
-    d.rounded_rectangle(glass, radius=int(0.012 * W), fill=(34, 44, 58))
-    sheen = Image.new("RGB", (glass[2] - glass[0], glass[3] - glass[1]), (96, 120, 150))
-    mask = Image.linear_gradient("L").resize(sheen.size).transpose(Image.FLIP_TOP_BOTTOM).point(lambda v: v // 3)
-    im.paste(sheen, glass[:2], mask)
-    outline = [(0.40, 0.27), (0.52, 0.255), (0.72, 0.265), (0.755, 0.30), (0.768, 0.40), (0.768, 0.60),
-               (0.758, 0.70), (0.70, 0.745), (0.56, 0.77), (0.50, 0.775), (0.47, 0.80), (0.40, 0.80)]
-    a = Image.new("L", im.size, 0)
-    ImageDraw.Draw(a).polygon([(x * W, y * H) for x, y in outline], fill=255)
-    im.putalpha(a)
-    box = (int(0.40 * W), int(0.255 * H), int(0.768 * W), int(0.80 * H))
-    rgba = im.crop(box)
-    rgba = rgba.resize((rgba.height * 45 // 44, rgba.height), Image.LANCZOS)    # the game's 45 x 44
-    out = ps.digitize(rgba, (184, 180), (180, 176), colours=20, cell=2, anchor="bottom", contrast=1.12)
-    out = tight(out).resize((180, 176), Image.NEAREST)
+    """A RAF-2203 "Latvija", the Riga route taxi, from behind and a little from the
+    left, rebuilt from photo parts (no CC BY photo of a RAF exists in Open Images):
+    the paint is a real van panel's grain coloured cream, with a red band; the rear
+    window, the round tail lamps, the chrome bumper and the tyres are cut from the
+    1957 Oldsmobile's back. Drawn at 8 px per lo unit, then digitized like the rest.
+    The window and lamps sit where game.py's BUS_WINDOW and BUS_LIGHTS expect them."""
+    S = 8                                                                    # px per lo unit while building
+    W, H = 45 * S, 44 * S
+    van = white_balance(ps.photo(VAN), (0.58, 0.72, 0.50, 0.58), 0.9)
+    olds = ps.photo(OLDS)
+
+    def P(*xy):
+        return [round(v * S) for v in xy]
+
+    def grain(box, colour, size, contrast=0.6):
+        """A photo patch's light and shade, coloured."""
+        g = np.array(crop(van, box, 0.0).convert("L").resize(size, Image.LANCZOS)).astype(np.float32)
+        g = 1 + (g / max(1.0, g.mean()) - 1) * contrast
+        return Image.fromarray((np.array(colour, np.float32)[None, None, :] * g[..., None]).clip(0, 255).astype(np.uint8))
+
+    def part(box, size):
+        return crop(olds, box, 0.0).resize(size, Image.LANCZOS)
+
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+
+    def put(src, mask_fn, xy=(0, 0)):
+        m = Image.new("L", src.size, 0)
+        mask_fn(Filled(ImageDraw.Draw(m)))
+        img.paste(src.convert("RGBA"), xy, m)
+
+    cream, ivory, red = (236, 222, 184), (214, 196, 152), (176, 44, 44)
+    panel = (0.22, 0.32, 0.30, 0.44)                                         # the Vito's plain side panel
+    # tyres first, the body hides their tops
+    tyre = part((0.22, 0.32, 0.74, 0.88), P(8, 9))
+    tyre = ImageEnhance.Brightness(tyre).enhance(0.55)
+    for x in (12, 36.5):
+        put(tyre, lambda d: d.rounded_rectangle((0, 0, *P(7.5, 8.5)), radius=S), tuple(P(x, 35.5)))
+    side_wheel = part((0.22, 0.32, 0.72, 0.88), P(9, 11))
+    put(ImageEnhance.Brightness(side_wheel).enhance(0.6), lambda d: d.ellipse((0, 0, *P(8.5, 10))), tuple(P(0.8, 33.8)))
+    # the left side, in shade, receding
+    side = grain(panel, tuple(round(c * 0.64) for c in cream), (W, H))
+    put(side, lambda d: d.polygon([tuple(P(1, 7)), tuple(P(2, 4.2)), tuple(P(4, 2.4)), tuple(P(7, 1.2)),
+                                   tuple(P(11, 0.6)), tuple(P(11, 37.5)), tuple(P(1, 36.5))]))
+    lower_side = grain(panel, tuple(round(c * 0.64) for c in ivory), (W, H))
+    put(lower_side, lambda d: d.polygon([tuple(P(1, 21.5)), tuple(P(11, 21.2)), tuple(P(11, 37.5)), tuple(P(1, 36.5))]))
+    put(grain(panel, tuple(round(c * 0.7) for c in red), (W, H)),
+        lambda d: d.polygon([tuple(P(1, 18.6)), tuple(P(11, 18.2)), tuple(P(11, 21.2)), tuple(P(1, 21.5))]))
+    glass = part((0.33, 0.69, 0.305, 0.395), (W, H))
+    put(ImageEnhance.Brightness(glass).enhance(0.75),
+        lambda d: d.polygon([tuple(P(2, 7.5)), tuple(P(4.5, 4.6)), tuple(P(10.2, 3.4)), tuple(P(10.2, 15.0)),
+                             tuple(P(2, 15.6))]))
+    # the back: rounded roof corners, cream over ivory, a red band
+    put(grain(panel, cream, (W, H)), lambda d: d.rounded_rectangle((*P(10.5, 0.6), *P(45, 37.8)), radius=6 * S))
+    put(grain(panel, cream, (W, H)), lambda d: d.rectangle((*P(10.5, 0.6), *P(17, 7))))   # it turns into the side here
+    put(grain(panel, ivory, (W, H)), lambda d: d.rectangle((*P(10.5, 21.2), *P(45, 37.8))))
+    put(grain(panel, red, (W, H)), lambda d: d.rectangle((*P(10.5, 18.2), *P(45, 21.2))))
+    put(Image.new("RGB", (W, H), (120, 108, 84)), lambda d: d.rectangle((*P(10.5, 6), *P(11.2, 37.8))))   # the corner seam
+    # the big rear window, in its rubber
+    wx, wy, ww, wh = 16.5, 3.6, 26.0, 12.5
+    put(Image.new("RGB", (W, H), (40, 36, 34)),
+        lambda d: d.rounded_rectangle((*P(wx - 0.6, wy - 0.6), *P(wx + ww + 0.6, wy + wh + 0.6)), radius=round(2.6 * S)))
+    put(part((0.33, 0.69, 0.305, 0.395), P(ww, wh)), lambda d: d.rounded_rectangle((0, 0, *P(ww, wh)), radius=2 * S),
+        tuple(P(wx, wy)))
+    # small round tail lamps, an amber indicator under each
+    lamp = part((0.28, 0.37, 0.425, 0.51), P(5, 5))
+    amber = ImageEnhance.Color(part((0.28, 0.37, 0.425, 0.51), P(3, 3))).enhance(0.4)
+    amber = Image.blend(amber, Image.new("RGB", amber.size, (240, 168, 40)), 0.85)
+    for cx in (15.5, 41.5):
+        put(lamp, lambda d: d.ellipse((0, 0, *P(5, 5))), tuple(P(cx - 2.5, 23.2)))
+        put(amber, lambda d: d.ellipse((0, 0, *P(3, 3))), tuple(P(cx - 1.5, 28.6)))
+    # the chrome bumper, round the corner too
+    bumper = part((0.25, 0.95, 0.635, 0.70), P(35, 2.6))
+    put(bumper, lambda d: d.rounded_rectangle((0, 0, *P(35, 2.6)), radius=S), tuple(P(10.2, 33.4)))
+    put(ImageEnhance.Brightness(part((0.25, 0.4, 0.635, 0.70), P(10, 2.2))).enhance(0.7),
+        lambda d: d.polygon([(0, 0), tuple(P(10, 0)), tuple(P(10, 2.2)), tuple(P(0, 1.8))]), tuple(P(1, 33.2)))
+    # round the back off: darker toward its corners and roof, like a curved panel
+    arr = np.array(img).astype(np.float32)
+    xs = np.linspace(0, 45, W)[None, :]
+    ys = np.linspace(0, 44, H)[:, None]
+    back = (xs >= 10.5)
+    curve = 1 - 0.22 * np.clip(np.abs(xs - 28.5) / 17.5, 0, 1) ** 3 - 0.12 * np.clip((5 - ys) / 5, 0, 1)
+    k = np.where(back, curve, 1.0)
+    arr[..., :3] *= k[..., None]
+    img = Image.fromarray(arr.clip(0, 255).astype(np.uint8))
+    out = ps.digitize(img, (184, 180), (180, 176), colours=22, cell=2, anchor="bottom", contrast=1.08, colour=1.05)
+    out = tight(out).resize((180, 176), Image.NEAREST)                    # exactly 45 x 44 lo units
     out.save(path("mikrins"))
     return out
 

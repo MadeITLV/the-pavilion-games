@@ -2,6 +2,16 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 10o: Mikriņš drives a RAF
+
+The player's minibus is now a RAF-2203 "Latvija", the Riga route taxi, instead of
+a Mercedes van. Open Images has no CC BY photo of one, so it is rebuilt from photo
+parts in the same digitized style: a cream body with a red band and rounded roof
+corners (a real van panel's paint grain, recoloured), a big rear window, small
+round tail lamps with amber indicators, a chrome bumper and tyres cut from an
+old car's back. Same size, place, lean and rattle; the route "M" and the heads of
+the passengers still show in the rear window.
+
 ## Round 10z: a clean Zhiguli and a hat with ear flaps
 
 The car's rally number plate and stickers are painted off the photo (filled with
