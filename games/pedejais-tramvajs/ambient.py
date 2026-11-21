@@ -53,20 +53,32 @@ class StreetLife:
 
     # ---- set-up ----------------------------------------------------------
     def _find_windows(self):
-        """Top-left corners of the 4x5 windows painted into fons_majas.png."""
+        """The panes in fons_majas.png: each patch of the exact lit or unlit window
+        colour (the photographed blocks keep their glass in these two colours) is
+        one window, kept as its pixels so it can be switched on or off."""
         img = self.ctx.image("fons_majas.png")
         lit, unlit = self.pal.amber, self.pal.dark(self.pal.daugava, 0.3)
-        out = []
         w, h = img.get_size()
-        for y in range(40, 140):
+        kind = {}
+        for y in range(30, min(h, 147)):
             for x in range(w):
                 c = tuple(img.get_at((x, y)))[:3]
-                if c not in (lit, unlit):
-                    continue
-                left = tuple(img.get_at((x - 1, y)))[:3] if x else None
-                up = tuple(img.get_at((x, y - 1)))[:3]
-                if left != c and up != c and tuple(img.get_at((min(w - 1, x + 3), min(h - 1, y + 4))))[:3] == c:
-                    out.append((x, y, c == lit))
+                if c == lit or c == unlit:
+                    kind[(x, y)] = c == lit
+        out = []
+        while kind:
+            start, is_lit = kind.popitem()
+            px, todo = [start], [start]
+            while todo:
+                x, y = todo.pop()
+                for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if kind.get(q) is is_lit:
+                        del kind[q]
+                        px.append(q)
+                        todo.append(q)
+            if len(px) <= 12:                    # a pane, not a run of wall
+                out.append((sorted(px), is_lit))
+        out.sort()
         self.windows = out
 
     def _cone(self):
@@ -105,6 +117,8 @@ class StreetLife:
                 self.window_wait = r.uniform(0.6, 2.0)
                 i = r.randrange(len(self.windows))
                 self.flipped ^= {i}
+                if len(self.flipped) > 14:           # a few at a time, the rest go back
+                    self.flipped.discard(min(self.flipped - {i}))
         for k in list(self.dim):
             self.dim[k] -= dt
             if self.dim[k] <= 0:
@@ -177,10 +191,13 @@ class StreetLife:
         if self.flipped:
             unlit = pal.dark(pal.daugava, 0.3)
             for i in self.flipped:
-                wx, wy, lit = self.windows[i]
-                for x in self._xs(wx, HOUSE_K):
-                    if -4 < x < W:
-                        lo.fill(unlit if lit else pal.amber, (x, wy, 4, 5))
+                px, lit = self.windows[i]
+                c = unlit if lit else pal.amber
+                for dx in self._xs(0, HOUSE_K):
+                    if -W < dx + px[0][0] < W:
+                        for x, y in px:
+                            if 0 <= x + dx < W:
+                                lo.fill(c, (x + dx, y, 1, 1))
         for n, lx in enumerate(LAMPS):
             if n == 1 and self.buzz > 0:
                 for x in self._xs(lx, HOUSE_K):        # the dead lamp head

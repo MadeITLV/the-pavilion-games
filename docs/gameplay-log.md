@@ -20,22 +20,56 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
-## Round 17: three games taken out again
+## Round 19: Jumta balodis gets soft wires and an ending
 
-Rīta rosme (radio gymnastics for a group), Dīvāns (carry a sofa, alone or as a pair) and
-Mikriņš (steer a minibus) were built in rounds 10 to 15 without having been discussed, and
-were removed on request: their folders, posters, bots and README rows. The pavilion has
-the eight agreed games. The code is in the git history before this round if any of the
-ideas is wanted later (pull requests 40, 47, 51, 58 and 60).
+The bots pointed at it: every master flight ended in the wires (16 of 16). A full flap
+lifts 58 units and the late gaps are 54 high, and a camera reads the size of a flap
+roughly. Too high was both the easiest mistake and a deadly one.
 
-The eight are also single-player only again: `players = [1]` in Goda sardze, Kanāla
-pīles, Lāstekas and Tirgus cirtiens, which had a two-player mode since round 6. The
-two-player branches inside their rules and adapters are still there, unused and tested,
-and can be cut out or switched back on with that one line.
+**The wires are soft.** Flying into them throws the pigeon back down and shakes two
+seeds out. They never take the hat and never end a flight. What ends a flight is what
+looks hard: chimneys, lamp posts, roofs, the cat, a gull meeting an empty pigeon.
 
-What carried over to the eight: the grab that needs no depth (round 11) and the late-move
-grace in Tramvajs (round 16). One thing learned on Mikriņš applies generally: anything
-steered by rate weaves on a delayed camera picture, steering by position does not.
+**The rooster is reached.** It used to be "always ahead, never reached", and with soft
+wires a good player would have flown for ten minutes with a queue behind them. Now it
+stands 540 m out, at the end of the third district. Arriving ends the round (about 78
+seconds) with 150 points, 50 more with the hat on. The top rank, GAIĻA DRAUGS, is for
+getting there. Bots: beginners get there one time in eight, average players nearly
+always, and the score still spreads them (900 to 1300).
+
+## Round 18: Mikriņš, the far kerb
+
+The bots showed the problem: a beginner made 912, a master 995. The best line was
+"park at the right kerb", and once you were there the street had nothing more to ask.
+
+**People across the street.** A driver with two pickups in a row starts seeing people
+at the left kerb, beyond the tram rails. They pay 20 more a head. Getting there means
+crossing every lane and coming back for the next stop, so the whole street is in play
+and the one move (the wheel) has more to do. Never two far stops running, never a tram
+alongside them, and one miss sends them away until the next two in a row: the game
+gets wider only for somebody who is ready. Bots now: 780 / 960 / 1040, with the top
+tenth of masters at 1265 against 1140 before. The first time, the screen says VIŅPUS
+IELAS MAKSĀ VAIRĀK!
+
+Checked in a closed loop through the webcam noise profile with a quarter second of
+reaction time: no more crashes than before the change.
+
+**Goda sardze** draws the guard's shins itself when the camera sees no ankles.
+
+## Round 17: one player, and nothing below the knees
+
+The room is small: the camera sees a player down to the knees and no further, and
+one player at a time is what the room has space for.
+
+**One player everywhere.** Every game's `players` is `[1]` now, Rīta rosme and Dīvāns
+included (the sofa is carried by one person, an end in each hand). The two-player code
+in the rules stays, tested and unused, for a bigger room.
+
+**No feet.** The engine reads kick, one leg, run, jump and squat from knees and hips.
+Game side: Tirgus cirtiens has no kick any more, the goods that used to roll along the
+floor now roll at knee height and are chopped with a low hand (one verb, two heights).
+The giant baravika is pulled with a deep squat instead of hands at the ground. The
+"stork" pose in Goda sardze and Rīta rosme asks for a lifted knee in words too.
 
 ## Round 16: Pēdējais tramvajs forgives what the camera sees late
 
@@ -52,6 +86,79 @@ moment, and one that presses 0.15 s early.
 - Jumta balodis could not be checked this way: the keyboard stand-in flaps too slowly to
   fly it, even on a clean picture. It needs a person at a camera.
 
+## Round 15: Mikriņš retuned against a noisy webcam picture
+
+Played Mikriņš through the engine's webcam noise (`NoisySource`, 90 ms late, jitter,
+dropped frames) with a driver that also reacts a quarter of a second late, like a person.
+
+- Finding: with the wheel setting how fast the minibus moves sideways, the late picture
+  made the driver weave and crash 3 to 5 times a shift.
+- Change: the wheel now sets where the minibus is. Straight is the middle of the street,
+  turned right is the kerb, and it stays there while held (`REACH` 1.3, `FOLLOW` 8).
+- Also: the crash box is narrower than the drawn minibus (`BUS_HIT` 0.115 against 0.15),
+  the street is a little slower, people get in from 0.55 out (was 0.62), and the gap
+  kept clear around people at the kerb is longer.
+- After: the same late driver on the noisy picture finishes 4 or 5 shifts in 6 with 1 to
+  4 crashes while the dial pushes the speed up. Rules-only bots: first-timer 60 s / 890,
+  middling 920, master 940.
+- Not checkable here: Dīvāns in a closed loop, because the keyboard stand-in cannot hold
+  a hand at a chosen height. Its ends ease toward the hands (`EASE` 14), which takes the
+  jitter out.
+
+## Round 14: Mikriņš, the first steering game
+
+Research note: holding an imaginary wheel is the gesture people try at a camera without
+being told, and the engine's `steer` move had no game. It is read from the angle between
+the two hands in the flat picture, so it suits the webcam.
+
+- New game `games/mikrins/`: drive a route minibus down a cobbled Riga street, seen from
+  behind. One control, the wheel in the air.
+- People wave at the right kerb and jump in if the minibus passes along it. Pickups in a
+  row pay more. Potholes shake a passenger out, cars and trams cost one of three hubcaps.
+- Fairness is built into the street: close traffic never takes more than two of four
+  lanes, and nothing is at the kerb just when people are.
+- After 60 s the last stop pays for passengers aboard and hubcaps left.
+- A cheer from the people watching is a green wave: traffic pulls over for 4 s.
+- Bot table at first (dial at 0.4): first-timer 38 s / 190, middling 60 s / 1025, master
+  60 s / 985. Retuned in round 15. A driver who never touches the wheel lasts a median
+  of 30 s or more. Ranks at
+  200/500/800/1050.
+- To check on a real camera: `full` (35 degrees of wheel for full lock) and `TURN` (1.25
+  street widths a second), and whether first-timers find the kerb without being told.
+
+## Round 13: a freeze moment, shouting neighbours, webcam check
+
+- Rīta rosme: once a round, in the middle of a lively exercise, the radio crackles and
+  the music cuts out: STOP! Whoever stands still for 2.6 s (after 0.7 s to notice) gets
+  40 points for discipline, then the exercise carries on where it stopped. It is the
+  freeze-dance moment that makes a group laugh. The round is now 67 s.
+- Dīvāns: a bump that costs a cushion gets a line from a neighbour (KLUSĀK TUR!, MAN
+  BĒRNS GUĻ!). The players now wear the engine's dressed figures.
+- Webcam check of timing in all games: every game reads either levels (squat, lean,
+  poses, hand positions) or free-timed fires, and Tramvajs already forgives a late jump.
+  Nothing needs a frame-exact move. The engine's webcam table says quick moves lose 2 to
+  5% of fires, which the Rīta rosme norms absorb (the dial lowers them after a weak set).
+
+## Round 12: Dīvāns, a game two people play together
+
+Research note: in every two-player game so far the players stand side by side and keep
+their own score. What makes strangers laugh at an exhibit is having to coordinate on one
+object (the "pivot!" problem of carrying furniture). It also suits a webcam: only the
+height of the hands in the picture matters.
+
+- New game `games/divans/`: carry a sofa up five floors of a stairwell. The two ends are
+  as high as the hands. One player holds both ends, two players hold one each.
+- Things hang from the ceiling and stand on the floor and drift past. The whole sofa has
+  to clear them, right end first. Pairs of a high and a low thing force a tilt.
+- A cat rides the sofa and slides when it tilts. Floors reached with the cat on pay extra.
+- Three cushions are the lives. The first two things cost nothing. A cheer from the
+  people watching brings a cushion back.
+- Bot table (dial at 0.4): first-timer 60 s / 680, middling 60 s / 960, master 60 s / 990.
+  Six first-timers in ten get the sofa home. Ranks at 300/600/800/950.
+- To check with real people: whether hands at rest (hanging) and hands overhead cover the
+  range comfortably, the cat's patience (`CAT_HOLD` 0.22), and whether two strangers
+  manage the pairs.
+
 ## Round 11: every move plays on a plain webcam
 
 The webcam is now the main input and the depth camera is paused. An audit of all ten
@@ -67,6 +174,26 @@ games found one move that needed depth: the lunge that grabs in Kanāla pīles.
 - The other moves (kick included) only compare positions in the picture and were fine.
 - To check on a real webcam: `down_speed` (2.0 arm lengths per second) and `down_drop`
   (0.25) in `controls.toml`, and whether moving between ducks ever grabs by accident.
+
+## Round 10: Rīta rosme, a game for a whole group
+
+Research note: the exhibits people queue for are the ones a group can do at once with no
+explanation (radio gymnastics, "Simon says", fitness-game warm-ups). Until now every game
+asked for one or two moves, and nothing used all of them.
+
+- New game `games/rita-rosme/`: a radio on a windowsill calls morning exercises in a
+  panel-house courtyard. Seven exercises of 6 s each (warm-up, hard and gentle in turn,
+  one rest), then a 7 s free programme where anything counts. 64 s, never ends early.
+- It uses ten moves: hands up, clap, lean, jump, squat, run, kick, flap, one leg, still.
+  The notice board shows a stick figure doing the one that is called.
+- A repetition pays 10, the norm pays 30 more. The norm follows the difficulty dial.
+- The people watching are the courtyard: their energy brings neighbours to the windows
+  and multiplies every repetition up to double.
+- One or two players, each with their own count.
+- Bot table (no crowd): first-timer 330, middling 628, master 968. Ranks at 300/600/900/1200,
+  so the top rank needs the courtyard to join in.
+- To check on a real camera: whether each move's detector fires once per repetition at a
+  natural pace (squat and hands-up are counted on the way in), and the crowd energy scale.
 
 ## Round 9: bots over all eight games, and four fixes from their numbers
 

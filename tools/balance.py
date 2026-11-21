@@ -73,9 +73,8 @@ def tirgus(level, seed):
             if not decide(it, fooled if trap else ok, rng):
                 continue
             if it.low:
-                side = min(core.FOOT_X, key=lambda s: abs(core.FOOT_X[s] - it.x))
-                if abs(core.FOOT_X[side] - it.x) < 12:
-                    r.kick(side)
+                if 110 < it.x < 210:                          # in reach of a low hand
+                    r.swing(it.x - it.r, it.y - 2, it.x + it.r, it.y + 2)
             elif it.vy > late * 120:                      # just past the top of its arc
                 r.swing(it.x - it.r, it.y - 2, it.x + it.r, it.y + 2)
     return t - 5.0, r.score, dict(dishes=r.stats["dishes"], end=r.end_reason)
@@ -140,7 +139,7 @@ def balodis(level, seed):
             glide = 1.0
         g.update(DT, flap=flap, glide=glide, squat=g.fat >= 6 and rng.random() < 0.02)
         t += DT
-    return t - core.CRASH_TIME, g.score, dict(metres=g.metres, by=g.crash_by)
+    return t - (core.HOME_TIME if g.won else core.CRASH_TIME), g.score, dict(metres=g.metres, home=g.won, by=g.crash_by or "-")
 
 
 def piles(level, seed):
@@ -286,9 +285,84 @@ def lastekas(level, seed):
     return play, r.score, dict(snapped=r.snaps, hits=r.hits, spring=r.won)
 
 
+def rosme(level, seed):
+    rules = load("rita-rosme", "rules")
+    ok, late, _ = SKILL[level]
+    rng = random.Random(seed * 7 + 9)
+    r = rules.Round(seed)
+    pace = {"iesacejs": 0.6, "videjais": 1.0, "meistars": 1.5}[level]     # of the base norm
+    t, due, side = 0.0, 0.0, 1
+
+    while not r.done and t < LIMIT:
+        p = {"fired": set(), "lean": 0.0, "one_leg": 0.0, "still": 0.0}
+        if r.phase == "WORK" and r.t >= late * 3:
+            kind, norm = rules.EXERCISES[r.key]
+            if kind == "hold":
+                level_ = 1.0 if rng.random() < ok ** 0.05 else 0.0        # wobbles now and then
+                p["one_leg"] = p["still"] = level_
+            else:
+                due -= DT
+                if due <= 0:
+                    due = rules.WORK / (norm * pace) * rng.uniform(0.8, 1.2)
+                    if kind == "sway":
+                        side = -side
+                    else:
+                        p["fired"].add(r.key)
+                p["lean"] = 0.6 * side if kind == "sway" else 0.0
+        elif r.phase == "FREE":
+            due -= DT
+            if due <= 0:
+                due = 0.5 / pace
+                p["fired"].add(rng.choice(rules.HARD + rules.WARM[:2]))
+        r.update(DT, [p], 0.0)
+        t += DT
+    return t - rules.END_CARD, r.score, dict(norms=r.norms[0], reps=r.total_reps[0])
+
+
+def divans(level, seed):
+    rules = load("divans", "rules")
+    ok, late, _ = SKILL[level]
+    rng = random.Random(seed * 7 + 10)
+    r = rules.Round(seed)
+    queue, t = [], 0.0
+    while not r.done and t < LIMIT:
+        skipped = [th for th in r.things if not decide(th, ok ** 0.5, rng)]     # some things are not noticed
+        for th in skipped:
+            th.done, th._was = True, th.done
+        want = rules.carry(r, margin=3.0 + 6.0 * ok)
+        for th in skipped:
+            th.done = th._was
+        queue.append([y + rng.uniform(-1, 1) * 14 * (1 - ok) for y in want])    # shaky arms
+        hold = queue[0] if len(queue) <= late * 2 / DT else queue.pop(0)        # and a late reaction
+        r.update(DT, hold)
+        t += DT
+    return r.play, r.score, dict(floor=r.floor, home=r.won, bumps=r.bumps, cat=r.cat_floors)
+
+
+def mikrins(level, seed):
+    rules = load("mikrins", "rules")
+    ok, late, _ = SKILL[level]
+    rng = random.Random(seed * 7 + 11)
+    r = rules.Round(seed)
+    queue, t = [], 0.0
+    while not r.done and t < LIMIT:
+        hidden = [th for th in r.things if not decide(th, ok ** 0.5, rng)]      # some things are seen too late
+        for th in hidden:
+            th._was, th.done = th.done, th.done or th.z > 0.5
+        steer = rules.driver(r, care=ok) + rng.uniform(-1, 1) * 0.5 * (1 - ok)
+        for th in hidden:
+            th.done = th._was
+        queue.append(steer)
+        hold = queue[0] if len(queue) <= late / DT else queue.pop(0)
+        r.update(DT, hold)
+        t += DT
+    return r.drive, r.score, dict(last_stop=r.won, carried=r.carried, missed=r.missed, crashes=r.crashes,
+                                  potholes=r.bumps)
+
+
 BOTS = {"tirgus-cirtiens": tirgus, "pedejais-tramvajs": tramvajs, "jumta-balodis": balodis,
         "kanala-piles": piles, "baravika": baravika, "uz-kortockam": kortockas,
-        "goda-sardze": sardze, "lastekas": lastekas}
+        "goda-sardze": sardze, "lastekas": lastekas, "rita-rosme": rosme, "divans": divans, "mikrins": mikrins}
 
 
 # ---------------------------------------------------------------- the report
