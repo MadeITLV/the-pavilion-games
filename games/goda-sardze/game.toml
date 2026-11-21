@@ -4,6 +4,7 @@ cover = "../../covers/goda-sardze.png"
 players = [1, 2]
 rules = 1
 on_lost = "pause"
+music = "march"          # a slow brass-band march for the changing of the guard
 practice = []            # the first command is the lesson: the pose to take is drawn on the screen
 
 [score]

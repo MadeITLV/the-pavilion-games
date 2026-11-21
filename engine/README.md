@@ -379,7 +379,7 @@ Palette (`g.pal.NAME`, RGB tuples, same as the covers): `balsam` (30,26,28),
 
 Each round gets a short chiptune loop written by the engine from the game's
 mood: `music = "folk"` in `game.toml` (one of `bouncy`, `folk`, `lilt`, `chase`,
-`polka`, `groove`, or `off`). Each game id gets its own melody. `--no-music` turns
+`polka`, `groove`, `march`, or `off`). Each game id gets its own melody. `--no-music` turns
 it off; the pause screen ducks it.
 
 ## 6. Text table: `strings.toml`

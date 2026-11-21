@@ -155,3 +155,12 @@ random stream, so a given seed plays differently than before.
 - **Crowd cheer.** When the people watching start to cheer, the engine plays a
   short synthesised `cheer` and drops a little confetti, whatever the game
   does with the cheer itself. New built-ins `cheer` and `clap`.
+
+## Round 4b: Goda sardze gets a march
+
+- New music mood `march` (major, 104 bpm, oom-pah bass, snare on the
+  off-beats with a little roll) for the changing of the guard.
+- Feel pass in its adapter: a ring as the pose clicks into place, holds kept
+  in a row climb the combo scale, KĀ AKMENS knocks grey chips and dust off
+  the guard with a low thud, breaking a hold ends the chain with a hurt sound.
+  No hit-stop added: this is the game about standing still.
