@@ -2,6 +2,19 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 10e: Uz kortočkām's street is photographed
+
+The last drawn blocks of scenery behind the squat are now digitized photographs,
+graded to the game's dusk (`tools/digitize_kortockam.py`): the panel block on the
+left is a real tiled block with loggias (a lit copy of it supplies the flats whose
+lights come on, so the windows still switch on and off), the three market pavilions
+are weathered painted sheet metal with glazed iron fans in their arched windows
+(the dairy hall's lit amber), the passing tram is a photographed side-on tram cut
+out and repainted in the game's blue with its saloon lit, and the street is real
+cobbles with the rails in them. The PIENS neon, the ledges the pigeons sit on and
+the doors stay drawn. Everything is built once and blitted; the block is only
+recomposed when a light changes.
+
 ## Round 9: the scenes make their own noises
 
 Between the music and the hits, each game's scene now makes a quiet far-off sound

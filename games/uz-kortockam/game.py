@@ -453,38 +453,38 @@ class UzKortockam(Game):
                 if i % 4 == 0:
                     g.sprite(self.ctx.image("seed.png"), x, y + 8, h=5, angle=(self.clock * 40 + i * 50) % 360,
                              alpha=170)
-        # a panel block on the left
-        pygame.draw.rect(lo, pal.concrete, (0, 44, 74, 90))
-        pygame.draw.rect(lo, pal.plaster, (0, 42, 76, 3))
-        for row in range(6):
-            for col in range(5):
-                lit = self.windows.get((row, col), (row * 5 + col * 3 + row * col) % 4 == 0)
-                pygame.draw.rect(lo, pal.amber if lit else pal.balsam, (5 + col * 14, 50 + row * 14, 8, 8))
-        # the market pavilions: big arched hangars
-        for i, x0 in enumerate((84, 164, 244)):
-            body = pal.verdigris if i != 1 else pal.dark(pal.verdigris, 0.12)
-            pygame.draw.ellipse(lo, pal.balsam, (x0 - 1, 51, 82, 98))
-            pygame.draw.ellipse(lo, body, (x0, 52, 80, 96))
-            pygame.draw.rect(lo, body, (x0, 100, 80, 34))
-            pygame.draw.ellipse(lo, pal.balsam, (x0 + 24, 64, 32, 46))
-            pygame.draw.ellipse(lo, pal.amber if i == 1 else pal.plaster, (x0 + 26, 66, 28, 42))
-            for k in range(1, 4):
-                pygame.draw.line(lo, pal.balsam, (x0 + 26 + k * 7, 68), (x0 + 26 + k * 7, 106))
-            pygame.draw.line(lo, pal.balsam, (x0 + 26, 88), (x0 + 53, 88))
+        # a panel block on the left and the arched market pavilions: digitized photographs
+        lo.blit(self._block(), (0, 42))
+        pygame.draw.line(lo, pal.dark(pal.plaster, 0.25), (0, 42), (75, 42))
+        lo.blit(self.ctx.image("paviljoni.png"), (0, 51))
+        for x0 in (84, 164, 244):
+            pygame.draw.rect(lo, pal.balsam, (x0 + 7, 107, 66, 7))
             pygame.draw.rect(lo, pal.carmine, (x0 + 8, 108, 64, 5))
             pygame.draw.rect(lo, pal.balsam, (x0 + 30, 114, 20, 20))
         self._neon(g, 204, 55)
         for w in self.walkers:
             self._walker(lo, pal, w)
-        # street: rails behind, pavement in front
-        pygame.draw.rect(lo, pal.dark(pal.concrete, 0.45), (0, 134, 320, 10))
-        pygame.draw.line(lo, pal.concrete, (0, 137), (320, 137))
-        pygame.draw.line(lo, pal.concrete, (0, 141), (320, 141))
-        pygame.draw.rect(lo, pal.balsam, (0, 144, 320, 36))
-        for x in range(-10, 330, 28):
-            pygame.draw.line(lo, pal.dark(pal.daugava, 0.2), (x, 144), (x - 12, 180))
-        for y in (156, 170):
-            pygame.draw.line(lo, pal.dark(pal.daugava, 0.2), (0, y), (320, y))
+        # street: cobbles with the rails in them, from a photograph
+        lo.blit(self.ctx.image("iela.png"), (0, 134))
+        pygame.draw.line(lo, pal.dark(pal.concrete, 0.35), (0, 144), (320, 144))     # the kerb of the stop
+
+    def _block(self):
+        """The panel block, with the flats whose lights are on copied in from the lit photograph.
+        Rebuilt only when a light changes."""
+        lit = tuple(self.windows.get((row, col), (row * 5 + col * 3 + row * col) % 4 == 0)
+                    for row in range(6) for col in range(5))
+        if getattr(self, "_block_key", None) != lit:
+            surf = self.ctx.image("bloks.png").copy()
+            on = self.ctx.image("bloks_lit.png")
+            w, h = surf.get_width() / 5, surf.get_height() / 6
+            for i, l in enumerate(lit):
+                if l:
+                    row, col = divmod(i, 5)
+                    r = pygame.Rect(round(col * w), round(row * h), round((col + 1) * w) - round(col * w),
+                                    round((row + 1) * h) - round(row * h))
+                    surf.blit(on, r, r)
+            self._block_key, self._block_surf = lit, surf
+        return self._block_surf
 
     def _neon(self, g, cx, y):
         """PIENS in red neon on the dairy hall's dome, buzzing. y is the top of the letters."""
@@ -524,15 +524,7 @@ class UzKortockam(Game):
         s = ev["side"]
         x = int(lerp(-w - 10, 330, p)) if s > 0 else int(lerp(330, -w - 10, p))
         y = 14 + int(math.sin(self.clock * 4) * 4) if self.tram_high else 98
-        pygame.draw.rect(lo, pal.balsam, (x - 1, y - 1, w + 2, 38))
-        pygame.draw.rect(lo, pal.plaster, (x, y, w, 16))
-        pygame.draw.rect(lo, pal.tram, (x, y + 16, w, 20))
-        pygame.draw.rect(lo, pal.amber, (x, y + 15, w, 2))
-        for i in range(7):
-            pygame.draw.rect(lo, pal.balsam, (x + 6 + i * 20, y + 4, 15, 10))
-            pygame.draw.rect(lo, pal.lite(pal.tram, 0.5), (x + 7 + i * 20, y + 5, 13, 8))
-        for dx in (16, w - 30):
-            pygame.draw.rect(lo, pal.balsam, (x + dx, y + 36, 14, 4))
+        lo.blit(self._tram_image(s < 0), (x, y - 2))     # a photographed tram, repainted
         if not self.tram_high:
             pygame.draw.line(lo, pal.balsam, (x + w // 2 - 8, y - 1), (x + w // 2, y - 12))
             pygame.draw.line(lo, pal.balsam, (x + w // 2 + 8, y - 1), (x + w // 2, y - 12))
@@ -544,6 +536,12 @@ class UzKortockam(Game):
             for dx in (30, w - 30):
                 up = int(math.sin(self.clock * 18) * 6)
                 pygame.draw.polygon(lo, pal.plaster, [(x + dx - 8, y), (x + dx + 8, y), (x + dx, y - 10 - up)])
+
+    def _tram_image(self, flip):
+        if not hasattr(self, "_trams"):
+            img = self.ctx.image("tramvajs.png")
+            self._trams = (img, pygame.transform.flip(img, True, False))
+        return self._trams[1 if flip else 0]
 
     def _pile(self, g):
         """The shell pile grows with every seed and ends up taller than the market."""
