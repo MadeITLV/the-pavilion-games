@@ -197,6 +197,9 @@ and `.child` (True under about 1.40 m).
 and has the same methods.
 
 - `inp.level(name)`, `inp.value(name)`, `inp.held(name)`, `inp.down(name)`, `inp.up(name)`, `inp.fired(name)` as in the table above.
+- `inp.recent(name, seconds=0.2)`: the Event if the move fired within the last `seconds`, else None; each fire is handed out once (`take=False` to peek). Use it wherever timing matters: a jump a moment before the obstacle should count, because a body is slower than a button and the camera adds delay.
+- `inp.listen("LEC", "TUPIES")`: from now on only these actions fire and turn on or off; the others stay quiet though their levels are still read. `inp.listen()` hears everything again. Asking only for the move that matters now stops one move setting off another.
+- `inp.exertion`: 0 to 1, how hard the player has moved over the last quarter minute. Ease off after a hard stretch.
 - `inp.events`: every Event this tick, in order.
 - `inp.pointer("right")`, `inp.pointer("left")`: a Pointer with `.x`, `.y` (floats in 320x180 screen units, can leave the screen), `.tracked` (bool), `.speed` (arm lengths per second, updated every tick), `.vx`, `.vy` (screen units per second). `inp.pointer()` gives the more active hand.
 - `inp.frame`: the raw player frame (3D joints, baseline, signals) for custom detectors, or None.
