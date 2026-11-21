@@ -320,9 +320,29 @@ def rosme(level, seed):
     return t - rules.END_CARD, r.score, dict(norms=r.norms[0], reps=r.total_reps[0])
 
 
+def divans(level, seed):
+    rules = load("divans", "rules")
+    ok, late, _ = SKILL[level]
+    rng = random.Random(seed * 7 + 10)
+    r = rules.Round(seed)
+    queue, t = [], 0.0
+    while not r.done and t < LIMIT:
+        skipped = [th for th in r.things if not decide(th, ok ** 0.5, rng)]     # some things are not noticed
+        for th in skipped:
+            th.done, th._was = True, th.done
+        want = rules.carry(r, margin=3.0 + 6.0 * ok)
+        for th in skipped:
+            th.done = th._was
+        queue.append([y + rng.uniform(-1, 1) * 14 * (1 - ok) for y in want])    # shaky arms
+        hold = queue[0] if len(queue) <= late * 2 / DT else queue.pop(0)        # and a late reaction
+        r.update(DT, hold)
+        t += DT
+    return r.play, r.score, dict(floor=r.floor, home=r.won, bumps=r.bumps, cat=r.cat_floors)
+
+
 BOTS = {"tirgus-cirtiens": tirgus, "pedejais-tramvajs": tramvajs, "jumta-balodis": balodis,
         "kanala-piles": piles, "baravika": baravika, "uz-kortockam": kortockas,
-        "goda-sardze": sardze, "lastekas": lastekas, "rita-rosme": rosme}
+        "goda-sardze": sardze, "lastekas": lastekas, "rita-rosme": rosme, "divans": divans}
 
 
 # ---------------------------------------------------------------- the report

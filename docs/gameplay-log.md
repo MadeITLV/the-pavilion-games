@@ -20,6 +20,26 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 12: Dīvāns, a game two people play together
+
+Research note: in every two-player game so far the players stand side by side and keep
+their own score. What makes strangers laugh at an exhibit is having to coordinate on one
+object (the "pivot!" problem of carrying furniture). It also suits a webcam: only the
+height of the hands in the picture matters.
+
+- New game `games/divans/`: carry a sofa up five floors of a stairwell. The two ends are
+  as high as the hands. One player holds both ends, two players hold one each.
+- Things hang from the ceiling and stand on the floor and drift past. The whole sofa has
+  to clear them, right end first. Pairs of a high and a low thing force a tilt.
+- A cat rides the sofa and slides when it tilts. Floors reached with the cat on pay extra.
+- Three cushions are the lives. The first two things cost nothing. A cheer from the
+  people watching brings a cushion back.
+- Bot table (dial at 0.4): first-timer 60 s / 680, middling 60 s / 960, master 60 s / 990.
+  Six first-timers in ten get the sofa home. Ranks at 300/600/800/950.
+- To check with real people: whether hands at rest (hanging) and hands overhead cover the
+  range comfortably, the cat's patience (`CAT_HOLD` 0.22), and whether two strangers
+  manage the pairs.
+
 ## Round 11: every move plays on a plain webcam
 
 The webcam is now the main input and the depth camera is paused. An audit of all ten

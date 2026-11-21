@@ -1,0 +1,32 @@
+# Dīvāns: every on-screen string. Latvian, needs a native read.
+
+[hud]
+score = "PUNKTI {n}"
+record = "REKORDS {n}"
+floor = "{n}. STĀVS"
+ready = "DĪVĀNS JĀUZNES 5. STĀVĀ"
+how1 = "TAVAS ROKAS TUR DĪVĀNA GALUS"
+how2 = "CEL UN LAID LEJĀ, NEAIZĶER NEKO"
+how1_two = "KATRS TUR SAVU DĪVĀNA GALU"
+
+[say]
+go = "NESAM!"
+near = "MATA TIESĀ! +{n}"
+bump = "BUM!"
+free = "UZMANĪGI!"
+cat_off = "ŅAU!"
+floor = "{n}. STĀVS! +{points}"
+cat = "KAĶIS BRAUC LĪDZI"
+home = "IENESTS! +{points}"
+stuck = "DĪVĀNS IESPRŪDA {n}. STĀVĀ"
+cheer = "KAIMIŅI PALĪDZ!"
+
+[crowd]
+hint = "SKATĪTĀJI: UZMUNDRINIET!"
+
+[rank]
+r0 = "DĪVĀNS PALIKA KĀPNĒS"
+r1 = "KRĀVĒJA MĀCEKLIS"
+r2 = "KRĀVĒJS"
+r3 = "PĀRVĀKŠANĀS MEISTARS"
+r4 = "KAĶA ŠOFERIS"
