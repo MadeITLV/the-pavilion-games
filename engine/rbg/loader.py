@@ -65,6 +65,10 @@ class GameSpec:
                         _flatten(_toml(os.path.join(self.folder, "strings.toml"), required=False)).items()}
         self.practice = m.get("practice")
         self.hidden = bool(m.get("hidden", False))
+        from .sound import MOODS, MOOD_FOR_GAME
+        self.music = m.get("music") or MOOD_FOR_GAME.get(self.id, "bouncy")
+        if self.music not in MOODS and self.music != "off":
+            raise GameError(f"{self.id}: music must be one of {', '.join(MOODS)} or off")
         self._module = None
         self._cls = None
         self._local_moves = None

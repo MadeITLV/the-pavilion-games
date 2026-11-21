@@ -22,6 +22,7 @@ def parse(argv=None):
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--practice", action="store_true", help="with --game: show the practice screen first")
     p.add_argument("--mute", action="store_true")
+    p.add_argument("--no-music", action="store_true", help="sound effects but no music")
     p.add_argument("--check", action="store_true", help="load and validate every game, then exit")
     p.add_argument("--debug", action="store_true",
                    help="open with the camera debugging view on (F2 toggles it)")

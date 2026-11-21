@@ -31,13 +31,21 @@ class Paraugs(Game):
         self.window -= dt
         did = inp.fired("LEC") if self.call == "LEC" else inp.down("TUPIES")
         if did:
-            self.score += 10 + int(self.window * 5)
+            gain = 10 + int(self.window * 5)
+            self.score += gain
             self.done += 1
+            n = self.ctx.fx.combo(window=3.0)
             self.ctx.sound("hit")
+            self.ctx.combo_sound(n)
+            self.ctx.fx.good(160, 66, f"+{gain}")      # sparks, ring, pop, a tiny freeze
+            if self.call == "TUPIES":
+                self.ctx.fx.dust(276, 150)
             self.flash = (self.ctx.t("call.good"), 0.5)
             self.next_call()
         elif self.window <= 0:
             self.ctx.sound("miss")
+            self.ctx.fx.break_combo()
+            self.ctx.fx.bad()                           # red flash and a shake
             self.flash = (self.ctx.t("call.late"), 0.5)
             self.next_call()
         self.squat = inp.level("TUPIES")
@@ -47,7 +55,8 @@ class Paraugs(Game):
         t = self.ctx.t
         g.lo.fill(g.pal.daugava)
         pygame.draw.rect(g.lo, g.pal.concrete, (0, 140, 320, 40))
-        g.text(t("hud.score", n=self.score), 4, 2, g.pal.plaster)
+        g.text(t("hud.score", n=self.score), 4, 2, g.pal.plaster,
+               scale=self.ctx.fx.bump_scale("score"))
         g.text(t("hud.time", s=max(0, int(self.left + 0.99))), 316, 2, g.pal.plaster, align="right")
         if self.ctx.record is not None:
             g.text(t("hud.record", n=self.ctx.record), 160, 2, g.pal.amber, align="center")
