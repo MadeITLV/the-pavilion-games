@@ -4,6 +4,7 @@ The rules live in core.py. This file only passes the player's hands and feet
 to the rules and draws what the rules hold.
 """
 import math
+import random
 
 import pygame
 from rbg import Game, Result
@@ -19,11 +20,149 @@ GUTS = dict(
 )
 POP_SCALE = {"amber": 1.2}
 
+# ambient life behind the counter: shoppers, steam, drifting clouds, the scale's needle
+SHOPPER_FEET = 120          # below the counter top (116), so only heads and shoulders show
+STEAM_X = 304               # a soup pot somewhere behind the right end of the counter
+COATS = ("carmine", "daugava", "verdigris", "brick", "tram", "concrete")
+HATS = ("scarf", "cap", "fur", "bare")
+
+
+class Life:
+    """Things going on in the market that have nothing to do with the round.
+    Own random stream, so a seeded round plays exactly the same."""
+
+    def __init__(self, ctx):
+        self.ctx = ctx
+        self.rng = random.Random(f"tirgus-life-{ctx.seed}")
+        self.t = 0.0
+        self.shoppers = []
+        self.next_shopper = 0.6
+        self.steam = []
+        self.steam_t = 0.0
+        self.needle, self.needle_v = 0.0, 0.0
+        self.threw = False
+        self._halls = None
+        self._puffs = {}
+        for _ in range(2):                                  # the market is already open
+            self._add_shopper(self.rng.uniform(30, 290))
+
+    def _add_shopper(self, x=None):
+        k = self.rng
+        d = k.choice((-1, 1))
+        self.shoppers.append(dict(
+            x=x if x is not None else (-8 if d > 0 else 328), d=d, v=k.uniform(7, 15), ph=k.random(),
+            coat=k.choice(COATS), hat=k.choice(HATS), bag=k.random() < 0.6, tall=k.randint(0, 2)))
+
+    def update(self, dt, thrown):
+        k = self.rng
+        self.t += dt
+        self.next_shopper -= dt
+        if self.next_shopper <= 0 and len(self.shoppers) < 4:
+            self._add_shopper()
+            self.next_shopper = k.uniform(2.5, 7.0)
+        for p in self.shoppers:
+            p["x"] += p["d"] * p["v"] * dt
+        self.shoppers = [p for p in self.shoppers if -12 <= p["x"] <= 332]
+        self.steam_t -= dt
+        if self.steam_t <= 0:
+            self.steam_t = k.uniform(0.18, 0.35)
+            self.steam.append([STEAM_X + k.uniform(-3, 3), 116.0, 0.0, k.uniform(2.2, 3.2), k.uniform(0, 6.3)])
+        for s in self.steam:
+            s[2] += dt
+            s[1] -= (9 + 4 * s[2]) * dt
+            s[0] += math.sin(self.t * 1.3 + s[4]) * 4 * dt - 2.5 * dt
+        self.steam = [s for s in self.steam if s[2] < s[3]]
+        if thrown and not self.threw:                       # the counter jolts when tante throws
+            self.needle_v += k.uniform(5, 9) * k.choice((-1, 1))
+        self.threw = thrown
+        self.needle_v += (-40 * self.needle - 3.5 * self.needle_v) * dt
+        self.needle += self.needle_v * dt
+
+    # ------------------------------------------------------------------ drawing
+    def halls(self):
+        """The pavilions from fons.png with its painted sky and clouds cut away."""
+        if self._halls is None:
+            pal = self.ctx.pal
+            im = self.ctx.image("lo/fons.png").copy()
+            px = pygame.PixelArray(im)
+            px.replace(pal.lite(pal.plaster, 0.2), (0, 0, 0, 0))
+            px.replace((255, 255, 255), (0, 0, 0, 0))
+            del px
+            self._halls = im
+        return self._halls
+
+    def draw_back(self, g):
+        lo, pal = g.lo, g.pal
+        for y0, y1, f in ((0, 18, 0.40), (18, 36, 0.33), (36, 120, 0.26)):     # an overcast Riga sky
+            lo.fill(pal.mix(pal.plaster, pal.tram, f), (0, y0, 320, y1 - y0))
+        clouds = self.ctx.image("lo/makoni.png")
+        w = clouds.get_width()
+        off = -int(self.t * 2.5) % w
+        lo.blit(clouds, (off - w, 0))
+        lo.blit(clouds, (off, 0))
+        lo.blit(self.halls(), (0, 0))
+        for p in self.shoppers:
+            self._shopper(lo, pal, p)
+        for x, y, age, life, _ in self.steam:
+            f = age / life
+            self._puff(lo, pal, x, y, 2 + int(f * 4), int(110 * (1 - f) * min(1.0, age * 4)))
+
+    def _puff(self, lo, pal, x, y, size, alpha):
+        key = (size, alpha // 10)
+        surf = self._puffs.get(key)
+        if surf is None:
+            surf = pygame.Surface((size, size), pygame.SRCALPHA, 32)
+            surf.fill((*pal.white, key[1] * 10))
+            if size > 2:                                    # knock the corners off
+                for c in ((0, 0), (size - 1, 0), (0, size - 1), (size - 1, size - 1)):
+                    surf.set_at(c, (0, 0, 0, 0))
+            self._puffs[key] = surf
+        lo.blit(surf, (int(x - size / 2), int(y - size / 2)))
+
+    def _shopper(self, lo, pal, p):
+        """A shopper behind the counter, half hidden by it and faded into the hall."""
+        back = pal.dark(pal.concrete, 0.2)
+        haze = lambda c: pal.mix(c, back, 0.45)
+        x, d = int(p["x"]), p["d"]
+        step = int((self.t * p["v"] * 0.35 + p["ph"]) * 2) % 2
+        top = SHOPPER_FEET - 20 - p["tall"] + step
+        coat, skin, ink = haze(getattr(pal, p["coat"])), haze((226, 184, 156)), haze(pal.balsam)
+        lo.fill(coat, (x - 3, top + 6, 7, 14))                              # coat
+        lo.fill(pal.dark(coat, 0.2), (x - 3 + (5 if d < 0 else 0), top + 7, 2, 8))   # the arm on our side
+        lo.fill(skin, (x - 2, top + 1, 5, 5))                               # face
+        lo.fill(ink, (x + (1 if d > 0 else -1), top + 3, 1, 1))             # eye, looking where they go
+        hat = p["hat"]
+        if hat == "scarf":
+            lo.fill(haze(pal.carmine if p["coat"] != "carmine" else pal.amber), (x - 3, top, 7, 3))
+            lo.fill(haze(pal.carmine if p["coat"] != "carmine" else pal.amber), (x - 3 - d, top + 2, 2, 3))
+        elif hat == "cap":
+            lo.fill(ink, (x - 2, top, 5, 2))
+            lo.fill(ink, (x + 2 * d, top + 1, 2, 1))
+        elif hat == "fur":
+            lo.fill(haze(pal.dark(pal.brick, 0.4)), (x - 3, top - 2, 7, 4))
+        else:
+            lo.fill(haze(pal.dark(pal.concrete, 0.4)), (x - 2, top, 5, 2))
+        if p["bag"]:                                                        # a string bag of oranges
+            bx = x + 4 * d
+            lo.fill(ink, (bx, top + 9, 1, 3))
+            lo.fill(haze(pal.amber), (bx - 1, top + 12, 3, 3))
+
+    def draw_needle(self, g):
+        """The scale's needle quivers on its pivot (the dial is lo/svari.png at 250, 86)."""
+        lo, pal = g.lo, g.pal
+        lo.fill(pal.plaster, (266, 90, 8, 11))
+        a = max(-0.9, min(0.9, self.needle + 0.04 * math.sin(self.t * 23)))
+        px, py = 270, 100
+        tip = (px + math.sin(a) * 9, py - math.cos(a) * 9)
+        pygame.draw.line(lo, pal.carmine, (px, py), tip, 2)
+        lo.fill(pal.balsam, (269, 99, 2, 2))
+
 
 class TirgusCirtiens(Game):
     def start(self, ctx):
         self.ctx = ctx
-        self.rules = Rules(ctx.t, rng=ctx.rng, record=ctx.record)
+        self.n = len(ctx.players)        # 2: both work the same counter, one till
+        self.rules = Rules(ctx.t, rng=ctx.rng, record=ctx.record, players=self.n)
         self.prev = {}          # last position of each hand
         self.hands = {}         # what to draw as cursors
         self.clock = 0.0
@@ -32,39 +171,47 @@ class TirgusCirtiens(Game):
         self.sign_landed = False
         self.intro_ticks = 0
         self.last_tick = None
+        self.life = Life(ctx)
 
     # ------------------------------------------------------------------ input
     def update(self, dt, inp):
         r = self.rules
         self.clock += dt
-        for side in ("left", "right"):
-            p = inp.pointer(side)
-            if not p.tracked:
-                self.prev.pop(side, None)
-                self.hands.pop(side, None)
-                continue
-            was = self.prev.get(side)
-            if was and p.speed >= r.k["cut_speed"]:
-                if r.swing(was[0], was[1], p.x, p.y):    # cut along the hand's real path, tick by tick
-                    self.ctx.sound("swish", 0.5)
-            r.hand(p.x, p.y, p.speed, dt)
-            self.prev[side] = (p.x, p.y)
-            self.hands[side] = (p.x, p.y, p.speed >= r.k["cut_speed"])
-        for ev in inp.events:
-            if ev.action == "SPERIENS":
-                r.kick(ev.side or "right")
-            elif ev.action == "CIRTIENS":
-                self.ctx.sound("swish", 0.3)
+        for i, pl in enumerate(inp.players[:self.n]):
+            for side in ("left", "right"):
+                hand = (i, side)
+                p = pl.pointer(side)
+                if not p.tracked:
+                    self.prev.pop(hand, None)
+                    self.hands.pop(hand, None)
+                    continue
+                was = self.prev.get(hand)
+                if was and p.speed >= r.k["cut_speed"]:
+                    if r.swing(was[0], was[1], p.x, p.y):    # cut along the hand's real path, tick by tick
+                        self.ctx.sound("swish", 0.5)
+                r.hand(p.x, p.y, p.speed, dt)
+                self.prev[hand] = (p.x, p.y)
+                self.hands[hand] = (p.x, p.y, p.speed >= r.k["cut_speed"])
+            for ev in pl.events:
+                if ev.action == "SPERIENS":
+                    r.kick(ev.side or "right")
+                elif ev.action == "CIRTIENS":
+                    self.ctx.sound("swish", 0.3)
         crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
         self.watchers = crowd.count if crowd else 0
         if crowd and (crowd.cheered or crowd.jumps):
             r.cheer()
         r.update(dt)
+        self.life.update(dt, r.throw_t > 0)
         r.sounds.clear()            # every sound now comes from the events below, with its effect
         self.feel()
         if r.state == "done":
             return Result(r.score, detail=r.detail(), title=self.ctx.t(r.rank_key()))
         return None
+
+    def abort(self):
+        r = self.rules
+        return Result(r.score, detail=dict(r.detail(), left_early=True))
 
     # ------------------------------------------------------------------ game feel
     def feel(self):
@@ -187,9 +334,10 @@ class TirgusCirtiens(Game):
 
         # ---- 8-bit world
         lo = g.lo
-        lo.blit(img("lo/fons.png"), (0, 0))
+        self.life.draw_back(g)
         lo.blit(img("lo/tante_met.png" if r.throw_t > 0 or r.bubble_t > 0 and int(self.clock * 6) % 2 else "lo/tante.png"), (20, 62))
         lo.blit(img("lo/svari.png"), (250, 86))
+        self.life.draw_needle(g)
         if r.bubble_t > 0:
             w = g.text_width(r.bubble) + 8
             pygame.draw.rect(lo, pal.balsam, (64, 54, w + 2, 18))
@@ -232,8 +380,11 @@ class TirgusCirtiens(Game):
             pts = [(x * s, y * s) for x, y, _ in r.trail]
             pygame.draw.lines(g.hd, pal.amber, False, pts, 4 * s)
             pygame.draw.lines(g.hd, pal.white, False, pts, 2 * s)
-        for side, (x, y, fast) in self.hands.items():
+        for (i, side), (x, y, fast) in self.hands.items():
             g.sprite(img("hd/cimds.png"), x, y, h=20 if fast else 24, flip=(side == "left"))
+            if self.n == 2:                              # a cuff in the player's colour
+                pygame.draw.rect(g.hd, pal.lite(pal.tram) if i else pal.amber,
+                                 pygame.Rect((x - 5) * s, (y + 10) * s, 10 * s, 3 * s))
 
         # ---- words on top (popups, shake and the red flash are ctx.fx's now: see feel())
         if r.banner_t > 0:

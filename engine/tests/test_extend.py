@@ -550,3 +550,124 @@ def test_stats_tool_reads_the_journal():
     tool.report(s, lines.append)
     assert any("paraugs" in ln and "50%" in ln for ln in lines), lines
     assert tool.main(["--data", data]) == 0 and tool.main(["--data", tempfile.mkdtemp()]) == 0
+
+
+def test_render_scale_for_big_displays():
+    from rbg.render import pick_render_scale, G
+    assert pick_render_scale((1280, 720)) == (4, 1)
+    assert pick_render_scale((1920, 1080)) == (6, 1)
+    assert pick_render_scale((1728, 1117)) == (5, 1)           # a laptop: as before
+    assert pick_render_scale((3840, 2160)) == (6, 2)           # 4K: drawn at 1080p, shown twice
+    assert pick_render_scale((2560, 1440)) == (4, 2)
+    assert pick_render_scale((1920, 1080), cap=3) == (3, 2)    # --render-scale 3 on a slow machine
+    assert pick_render_scale((3200, 1800)) == (5, 2)
+    assert pick_render_scale((2240, 1260)) == (6, 1)           # 7 fits; 6 leaves a thin border
+    assert pick_render_scale((200, 100)) == (1, 1)
+    # the quick way of putting the picture on the screen gives the very same pixels
+    win = pygame.display.set_mode((1280, 720))
+    shots = []
+    for fast in (False, True):
+        G.fast_present = fast
+        g = G(4)
+        g.begin()
+        pygame.draw.rect(g.lo, (200, 40, 40), (10, 10, 100, 60))
+        veil = pygame.Surface((100, 60), pygame.SRCALPHA)
+        veil.fill((10, 200, 40, 90))
+        g.lo.blit(veil, (60, 40))                    # see-through things blitted on the 8-bit layer
+        pygame.draw.circle(g.hd, (20, 30, 240, 128), (640, 360), 200)
+        g.text("ĀBOLS", 20, 100, g.pal.plaster, scale=2)
+        for shake in ((0, 0), (1.5, -1)):
+            g.shake(*shake)
+            g.present(win)
+            shots.append(pygame.image.tobytes(win, "RGB"))
+    G.fast_present = True
+    assert shots[0] == shots[2] and shots[1] == shots[3] and shots[0] != shots[1]
+
+
+def test_player_figure_follows_the_body_and_can_be_touched():
+    r = Rig(); r.join(); r.step(0.5)
+    inp = r.inp
+    assert inp.body is not None and inp.present
+    inp.stage(cx=100, floor_y=160, height=80)
+    pts = inp.mirror()
+    assert abs(pts["l_ankle"][1] - 160) < 2 and abs((pts["l_ankle"][0] + pts["r_ankle"][0]) / 2 - 100) < 2
+    assert 70 < 160 - pts["nose"][1] < 78                          # nose near the top of an 80-unit figure
+    assert pts["r_wrist"][0] > pts["l_wrist"][0]                   # a mirror: right hand on the right
+    assert inp.touch(*pts["nose"], r=3) == "nose"
+    assert inp.touch(pts["nose"][0], pts["nose"][1] - 30, r=5) is None
+    r.p.key(pygame.K_h, True); r.step(0.6)                         # right hand up: it can reach higher things
+    up = inp.mirror()
+    assert up["r_wrist"][1] < pts["nose"][1] - 10
+    assert inp.touch(up["r_wrist"][0], up["r_wrist"][1] - 2, r=4, parts=("l_wrist", "r_wrist")) == "r_wrist"
+    r.p.key(pygame.K_h, False)
+    r.tap(pygame.K_RIGHT); r.step(1.0)                             # a sidestep moves the figure
+    assert inp.mirror()["nose"][0] > pts["nose"][0] + 12
+    inp.stage(cx=100, floor_y=160, height=80, follow=False)
+    assert abs(inp.mirror()["nose"][0] - 100) < 3                  # or it stays put
+    r.tap(pygame.K_SPACE); r.step(0.2)
+    assert inp.mirror()["l_ankle"][1] < 158                        # a jump leaves the floor
+    r.step(1.0)
+    # eased: between two camera frames the figure keeps gliding
+    a = inp.mirror()["nose"]
+    r.p.key(pygame.K_DOWN, True); r.t += DT; r.p.step(DT)
+    pf = r.lock.update(BodiesFrame(r.t, [r.p.body()]))
+    inp.tick(1 / 60, [pf]); b = inp.mirror()["nose"]
+    inp.tick(1 / 60, []); c = inp.mirror()["nose"]
+    assert a[1] <= b[1] < c[1] or (b[1] == a[1] and c[1] == a[1]), (a, b, c)
+    r.p.key(pygame.K_DOWN, False)
+    # drawn where it stands, in the player's colour
+    from rbg.render import G
+    g = G(2); g.begin()
+    inp.stage(cx=100, floor_y=160, height=80)
+    r.step(1.0)
+    g.figure(inp, shadow=False)
+    nose = inp.mirror()["nose"]
+    assert tuple(g.hd.get_at((round(nose[0] * 2), round(nose[1] * 2))))[:3] == g.pal.amber
+    assert g.hd.get_at((2, 2))[3] == 0
+    g.begin(); g.figure(inp, alpha=120, color=g.pal.verdigris)
+    assert 100 < g.hd.get_at((round(nose[0] * 2), round(nose[1] * 2)))[3] < 140
+    # gone when the player is
+    r.p.present = False; r.step(1.0)
+    assert inp.body is None and inp.mirror() == {} and inp.touch(100, 100, 500) is None
+    g.begin(); g.figure(inp)
+    assert g.hd.get_bounding_rect().w == 0
+
+
+def test_forgiving_timing_listening_and_exertion():
+    r = Rig(); r.join(); r.step(0.5)
+    inp = r.inp
+    assert inp.recent("JUMP") is None
+    r.tap(pygame.K_SPACE); r.step(0.12)
+    assert inp.fired("JUMP") is None                     # the tick it fired on has passed
+    assert inp.recent("JUMP", 0.02) is None              # too long ago for a tight window
+    e = inp.recent("JUMP", 0.3, take=False)
+    assert e is not None and e.action == "JUMP"
+    assert inp.recent("JUMP", 0.3) is e and inp.recent("JUMP", 0.3) is None      # handed out once
+    r.step(1.0)
+    try:
+        inp.recent("NOPE"); assert False
+    except KeyError:
+        pass
+    # listening for one thing: the others stay quiet but are still measured
+    r.log.clear(); r.downs.clear()
+    inp.listen("SQUAT")
+    r.tap(pygame.K_SPACE); r.step(1.0); r.tap(pygame.K_a); r.step(0.8)
+    assert not r.log and inp.recent("JUMP", 5.0) is None, r.log
+    r.p.key(pygame.K_DOWN, True); r.step(0.6)
+    assert "SQUAT" in r.downs and inp.level("SQUAT") > 0.9 and inp.level("STAND") < 0.1
+    r.p.key(pygame.K_DOWN, False); r.step(0.8)
+    assert not r.fired("STAND")
+    inp.listen()
+    r.tap(pygame.K_SPACE); r.step(1.0)
+    assert len(r.fired("JUMP")) == 1
+    # exertion: rises with a lot of movement, falls back with rest
+    calm = inp.exertion
+    assert calm < 0.2
+    r.p.key(pygame.K_t, True)
+    for _ in range(12):
+        r.tap(pygame.K_c); r.step(1.0)
+    busy = inp.exertion
+    r.p.key(pygame.K_t, False); r.step(20.0)
+    assert busy > calm + 0.15 and inp.exertion < busy * 0.5, (calm, busy, inp.exertion)
+    inp.reset()
+    assert inp.exertion == 0.0 and inp._listen is None

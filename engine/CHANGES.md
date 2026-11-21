@@ -3,6 +3,47 @@
 Newest first. Each entry says what changed and why. The contract itself is in
 `engine/README.md`.
 
+## 2026-11-21: research, and three small things it asked for
+
+`docs/engine-research.md` lists what Kinect designers and public-display studies found,
+with sources, and what the engine does about each point.
+
+- `inp.recent(name, seconds)`: a move made a moment before its instant still counts.
+  Why: delay between a body and the screen is about a tenth of a second and cannot be
+  removed, only forgiven.
+- `inp.listen(*names)`: only the named actions fire. Why: look-alike moves cannot be
+  told apart, so a game should ask only for what matters now.
+- `inp.exertion`: how hard the last quarter minute was. Why: nothing in the research
+  says how long a body lasts, so games get the signal and the journal will show it.
+
+Tests: `uv run pytest engine/tests` (46 tests).
+
+## 2026-11-21: the player in the picture, and cheaper frames
+
+**The player's own figure** (`inp.stage`, `inp.mirror`, `inp.touch`, `inp.body`, `g.figure`):
+a game can draw the player's body where it likes and test what touches which joint.
+Why: until now a body was only a set of triggers (jumped, squatted). Seeing yourself
+in the game and being hit, missed or brushed by things on the screen is what makes a
+camera game feel like the body is really in it. The figure is eased to 60 frames a
+second because the camera gives 25 to 30. `games/paraugs` draws its players this way.
+
+**Cheaper frames** (measured with every game at 1280x720, no camera):
+- The see-through figures cleared, enlarged and blended the whole screen once per person.
+  Now only the box around each figure. A menu with two people in view went from 11.3 ms
+  to 4.8 ms a frame.
+- `G.present` enlarges the 8-bit layer straight into a surface of the window's own
+  format instead of making a new see-through one each frame, and skips clearing the
+  window when the picture covers it. A test checks the pixels are the same as before.
+  One consequence: `g.lo` is shown opaque. Translucent things blitted onto it blend as
+  before; nothing in the games drew raw alpha into it.
+- Full screen on a display bigger than 1920x1080 draws at 1080p or less and lets the
+  graphics card enlarge it in whole steps (`pygame.SCALED`), with `--render-scale N` to go
+  lower. Why: a 4K screen is nine times the pixels of 720p and every one was filled
+  by the processor. This path could not be tried on real hardware here; if it fails
+  the old one is used and a line is printed.
+
+Tests: `uv run pytest engine/tests` (44 tests).
+
 ## 2026-11-21, contract version 3: two players, and a cabinet that looks after itself
 
 Additions only, again. A game with `players = [1]` is untouched.

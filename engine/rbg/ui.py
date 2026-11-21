@@ -106,7 +106,7 @@ def figure_points(body, cx, floor_y, height, ref_x=0.0, ref_floor=FLOOR_Y, ref_h
 
 
 def draw_figure(surf, body, cx, floor_y, height, color, ref_x=0.0, ref_floor=FLOOR_Y,
-                ref_height=DEMO_HEIGHT, depth_cue=True, outline=None, hands=None):
+                ref_height=DEMO_HEIGHT, depth_cue=True, outline=None, hands=None, shadow=True):
     """A flat, solid body figure like the see-through people, drawn on `surf` in lo units.
     Hands and feet that come toward the camera are drawn bigger, so a lunge or a
     kick reads in a front view. `hands` gives the hands their own colour."""
@@ -130,9 +130,10 @@ def draw_figure(surf, body, cx, floor_y, height, color, ref_x=0.0, ref_floor=FLO
         return (round(p[n][0]), round(p[n][1]))
 
     # a shadow on the floor, so a jump visibly leaves the ground
-    sw = round(0.34 * s)
-    pygame.draw.ellipse(surf, pal.dark(pal.daugava, 0.45),
-                        (round(cx - sw), round(floor_y - 1), sw * 2, max(2, round(0.05 * s))))
+    if shadow:
+        sw = round(0.34 * s)
+        pygame.draw.ellipse(surf, pal.dark(pal.daugava, 0.45),
+                            (round(cx - sw), round(floor_y - 1), sw * 2, max(2, round(0.05 * s))))
 
     def paint(col, grow):
         for a, c in BONES:

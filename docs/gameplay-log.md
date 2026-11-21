@@ -20,6 +20,26 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 6: three games for two players
+
+The engine runs two players since contract 3. Research said groups walk up, so the games
+that gain most are the ones where two people share one picture.
+
+| Game | For two | How it scores |
+|---|---|---|
+| Goda sardze | Two guards flank the monument, as the real ones do. Both get the same command at the same moment. Each has their own stars. A dismissed guard does not stop the other. | Each guard has a score, the pair's score is the sum. A post both hold pays each 50 (ABI KĀ AKMENS!). The result names a winner. |
+| Kanāla pīles | Four hands in one canal, one basket. Ducks arrive 35% closer together. | The basket is the pair's score, and each player sees how many they put in. Catching one each at the same moment pays 2 extra (KOPĀ!). |
+| Tirgus cirtiens | Both work the same counter, pure co-op. The tante throws 30% faster. | One till, no winner. |
+
+Player one is amber and player two light blue everywhere (mats, cuffs, numbers). In Goda
+sardze the guard who stands on the left in the room is the left guard on the screen.
+
+Try it: `uv run engine/run.py --game goda-sardze --players 2`, then O and I bring the second
+puppet in and F4 gives it the keyboard. `tools/shot.py GAME --players 2` takes the pictures.
+
+Left for later: the other four games are built around one body in the middle of the picture
+(one hare, one pigeon, one basket) and need new drawing for a second player, not only rules.
+
 ## Round 5: three of the engine's new moves, each where it fits the story
 
 | Game | New move | What it does |
@@ -154,6 +174,6 @@ set the threshold), anything in Baravika and Uz kortočkām (next round, with nu
 
 ## Ideas waiting
 
-- Two-player rules for each game, once the engine runs two players.
+- Two players in Tramvajs (two hares racing), Balodis, Baravika and Kortočkas.
 - ~~Bystanders in the six older games~~ done in round 4 (the engine reports them as `inp.crowd` now).
 - The moves not used yet: reach, step, steer, energy. Steer could carry a game of its own.

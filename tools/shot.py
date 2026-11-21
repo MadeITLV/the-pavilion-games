@@ -8,7 +8,7 @@ Runs the real engine with the keyboard puppet and no keys pressed, saves one PNG
 per time in --at (seconds into the round). --poke runs a line of Python after the
 last --at time with `app` (the engine App, so `app.game` is the game object) in
 scope, then --then seconds later one more picture is saved. --keys holds keys for
-the whole run, e.g. --keys DOWN.
+the whole run, e.g. --keys DOWN. --players 2 starts a two-player round.
 """
 import argparse
 import os
@@ -29,6 +29,7 @@ def main():
     p.add_argument("--then", type=float, default=1.0)
     p.add_argument("--keys", nargs="*", default=[])
     p.add_argument("--seed", default="1")
+    p.add_argument("--players", type=int, default=1, choices=[1, 2], help="2 brings a second puppet in")
     p.add_argument("--out", default=os.path.join(tempfile.gettempdir(), "shots"))
     a = p.parse_args()
 
@@ -37,7 +38,7 @@ def main():
     from rbg.app import App
     from rbg.sources.keyboard import KeyboardSource
     args = run.parse(["--mute", "--data", tempfile.mkdtemp(), "--games", os.path.join(ROOT, "games"),
-                      "--seed", a.seed, "--game", a.game])
+                      "--seed", a.seed, "--game", a.game, "--players", str(a.players)])
     app = App(args, KeyboardSource())
     pygame.mouse.get_focused = lambda: False
     os.makedirs(a.out, exist_ok=True)
@@ -51,9 +52,20 @@ def main():
         pygame.image.save(app.window, path)
         print(path, app.state)
 
+    def key(name):
+        return pygame.event.Event(pygame.KEYDOWN, key=getattr(pygame, "K_" + name), unicode="")
+
+    if a.players == 2:                       # O: a second person walks in, I: they step into the play area
+        go(0.5)
+        go(0.5, [key("o")])
+        go(0.5, [key("i")])
+    waited = 0.0
     while app.state != "play":
         go(0.1)
-    go(0.05, [pygame.event.Event(pygame.KEYDOWN, key=getattr(pygame, "K_" + k), unicode="") for k in a.keys])
+        waited += 0.1
+        if waited > 30:
+            sys.exit(f"never reached the round, stuck in {app.state!r}")
+    go(0.05, [key(k) for k in a.keys])
     t = 0.0
     for at in sorted(a.at):
         go(at - t)

@@ -2,6 +2,71 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 3: living backdrops (Baravika, Kanāla pīles, Pēdējais tramvajs)
+
+A still backdrop makes a busy screen feel like a menu. Each of these three
+games now has a few slow, small things moving behind the play. They sit on
+the lo layer under every sprite (or are small hd sprites drawn before the
+round's own), never cross a lane, and draw from their own `random.Random`,
+never `ctx.rng`. Bot rounds give the same scores as before, seed for seed.
+Each game keeps this in its own `ambient.py`, which `game.py` ticks in
+`update` and draws between the backdrop layers. Drawing costs 0.1 to 0.3 ms
+more per frame at 1280x720, and a whole frame stays near 5 ms.
+
+- **Baravika**: the far forest wall is now a digitized photo of a real pine
+  wood, hazed toward the forest's night blue so it stays behind the drawn
+  trunks. Pine boughs hang from the top edge and sway, three slanted light
+  shafts slowly brighten and fade with dust motes in them, pine needles and
+  the odd leaf tumble down, and a red squirrel (also from a photo) bounds
+  along the far forest floor every half minute, stopping once to look at you.
+- **Kanāla pīles**: the backdrop's sky is cut out once so clouds drift behind
+  the far houses, with a dusk glow over the roofs. Windows go on and off, one
+  flickers blue with a TV, the water glints (warmer under the far wall, where
+  the windows reflect), a cyclist or a walker passes behind the railing, and a
+  gull (digitized photo) stands on the far wall, turns, takes off over the
+  roofs and later lands somewhere else. Another one glides past high now and then.
+- **Pēdējais tramvajs**: stars twinkle in the far layer. In the house layer
+  windows go on and off, both street lamps throw a cone of light and one of
+  them buzzes and stutters, and now and then a boxy car with headlights drives
+  the far lane behind the tracks. Each round also picks its weather: drizzle
+  with rain rings on the near pavement, light snow or a clear night. Nothing
+  lands where you run, so nothing looks like a puddle you have to jump.
+  Everything moves with the layer it belongs to, so the parallax stays right.
+
+The photo pieces come from `tools/digitize_scenery.py` (Open Images, CC BY
+2.0, in CREDITS.md) and are 0.5 to 13 KB each.
+
+## Round 3: backdrops that live (Tirgus cirtiens, Jumta balodis, Uz kortočkām)
+
+The play stayed the same; the world behind it now moves a little, so a round
+feels like an afternoon in Riga rather than a still picture. Every touch is
+quiet (faded colours, small, slow) and sits behind the play, draws from its
+own `random.Random` (never `ctx.rng`), so seeded rounds are identical, and
+costs about 0.1 to 0.2 ms a frame.
+
+- **One photographed sky for three games.** `tools/digitize_games.py --scenery`
+  cuts the clouds out of an Open Images photo (`ps.sky_layer`: only the
+  clouds kept, a few palette tones by brightness, ordered dither, edges
+  cross-faded so the strip tiles) into `makoni.png` for each game. The games
+  drift it sideways; the sky between clouds is whatever the game paints, so
+  the same picture works as an overcast market sky, a blue rooftop sky and a
+  dusk street sky. Credited in CREDITS.md.
+- **Tirgus cirtiens.** The painted sky and clouds are cut out of `fons.png` at
+  start and replaced by an overcast sky with drifting photo clouds behind the
+  pavilions. Shoppers in hats, headscarves and fur caps, faded into the hall,
+  walk past behind the counter with string bags. Steam rises from a soup pot
+  at the right end. The scale's needle quivers and jolts each time tante throws.
+- **Jumta balodis.** Clouds at two speeds: the photo clouds far and thin
+  (drawn at low alpha so the HUD and gulls stay readable), the drawn ones
+  nearer and faster. The sky colour now eases over a few seconds into a new
+  district instead of switching in one frame. Distant roofs gained TV aerials
+  and lit chimneys whose smoke leans with a gusty wind.
+- **Uz kortočkām.** Dusk clouds drift over the panel block and the pavilions.
+  Passers-by walk along the far pavement. Pigeons sit and peck on the
+  pavilion ledges and the block's roof, scatter when a tram comes and drift
+  back. A red PIENS neon on the dairy hall buzzes and stutters out, and lights
+  in the block go on and off.
+
 ## Round 2: every game reacts to every move
 
 Each game's adapter now turns what happens into effects and sound through

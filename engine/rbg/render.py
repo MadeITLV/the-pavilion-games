@@ -8,6 +8,19 @@ LO_W, LO_H = 320, 180
 SPRITE_DENSITY = 4          # sprite pixels per lo unit when no height is given
 
 
+def pick_render_scale(desktop, cap=6):
+    """How big to draw for a full-screen display: (scale, times).
+    The picture is drawn at 320*scale by 180*scale and the display shows every
+    pixel `times` times. Drawing gets slower with the square of the scale, so above
+    `cap` the graphics card does the rest of the enlarging, in whole steps."""
+    fit = max(1, min(desktop[0] // LO_W, desktop[1] // LO_H))
+    if fit <= cap:
+        return fit, 1
+    lo = min(4, cap)
+    best = max(range(lo, cap + 1), key=lambda r: (r * (fit // r), r))
+    return best, fit // best
+
+
 class G:
     """What a game's draw(g) receives."""
 
@@ -85,6 +98,32 @@ class G:
         self.hd.blit(s, r)
         return r
 
+    def figure(self, inp, color=None, alpha=255, outline=None, hands=None, shadow=True):
+        """Draw a player's own body as a flat figure, where `inp.stage(...)` put it.
+        It moves as the player moves, eased to the screen's frame rate. color
+        defaults to the player's colour (amber, light blue for player two).
+        Draws on the hd layer, so call order is draw order."""
+        body, f = getattr(inp, "body", None), getattr(inp, "frame", None)
+        if body is None or f is None:
+            return
+        from . import ui
+        cx, floor_y, height, follow = inp._stage
+        if color is None:
+            color = pal.amber if inp.slot == 0 else pal.lite(pal.tram, 0.35)
+        k = self.scale
+        target = self.hd
+        if alpha < 255:
+            if getattr(self, "_fig", None) is None:
+                self._fig = pygame.Surface(self.hd.get_size(), pygame.SRCALPHA, 32)
+            target = self._fig
+            target.fill((0, 0, 0, 0))
+        ui.draw_figure(target, body, cx * k, floor_y * k, height * k, color,
+                       ref_x=f.base.spot_x if follow else body.hip[0], ref_floor=f.base.ankle_y,
+                       ref_height=f.base.height, outline=outline, hands=hands, shadow=shadow)
+        if alpha < 255:
+            target.set_alpha(max(0, int(alpha)))
+            self.hd.blit(target, (0, 0))
+
     # ---- text ----------------------------------------------------------
     def text_width(self, s, scale=1):
         return font.text_width(s, scale)
@@ -113,12 +152,35 @@ class G:
         ww, wh = window.get_size()
         ox = (ww - LO_W * self.scale) // 2 + round(self._shake[0] * self.scale)
         oy = (wh - LO_H * self.scale) // 2 + round(self._shake[1] * self.scale)
-        window.fill((0, 0, 0))
-        big = pygame.transform.scale(self.lo, (LO_W * self.scale, LO_H * self.scale))
-        window.blit(big, (ox, oy))
+        size = (LO_W * self.scale, LO_H * self.scale)
+        if (ox, oy) != (0, 0) or (ww, wh) != size:
+            window.fill((0, 0, 0))          # bars around the picture, or a shaken frame
+        frame = self._frame_for(window, size)
+        if frame is not None:
+            # scale the 8-bit layer straight into a surface of the window's own
+            # format: no new surface each frame and no alpha maths for an opaque picture
+            pygame.transform.scale(self.lo, size, frame)
+            window.blit(frame, (ox, oy))
+        else:
+            window.blit(pygame.transform.scale(self.lo, size), (ox, oy))
         window.blit(self.hd, (ox, oy))
         if self.crt != "off":
             window.blit(self._crt_overlay(), (ox, oy))
+
+    fast_present = True
+
+    def _frame_for(self, window, size):
+        """A reusable opaque surface the size of the picture, or None where the
+        window's pixel layout differs from the layers' (then the plain path is used)."""
+        if not self.fast_present:
+            return None
+        f = self.__dict__.get("_frame")
+        if f is not None and f.get_size() == size and self._frame_win == window.get_masks():
+            return f
+        self._frame_win = window.get_masks()
+        ok = window.get_bytesize() == 4 and window.get_masks()[:3] == self.lo.get_masks()[:3]
+        self._frame = pygame.Surface(size, 0, window) if ok else None
+        return self._frame
 
     def _crt_overlay(self):
         """Faint dark line every lo row and a soft vignette: a hint of an old

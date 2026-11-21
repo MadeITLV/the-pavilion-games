@@ -19,6 +19,9 @@ def parse(argv=None):
     p.add_argument("--data", default=os.path.join(ROOT, "data"), help="folder for scores and profiles")
     p.add_argument("--window", default="1280x720", help="window size, e.g. 1280x720")
     p.add_argument("--fullscreen", action="store_true")
+    p.add_argument("--render-scale", type=int, default=None,
+                   help="full screen: draw at no more than 320xN by 180xN and let the graphics card "
+                        "enlarge it (default 6; try 3 or 4 if the frame rate is low)")
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--practice", action="store_true", help="with --game: show the practice screen first")
     p.add_argument("--players", type=int, default=1, choices=[1, 2],

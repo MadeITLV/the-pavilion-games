@@ -191,6 +191,60 @@ def backdrop(im, size=(320, 180), colours=32, tint=None, tint_amount=0.0, dither
     return reduce_colours(im, colours, dither).convert("RGB")
 
 
+BAYER4 = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], dtype=np.float32) / 16 + 1 / 32
+
+
+def sky_layer(im, size, tones, box=None, key="white", cut=(0.25, 0.85), light=(0.1, 0.95), overlap=40):
+    """Clouds cut out of a photographed sky as a lo-resolution layer that tiles sideways.
+
+    Only the clouds are kept (the sky between them is transparent), each lo pixel
+    one of a few palette tones picked by its brightness, with an ordered dither, so
+    one picture drifts over any sky colour a game paints underneath.
+
+    tones    palette colours from shade to highlight
+    key      "white": cloud is what is pale against blue sky; "warm": what is lit
+             warmer than a dusk sky
+    cut      cloudiness that maps to fully transparent .. fully solid (dithered between)
+    light    brightness range spread over the tones
+    overlap  columns cross-faded so the right edge runs on into the left
+    """
+    im = im.convert("RGB")
+    if box:
+        W, H = im.size
+        x0, x1, y0, y1 = box
+        im = im.crop((int(x0 * W), int(y0 * H), int(x1 * W), int(y1 * H)))
+    w, h = size
+    k = max((w + overlap) / im.width, h / im.height)
+    im = im.resize((round(im.width * k) + 1, round(im.height * k) + 1), Image.LANCZOS)
+    y = (im.height - h) // 2
+    arr = np.array(im.crop((0, y, w + overlap, y + h))).astype(np.float32) / 255.0
+    r, b = arr[..., 0], arr[..., 2]
+    if key == "warm":
+        cloud = r - b * 0.6
+    else:
+        cloud = arr.min(-1) - (b - r) * 0.5
+    lum = arr.mean(-1)
+
+    def norm(a):
+        lo_, hi_ = np.percentile(a, 2), np.percentile(a, 99.5)
+        return np.clip((a - lo_) / max(1e-6, hi_ - lo_), 0, 1)
+
+    cloud, lum = norm(cloud), norm(lum)
+    if overlap:
+        f = np.linspace(0, 1, overlap, dtype=np.float32)[None, :]
+        for a in (cloud, lum):
+            a[:, :overlap] = a[:, w:w + overlap] * (1 - f) + a[:, :overlap] * f
+    cloud, lum = cloud[:, :w], lum[:, :w]
+    th = np.tile(BAYER4, (h // 4 + 1, w // 4 + 1))[:h, :w]
+    solid = np.clip((cloud - cut[0]) / (cut[1] - cut[0]), 0, 1) > th
+    t = np.clip((lum - light[0]) / (light[1] - light[0]), 0, 1) * (len(tones) - 1)
+    idx = np.clip(np.floor(t + th), 0, len(tones) - 1).astype(np.int32)
+    out = np.zeros((h, w, 4), np.uint8)
+    out[..., :3] = np.array(tones, np.uint8)[idx]
+    out[..., 3] = np.where(solid, 255, 0)
+    return Image.fromarray(out)
+
+
 def credits(meta_csvs, ids=None):
     """Rows (id, title, author, page, licence) for the photos used, from Open Images metadata files."""
     want = set(ids or used)

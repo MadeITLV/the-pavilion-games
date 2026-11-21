@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import math
 import re
 from .crowd import Crowd
-from .frames import clamp, SIDES
+from .frames import clamp, SIDES, Body, LO_W, LO_H
 from .moves import LIBRARY, Move
 
 NAME_RE = re.compile(r"^[A-Z][A-Z0-9_]*$")
@@ -138,6 +138,10 @@ class PlayerInput:
         self.players = [self]
         self.crowd = Crowd()            # the app swaps in the live one
         self.present = False            # True while this player's body is in view
+        self.body = None                # the body, eased to the screen's 60 a second, or None
+        self._recent, self._listen = {}, None
+        self.exertion, self._ex_prev = 0.0, {}     # 0..1: how hard the last quarter minute was
+        self._stage = (LO_W / 2, LO_H - 10.0, 100.0, True)
         self._last_t = None
         self._active = "right"
 
@@ -145,6 +149,8 @@ class PlayerInput:
         for a in self.actions.values():
             a.reset()
         self.events, self.t, self._last_t = [], 0.0, None
+        self._recent, self._listen = {}, None
+        self.exertion, self._ex_prev = 0.0, {}
 
     # ---- engine side ---------------------------------------------------
     def tick(self, dt, frames):
@@ -167,12 +173,72 @@ class PlayerInput:
                 a.feed(f, cdt, self.t)
             for p in self.pointers.values():
                 p.feed(f, cdt)
+            if cdt > 0:
+                from .moves import _motion, _LIMBS
+                mean, _ = _motion(f, self._ex_prev, cdt, _LIMBS)
+                self.exertion += (clamp(mean / 0.5) - self.exertion) * clamp(cdt / 15.0)
+            else:
+                self._ex_prev.clear()
         self.events = []
-        for a in self.actions.values():
+        for name, a in self.actions.items():
             a.tick(dt, self.t)
+            if self._listen is not None and name not in self._listen:
+                a.fired, a.down, a.up = [], False, False       # not asked for now: stays quiet
+                continue
             self.events.extend(a.fired)
+            if a.fired:
+                self._recent[name] = a.fired[-1]
         for p in self.pointers.values():
             p.tick(dt)
+        self._ease_body(dt)
+
+    def _ease_body(self, dt):
+        """The camera gives 25 to 30 bodies a second, the screen 60 frames: glide
+        each joint toward its newest place so a drawn figure does not step."""
+        f = self.frame
+        if f is None or not self.present:
+            self.body = None
+            return
+        target = f.body.joints
+        if self.body is None:
+            self.body = Body(f.body.track_id, dict(target))
+            return
+        k = 1.0 - math.exp(-dt * 22.0)
+        old = self.body.joints
+        self.body.joints = {n: (tuple(a + (b - a) * k for a, b in zip(old[n], t)) if n in old else t)
+                            for n, t in target.items()}
+
+    # ---- the player's own figure on the screen ---------------------------
+    def stage(self, cx=LO_W / 2, floor_y=LO_H - 10.0, height=100.0, follow=True):
+        """Where this player's figure stands in the picture: feet at (cx, floor_y),
+        `height` screen units tall when standing. follow=True moves it sideways with
+        the player's own steps. mirror(), touch() and g.figure(inp) all use this."""
+        self._stage = (float(cx), float(floor_y), float(height), bool(follow))
+
+    def mirror(self):
+        """The player's joints as screen points, {name: (x, y)}, like a mirror: the
+        right hand is on the right. Empty while the player is not seen."""
+        f, b = self.frame, self.body
+        if b is None or f is None:
+            return {}
+        cx, floor_y, height, follow = self._stage
+        base = f.base
+        s = height / max(0.5, base.height)
+        ref_x = base.spot_x if follow else b.hip[0]
+        return {n: (cx + (x - ref_x) * s, floor_y - (y - base.ankle_y) * s)
+                for n, (x, y, _) in b.joints.items()}
+
+    def touch(self, x, y, r=6.0, parts=None):
+        """The name of the body part within r of the screen point (x, y), or None.
+        parts: only these joints, e.g. ("l_wrist", "r_wrist") or ("nose",)."""
+        best, best_d = None, r
+        for n, (px, py) in self.mirror().items():
+            if parts is not None and n not in parts:
+                continue
+            d = math.hypot(px - x, py - y)
+            if d <= best_d:
+                best, best_d = n, d
+        return best
 
     # ---- game side -----------------------------------------------------
     def _a(self, name):
@@ -200,6 +266,29 @@ class PlayerInput:
     def fired(self, name):
         f = self._a(name).fired
         return f[0] if f else None
+
+    def recent(self, name, seconds=0.2, take=True):
+        """The Event if the move fired within the last `seconds`, else None. Use it
+        where timing matters, so a jump a moment before the obstacle still counts:
+        the body is slower than a button and the camera adds its own delay.
+        take=True hands each fire out once."""
+        e = self._recent.get(name)
+        if name not in self.actions:
+            self._a(name)
+        if e is None or self.t - e.t > seconds:
+            return None
+        if take:
+            del self._recent[name]
+        return e
+
+    def listen(self, *names):
+        """Only these actions fire, turn on and off from now on; the rest stay quiet
+        (their levels are still read). Call with no names to hear everything again.
+        Asking only for the move that matters now is the surest cure for one
+        move setting off another."""
+        for n in names:
+            self._a(n)
+        self._listen = set(names) if names else None
 
     def pointer(self, side=None):
         if side is None:

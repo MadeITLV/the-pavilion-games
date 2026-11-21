@@ -6,6 +6,7 @@ import pygame
 from rbg import Game, Result
 
 from . import core
+from .ambient import ForestLife
 from .core import Rules, format_score, LANE_W, W, H, FOOT, SQUAT_PICK, ROUND_S
 
 SOUNDS = {"plink": "coin", "plink3": "coin", "bzzt": "lose", "plop": "miss",
@@ -33,6 +34,7 @@ class Baravika(Game):
         self.haul_t = 0.0
         self.last_sec = None
         self.hurry = False
+        self.life = ForestLife(ctx.image)          # backdrop life, its own random stream
 
     def format_score(self, n):
         return format_score(n).upper()
@@ -43,6 +45,7 @@ class Baravika(Game):
         r.watchers = crowd.count if crowd else 0
         if crowd and (crowd.cheered or crowd.jumps):
             r.cheer()
+        self.life.tick(dt)
         r.update(dt, {"lane": inp.value("JOSLA"), "squat": inp.level("TUPIES"),
                       "hands_low": inp.level("ABAS_ROKAS")})
         for s in r.sounds:
@@ -211,8 +214,16 @@ class Baravika(Game):
     def draw(self, g):
         k = g.scale
         fx = self.fx
-        for c in self.rules.draw():
+        life = self.life
+        back = True                      # still drawing the forest itself (lo rects)
+        for i, c in enumerate(self.rules.draw()):
             op = c["op"]
+            if i == 2:
+                life.far_wall(g)         # after the sky, under the drawn far trunks
+            if back and (op != "rect" or c["layer"] != "lo"):
+                back = False             # the forest is done: life goes in before the path
+                life.canopy_and_light(g)
+                life.squirrel_sprite(g)
             if op == "rect":
                 if c["w"] <= 0 or c["h"] <= 0:
                     continue
