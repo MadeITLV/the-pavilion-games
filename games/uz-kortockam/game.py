@@ -555,7 +555,9 @@ class UzKortockam(Game):
         my = gy + int((gh - 6) * self.depth)
         pygame.draw.rect(lo, pal.verdigris if ok else pal.carmine, (gx, my, 8, 6))
         pygame.draw.line(lo, pal.amber, (gx - 3, line_y), (gx + 28, line_y))
-        g.text(t("hud.line"), gx + 12, line_y - 12, pal.amber)
+        lw = g.text_width(t("hud.line"))
+        pygame.draw.rect(lo, pal.balsam, (gx + 11, line_y - 12, lw + 3, 11))   # keep it off the windows
+        g.text(t("hud.line"), gx + 13, line_y - 11, pal.amber)
         if r.up_timer > 0 and not r.over:               # the stripe is about to go
             frac = min(1.0, r.up_timer / rules.UP_GRACE)
             pygame.draw.rect(lo, pal.carmine, (gx - 2, gy + gh + 4, int(12 * frac), 3))
