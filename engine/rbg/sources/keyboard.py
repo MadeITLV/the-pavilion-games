@@ -59,6 +59,13 @@ class Puppet:
         self.keys = set()
         self.present = True
         self.t = 0.0
+        self.zlane = 0                   # W / S: a step toward the camera or back
+        self.zpos = z
+        self.run_ph = None               # T held: running on the spot
+        self.clap = None
+        self.one_leg = 0.0               # Z held: left foot off the floor
+        self.steer = 0.0                 # , and . held: hands on a wheel
+        self.steer_on = 0.0
 
     # ---- pose ----------------------------------------------------------
     def step(self, dt):
@@ -66,6 +73,17 @@ class Puppet:
         self.x = _ease(self.x, self.home_x + self.lane * 0.42 * self.k, dt, 2.2)
         self.squat = _ease(self.squat, 1.0 if self.squat_key else 0.0, dt, 4.0)
         self.lean = _ease(self.lean, self.lean_target, dt, 5.0)
+        self.zpos = _ease(self.zpos, self.z - self.zlane * 0.34 * self.k, dt, 2.0)
+        keys = self.keys
+        self.run_ph = (self.run_ph or 0.0) + dt * 3.2 if pygame.K_t in keys else None
+        self.one_leg = _ease(self.one_leg, 1.0 if pygame.K_z in keys else 0.0, dt, 4.0)
+        turn = (1.0 if pygame.K_PERIOD in keys else 0.0) - (1.0 if pygame.K_COMMA in keys else 0.0)
+        self.steer_on = _ease(self.steer_on, 1.0 if turn else 0.0, dt, 2.0 if turn else 1.5)
+        self.steer = _ease(self.steer, turn, dt, 5.0)
+        if self.clap is not None:
+            self.clap += dt
+            if self.clap > 0.95:
+                self.clap = None
         if self.jump_t is not None:
             self.jump_t += dt
             if self.jump_t > 0.53:
@@ -98,7 +116,7 @@ class Puppet:
         drop = self.squat * 0.42 * leg
         ankle_y = floor + 0.08 * k + jump
         hip_y = floor + 0.08 * k + leg - drop + jump
-        x, z = self.x, self.z
+        x, z = self.x, self.zpos
         a = math.radians(self.lean * 28.0)
         sx, sy = math.sin(a), math.cos(a)
 
@@ -121,6 +139,10 @@ class Puppet:
                 ph = min(1.0, kt / 0.1) if kt < 0.1 else max(0.0, 1.0 - (kt - 0.1) / 0.25)
                 ay += 0.30 * leg * ph
                 az -= 0.55 * leg * ph
+            if self.run_ph is not None:
+                ay += 0.20 * leg * max(0.0, sign * -math.sin(math.pi * self.run_ph))
+            if side == "left":
+                ay += 0.25 * leg * self.one_leg
             j[s + "_ankle"] = (ax, ay, az)
             half = math.dist((ax, ay, az), (x + sign * hw, hip_y, z)) / 2
             bend = math.sqrt(max(0.0, (leg / 2) ** 2 - half ** 2))      # keeps the leg its length
@@ -147,6 +169,23 @@ class Puppet:
             out, upv, reach = sign * 1.0, 0.0, 0.0
         if pygame.K_u in keys:
             out, upv, reach = sign * 0.19 * self.k / arm, 1.0, 0.0     # straight above the shoulders
+        if pygame.K_h in keys and side == "right" or pygame.K_y in keys and side == "left":
+            out, upv, reach = sign * 0.19 * self.k / arm, 1.0, 0.0     # one hand stretched high
+        if self.steer_on > 0:
+            b = self.steer_on
+            so, su = sign * 0.45, 0.1 - sign * 0.3 * self.steer
+            out, upv, reach = out + (so - out) * b, upv + (su - upv) * b, reach + (0.5 - reach) * b
+        if self.clap is not None:
+            c = self.clap
+            if c < 0.25:                                # hands come up apart
+                b = c / 0.25
+                out, upv, reach = out + (sign * 0.55 - out) * b, upv + (-0.15 - upv) * b, 0.3
+            elif c < 0.45:                              # and meet
+                b = min(1.0, (c - 0.25) / 0.1)
+                out, upv, reach = sign * (0.55 - 0.51 * b), -0.15, 0.3
+            else:                                       # then fall back to the sides
+                b = (c - 0.45) / 0.5
+                out, upv, reach = sign * (0.04 + 0.34 * b), -0.15 - 0.77 * b, 0.3 - 0.25 * b
         if pygame.K_v in keys and side == "right":
             out, upv, reach = 0.6 + 0.3 * math.sin(self.t * 2 * math.pi * 2.5), 0.45, 0.1
         if self.mouth is not None and side == "right":
@@ -198,6 +237,12 @@ class Puppet:
             self.mouse_hand = "left" if self.mouse_hand == "right" else "right"
         elif key == pygame.K_p:
             self.present = not self.present
+        elif key == pygame.K_w:
+            self.zlane = min(1, self.zlane + 1)
+        elif key == pygame.K_s:
+            self.zlane = max(-1, self.zlane - 1)
+        elif key == pygame.K_c:
+            self.clap = 0.0
 
 
 class KeyboardSource(Source):
@@ -205,16 +250,32 @@ class KeyboardSource(Source):
 
     def __init__(self, scale=1.0):
         self.puppet = Puppet(scale)
+        self.fan = None                  # O: a bystander beside the play area
         self.last = None
         self.acc = 0.0
 
     def handle_event(self, e):
-        if e.type == pygame.KEYDOWN:
+        if e.type in (pygame.KEYDOWN, pygame.KEYUP) and e.key in (pygame.K_o, pygame.K_l, pygame.K_j):
+            self.fan_key(e.key, e.type == pygame.KEYDOWN)
+        elif e.type == pygame.KEYDOWN:
             self.puppet.key(e.key, True)
         elif e.type == pygame.KEYUP:
             self.puppet.key(e.key, False)
         elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
             self.puppet.lunge[self.puppet.mouse_hand] = 0.0
+
+    def fan_key(self, key, down):
+        """O: a bystander walks in or leaves. L (hold): they cheer, hands up. J: they jump."""
+        if key == pygame.K_o:
+            if down:
+                self.fan = None if self.fan else Puppet(0.9 * self.puppet.k, x=1.25, z=3.1, track_id=2)
+                if self.fan:
+                    self.fan.mouse_hand = None
+        elif self.fan is not None:
+            if key == pygame.K_l:
+                self.fan.key(pygame.K_u, down)
+            elif key == pygame.K_j and down:
+                self.fan.key(pygame.K_SPACE, True)
 
     def set_mouse(self, x, y):
         self.puppet.mouse = (x, y)
@@ -237,7 +298,11 @@ class KeyboardSource(Source):
             n += 1
             self.puppet.step(step)
             t = now - self.acc
-            out.append(BodiesFrame(t, [self.puppet.body()] if self.puppet.present else []))
+            bodies = [self.puppet.body()] if self.puppet.present else []
+            if self.fan is not None:
+                self.fan.step(step)
+                bodies.append(self.fan.body())
+            out.append(BodiesFrame(t, bodies))
         if n == 6:
             self.acc = 0.0
         return out

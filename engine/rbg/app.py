@@ -9,6 +9,8 @@ import pygame
 
 from . import font
 from .contract import Context, Player, Result
+from .crowd import Crowd
+from .flow import Flow, start_level
 from .frames import LO_W, LO_H
 from .inputs import PlayerInput
 from .loader import discover, GameError
@@ -129,6 +131,7 @@ class App:
                                  f"(loaded: {[s.id for s in every]})")
         self.lock = PlayerLock(0, auto=bool(self.direct))
         self.ptr_inp = PlayerInput({})
+        self.crowd = Crowd()
         self.recorder = None
         if args.record:
             from .sources.replay import Recorder
@@ -224,8 +227,11 @@ class App:
             if pf is not None:
                 frames.append(pf)
                 self.last_body = pf.body
+            self.crowd.feed(bf, () if self.lock.state in (IDLE, ENROLLING) else (self.lock.track_id,))
+        self.crowd.tick(dt)
         lock_events, self.lock.events = self.lock.events, []
         for ev in lock_events:
+            self.mark(ev)
             if ev == "registered":
                 self.on_registered()
             elif ev == "released":
@@ -244,6 +250,11 @@ class App:
         if self.camview:
             self.draw_camview()
         self.g.present(self.window)
+
+    def mark(self, kind, **data):
+        """A note in the --record file, for the tuning tools."""
+        if self.recorder:
+            self.recorder.mark(kind, **data)
 
     def on_escape(self):
         if self.direct or self.state == "attract":
@@ -523,9 +534,16 @@ class App:
         self.practiced.add(spec.id)
         seed = self.args.seed if self.args.seed is not None else random.randrange(1 << 30)
         self.player.best = self.store.personal_best(self.player.profile_id, spec.id, spec.rules)
+        m = self.lock.measures
+        self.player.height = m["height"] if m else None
+        flow = Flow(start_level(self.store.skill(self.player.profile_id, spec.id, spec.rules),
+                                self.player.height))
         ctx = Context(spec, [self.player], self.store.record(spec.id, spec.rules),
-                      seed, random.Random(seed), self.sound)
+                      seed, random.Random(seed), self.sound, flow=flow)
+        self.flow = flow
         self.inp.reset()
+        self.inp.crowd = self.crowd
+        self.mark("round", game=spec.id, seed=seed, flow=round(flow.level, 3))
         self.round_seed = seed
         self.round_t = 0.0
         try:
@@ -612,6 +630,11 @@ class App:
 
     def save_round(self, res):
         spec, p = self.spec, self.player
+        flow = getattr(self, "flow", None)
+        if flow is not None and flow.used:
+            self.store.set_skill(p.profile_id, spec.id, spec.rules, flow.level)
+        self.mark("result", game=spec.id, score=int(res.score), t_round=round(self.round_t, 2),
+                  **({"flow": round(flow.level, 3)} if flow is not None and flow.used else {}))
         return self.store.add_round(
             spec.id, spec.rules, "1p", int(res.score), p.profile_id,
             None if p.guest else p.name, res.detail, res.title, self.round_t, self.round_seed)

@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import math
 import re
+from .crowd import Crowd
 from .frames import clamp, SIDES
 from .moves import LIBRARY, Move
 
@@ -135,6 +136,7 @@ class PlayerInput:
         self.frame = None
         self.t = 0.0
         self.players = [self]
+        self.crowd = Crowd()            # the app swaps in the live one
         self._last_t = None
         self._active = "right"
 
