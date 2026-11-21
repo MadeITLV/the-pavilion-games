@@ -6,8 +6,9 @@
 
 Writes games/lastekas/assets/:
 
-  fasade.png         the old house's front, an 8-bit lo backdrop (320 x 148, drawn at y = EAVE - 20),
-                     a real photographed palace front tinted to plaster, a few windows lit warm
+  fasade.png         the old house's front, an 8-bit lo backdrop (320 x 148, drawn at y = EAVE - 20):
+                     a photographed Jugendstil apartment house, squared up, its shadow lifted, rebuilt
+                     bay by bay to the screen's width and tinted to plaster, a few windows lamplit
   fasade_saule.png   the same front in the sun (the crowd's spell of sunshine, a won round)
   lasteka0..2.png    three icicles cut from photos, each straightened into the cone the game
                      draws (tip at the bottom middle pixel); the game shows the bottom `len` rows
@@ -37,10 +38,27 @@ BRICK = (200, 85, 61)
 VERDIGRIS = (95, 168, 143)
 BALSAM = (30, 26, 28)
 
-FACADE = "test/de1eabb2a3305ef5"            # a palace front under a grey sky, square on
-FACADE_BOX = (0.115, 0.885, 0.165, 0.735)
+# a Jugendstil apartment house in Trondheim, four storeys over shops, in winter
+FACADE = "test/f8b4d5b258970b00"
+# its front as photographed from the pavement (looking up, so it narrows): top left, top right,
+# bottom right, bottom left, in photo pixels. The top edge runs above the cornice, into the roof the
+# game draws over it; the bottom edge is the foot of the wall.
+FACADE_QUAD = [(159, 30), (852, 30), (937, 590), (81, 590)]
+FRONT = (856, 602)                           # the front squared up, in photo pixels
+# the squared-up front in bays, (x0, x1): the left wing, the stair gable, the right wing, and one
+# bay of the left wing (an arched shop window under two windows) to widen the house to the screen
+# The right wing lies half in the sun and half under a tree's shadow; the left wing, wholly in shade,
+# lifts evenly, so it stands mirrored for the right wing too ("_m": mirrored).
+BAYS = {"wing_l": (12, 385), "gable": (385, 530), "bay": (180, 380)}
+STREET = ["bay", "wing_l", "gable", "wing_l_m", "bay_m", "bay_m"]
+# the stair gable's shadow, drawn by hand (x0, x1, y_from): its edge zigzags over plain plaster,
+# where lifting sunlit plaster too does no harm
+GABLE_SHADE = [(385, 415, 250), (415, 530, 354)]
+STAIR_SRC, STAIR_DST = (415, 152, 530, 232), (415, 274)
 SIZE = (320, 148)                            # EAVE - 20 .. FLOOR
-LIT = [(23, 45), (48, 263), (71, 192), (23, 288), (48, 20), (73, 65)]   # (top, left) of the lit panes
+# windows lit behind their lace curtains, (x0, y0, x1, y1) in lo pixels of the finished backdrop
+LIT = [(64, 58, 82, 74), (122, 30, 134, 46), (207, 87, 219, 104), (274, 58, 288, 74), (32, 87, 43, 104),
+       (297, 30, 309, 46)]
 
 # icicles: (photo, crop box) of one icicle each; the crop runs from its root to its tip
 ICICLES = [
@@ -71,14 +89,85 @@ def _ramp(lum, stops):
     return stops[i] * (1 - f) + stops[i + 1] * f
 
 
-def facade(sunny=False):
+def _perspective(src, dst):
+    """Coefficients for PIL's PERSPECTIVE transform taking output corners dst to photo corners src."""
+    a, b = [], []
+    for (x, y), (u, v) in zip(dst, src):
+        a += [[x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]]
+        b += [u, v]
+    return tuple(np.linalg.solve(np.array(a, float), np.array(b, float)))
+
+
+def _unshade(im):
+    """The low sun throws the next house's shadow over half the front. Find the shaded plaster
+    (bluish and dim against the sunlit white), refine its edge pixel by pixel and lift it to the
+    sunlit tone, band by band (the shop floor is painted darker than the flats above)."""
+    from PIL import ImageFilter
+    arr = np.array(im).astype(np.float32)
+    sm = np.array(im.filter(ImageFilter.MedianFilter(5))).astype(np.float32)
+    lum = sm.mean(-1)
+    plaster = (sm.max(-1) - sm.min(-1) < 40) & (lum > 45)
+    shaded = plaster & (sm[..., 2] - sm[..., 0] > 6) & (lum < 200)
+    sunlit = plaster & ~shaded
+    frac = ndimage.uniform_filter(shaded.astype(np.float32), 41) / np.maximum(
+        1e-3, ndimage.uniform_filter(plaster.astype(np.float32), 41))
+    coarse = ndimage.binary_closing(ndimage.binary_opening(frac > 0.5, iterations=3), iterations=6)
+    near = ndimage.binary_dilation(coarse, iterations=22)
+    mask = ndimage.binary_erosion(coarse, iterations=18) | (near & (shaded | ~plaster))
+    mask = ndimage.binary_fill_holes(ndimage.binary_closing(ndimage.binary_opening(mask, iterations=2), iterations=3))
+    for x0, x1, y0 in GABLE_SHADE:
+        mask[:, x0:x1] = False
+        mask[y0:, x0:x1] = True
+    shop = round(im.height * 0.70)
+    for y0, y1 in ((0, shop), (shop, im.height)):
+        band = np.zeros_like(mask)
+        band[y0:y1] = True
+        gain = np.median(arr[band & ~mask & sunlit], 0) / np.median(arr[band & mask & shaded], 0)
+        arr[band & mask] *= gain
+    return Image.fromarray(arr.clip(0, 255).astype(np.uint8))
+
+
+def front():
+    """The house front squared up, its shadow lifted, the tram wires taken out, rebuilt bay by bay
+    to the screen's width and shrunk to lo pixels."""
     im = ps.photo(FACADE)
-    W, H = im.size
-    x0, x1, y0, y1 = FACADE_BOX
-    im = im.crop((int(x0 * W), int(y0 * H), int(x1 * W), int(y1 * H))).resize(SIZE, Image.LANCZOS)
+    w, h = FRONT
+    im = im.transform(FRONT, Image.PERSPECTIVE, _perspective(FACADE_QUAD, [(0, 0), (w, 0), (w, h), (0, h)]),
+                      Image.BICUBIC)
+    # a junction box of the tram wires hangs over the lowest stair windows: the pair above stands in
+    im.paste(im.crop(STAIR_SRC), STAIR_DST)
+    im = _unshade(im)
+    # the wires across the front: thin dark lines on light plaster, closed over upright
+    arr = np.array(im)
+    closed = ndimage.grey_closing(arr, size=(7, 1, 1))
+    wire = (_lum(closed) - _lum(arr) > 30) & (_lum(closed) > 150)
+    arr[wire] = closed[wire]
+    im = Image.fromarray(arr)
+    parts = []
+    for b in STREET:
+        x0, x1 = BAYS[b.removesuffix("_m")]
+        part = im.crop((x0, 0, x1, h))
+        parts.append(part.transpose(Image.FLIP_LEFT_RIGHT) if b.endswith("_m") else part)
+    street = Image.new("RGB", (sum(p.width for p in parts), h))
+    x = 0
+    for p in parts:
+        street.paste(p, (x, 0))
+        x += p.width
+    k = SIZE[1] / h
+    need = round(SIZE[0] / k)
+    gable = sum(p.width for p in parts[:STREET.index("gable")]) + (BAYS["gable"][1] - BAYS["gable"][0]) // 2
+    x0 = max(0, min(street.width - need, gable - need // 2))      # the stair gable behind the player
+    return street.crop((x0, 0, x0 + need, h)).resize(SIZE, Image.LANCZOS)
+
+
+def facade(sunny=False):
+    im = front()
     arr = np.array(ImageEnhance.Contrast(im).enhance(1.25)).astype(np.float32)
     lum = _lum(arr) / 255.0
     lum = (lum - np.percentile(lum, 3)) / (np.percentile(lum, 98) - np.percentile(lum, 3))
+    # the windows stand out against the wall around them (local contrast), the wall's own light evened
+    base = ndimage.gaussian_filter(lum, 4)
+    lum = (0.36 + base * 0.5 + (lum - base) * 2.0).clip(0, 1)
     if sunny:
         stops = [(70, 40, 34), (150, 92, 52), (214, 150, 80), (240, 196, 124), (252, 232, 186)]
     else:
@@ -88,19 +177,18 @@ def facade(sunny=False):
     keep = 0.22                                   # a little of the photo's own colour (the gold, the roof)
     arr = graded * (1 - keep) + arr * keep * (graded.mean() / max(1.0, arr.mean()))
 
-    # window panes: the dark blobs of glass. Some are lit, the way the drawn house had them.
-    dark = lum < 0.30
-    lab, _ = ndimage.label(dark)
-    lit = np.zeros(dark.shape, bool)
-    for i, sl in enumerate(ndimage.find_objects(lab)):
-        h, w = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
-        if 7 <= h <= 22 and 8 <= w <= 17 and any(abs(sl[0].start - r) <= 2 and abs(sl[1].start - c) <= 3 for r, c in LIT):
-            lit |= lab == i + 1
+    # a few windows lamplit: their pale curtains glow, the frames and bars stay dark
+    lit = np.zeros(lum.shape, bool)
+    shade = np.zeros(lum.shape)                   # 0..1 through each lit window, darkest to lightest
+    for x0, y0, x1, y1 in LIT:
+        win = lum[y0:y1, x0:x1]
+        lit[y0:y1, x0:x1] = win > 0.45
+        shade[y0:y1, x0:x1] = (win - 0.45) / max(1e-3, win.max() - 0.45)
     out_im = Image.fromarray(arr.clip(0, 255).astype(np.uint8))
     out_im = ps.backdrop(out_im, size=SIZE, colours=20, contrast=1.0, colour=1.0)
     # the lamplight goes in after the palette is cut, in three tones of its own (the glazing bars stay)
-    tones = np.array([(176, 100, 36), AMBER, (250, 214, 128)], np.uint8)
-    glow = tones[np.clip(((lum - lum[lit].min() if lit.any() else lum) * 9).astype(int), 0, 2)]
+    tones = np.array([(150, 84, 34), AMBER, (250, 214, 128)], np.uint8)
+    glow = tones[np.clip((shade * 3).astype(int), 0, 2)]
     px = np.array(out_im)
     px[lit] = glow[lit]
     out_im = Image.fromarray(px)
