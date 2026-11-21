@@ -57,6 +57,17 @@ class UzKortockam(Game):
         self.windows = {}            # panel-block windows switched from the drawn pattern: (row, col) -> lit
         self.window_t = 3.0
 
+    def _tell_flow(self, hits=0, misses=0):
+        """Tell the engine's dial how the player is doing. Three misses in a row
+        and the engine shows the move again in a corner box."""
+        flow = getattr(self.ctx, "flow", None)
+        if flow is None:
+            return
+        for _ in range(hits):
+            flow.hit()
+        for _ in range(misses):
+            flow.miss()
+
     def update(self, dt, inp):
         r = self.round
         self.clock += dt
@@ -119,6 +130,7 @@ class UzKortockam(Game):
                 ctx.sound("step", 0.35)
         self.was_down = down
 
+        self._tell_flow(hits=r.sounds.count("KRAKS"), misses=r.sounds.count("SVITRA"))
         if "KRAKS" in r.sounds:                                  # a seed cracked
             n = fx.combo(window=1.2)
             ctx.sound("crunch", 0.7)

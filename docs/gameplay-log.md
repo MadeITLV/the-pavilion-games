@@ -20,6 +20,21 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 8: the six older games tell the engine how the player is doing
+
+The engine's dial (`ctx.flow`) and the onboarding help box both need games to report
+successes and failures. Until now only Goda sardze and the example did.
+
+- All six older games now call `flow.hit()` and `flow.miss()` from their adapters
+  (`_tell_flow`): a cut and a drop, a cleared obstacle and a stumble, a seed and a lost hat,
+  a caught duck and a splash or a fake, a picked mushroom and a fly agaric, a cracked seed
+  and a lost stripe. Three misses in a row bring up the corner box that shows the move again.
+- Two games also read the dial, the two where bots showed first-timers lasting the shortest:
+  Tirgus cirtiens (a beginner gets 10% more time between throws, a regular up to 25% less)
+  and Jumta balodis (a beginner gets up to 14 px more room in every gate). Rules version 3 each.
+- Pēdējais tramvajs remembers a jump for 0.15 s, so one made a moment before landing still
+  counts. The engine research found the body and camera lag about a tenth of a second.
+
 ## Round 7: a ninth game, Lāstekas, played with the whole body
 
 The engine can now put the player's own figure in the picture and say which joint a point

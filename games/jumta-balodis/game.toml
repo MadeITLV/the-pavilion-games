@@ -2,7 +2,7 @@ id = "jumta-balodis"
 title = "Jumta balodis"
 cover = "../../covers/jumta-balodis.png"
 players = [1]
-rules = 2
+rules = 3
 on_lost = "pause"
 practice = ["VICINI", "PLANE"]
 

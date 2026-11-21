@@ -39,6 +39,17 @@ class Baravika(Game):
     def format_score(self, n):
         return format_score(n).upper()
 
+    def _tell_flow(self, hits=0, misses=0):
+        """Tell the engine's dial how the player is doing. Three misses in a row
+        and the engine shows the move again in a corner box."""
+        flow = getattr(self.ctx, "flow", None)
+        if flow is None:
+            return
+        for _ in range(hits):
+            flow.hit()
+        for _ in range(misses):
+            flow.miss()
+
     def update(self, dt, inp):
         r = self.rules
         crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
@@ -107,6 +118,9 @@ class Baravika(Game):
                 self.sound("count", 0.6, pitch=0 if sec > 1 else 5)
                 fx.bump("time")
             self.last_sec = sec
+        kinds = [e["kind"] for e in r.events]
+        self._tell_flow(hits=kinds.count("pick") + kinds.count("giant"),
+                        misses=sum(kinds.count(k) for k in ("musmire", "tarpaina", "omite_took", "giant_lost")))
         for e in r.events:
             self.react(e, bx, by)
 

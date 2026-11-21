@@ -93,6 +93,17 @@ class KanalaPiles(Game):
         pal = self.ctx.pal
         return pal.lite(pal.tram) if rules.owner(hand) else pal.amber
 
+    def _tell_flow(self, hits=0, misses=0):
+        """Tell the engine's dial how the player is doing. Three misses in a row
+        and the engine shows the move again in a corner box."""
+        flow = getattr(self.ctx, "flow", None)
+        if flow is None:
+            return
+        for _ in range(hits):
+            flow.hit()
+        for _ in range(misses):
+            flow.miss()
+
     def _nearest_hand(self, ev, among):
         best, best_d = None, None
         for hand in among:
@@ -113,6 +124,9 @@ class KanalaPiles(Game):
         for hand in lunged:
             if r.phase == "SPELE":
                 ctx.sound("swish", 0.35)
+        new = [f[0] for f in r.floaters if f[3] == 0.0]
+        self._tell_flow(hits=sum(new.count(k) for k in ("NOKERTA", "ATRA", "ZELTA")),
+                        misses=sum(new.count(k) for k in ("PLUNKS", "GUMIJA", "BATONS", "SODS")))
         for key, x, y, age, extra in r.floaters:
             if age != 0.0:
                 continue

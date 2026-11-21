@@ -213,11 +213,27 @@ class TirgusCirtiens(Game):
         r = self.rules
         return Result(r.score, detail=dict(r.detail(), left_early=True))
 
+    def _tell_flow(self, hits=0, misses=0):
+        """Tell the engine's dial how the player is doing. Three misses in a row
+        and the engine shows the move again in a corner box."""
+        flow = getattr(self.ctx, "flow", None)
+        if flow is None:
+            return
+        for _ in range(hits):
+            flow.hit()
+        for _ in range(misses):
+            flow.miss()
+
     # ------------------------------------------------------------------ game feel
     def feel(self):
         """Turn what the rules noted this tick into sparks, sounds and pops."""
         r, ctx, fx, pal = self.rules, self.ctx, self.ctx.fx, self.ctx.pal
         col = lambda name: getattr(pal, name)
+        kinds = [e[0] for e in r.events]
+        self._tell_flow(hits=kinds.count("cut"), misses=kinds.count("drop") + kinds.count("bumba"))
+        flow = getattr(ctx, "flow", None)
+        if flow is not None:                        # a beginner gets 10% more time between throws, a regular 25% less
+            r.pace = 1.25 - 0.5 * flow.level
         cuts = 0
         for kind, x, y, info in r.events:
             if kind == "cut":

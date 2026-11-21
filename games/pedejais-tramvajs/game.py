@@ -17,6 +17,7 @@ TEXT_SCALE = {'s': 1, 'm': 2, 'l': 3}
 FEET = rules.GROUND + 4          # where the hare's feet touch the pavement
 NEAR_ALT = 5.0                   # cleared a ground thing by less than this: a near miss
 NEAR_SQUAT = 0.15                # ducked less than this many seconds before a hanging thing
+JUMP_WAIT = 0.15                 # seconds a jump made just before landing is remembered
 LAND_SECS = 0.35                 # landing squash
 TAKEOFF_SECS = 0.12              # take-off stretch
 AFTER_LAYER = {'fons_tali': 'after_far', 'fons_majas': 'after_houses', 'iela': 'after_street'}
@@ -38,7 +39,19 @@ class PedejaisTramvajs(Game):
         self.jump_t = 9.0
         self.watch = {}             # id(obstacle) -> [min clearance, squat age at entry, near shown]
         self._squashed = {}
+        self.jump_wait = 0.0             # seconds a jump made in the air is still remembered
         self.life = StreetLife(ctx)       # backdrop life, its own random stream
+
+    def _tell_flow(self, hits=0, misses=0):
+        """Tell the engine's dial how the player is doing. Three misses in a row
+        and the engine shows the move again in a corner box."""
+        flow = getattr(self.ctx, "flow", None)
+        if flow is None:
+            return
+        for _ in range(hits):
+            flow.hit()
+        for _ in range(misses):
+            flow.miss()
 
     def update(self, dt, inp):
         s = self.s
@@ -46,8 +59,12 @@ class PedejaisTramvajs(Game):
         s.watchers = crowd.count if crowd else 0
         if crowd and (crowd.cheered or crowd.jumps):
             rules.cheer(s)
-        rules.update(s, dt, jump=bool(inp.fired('LEC')), squat=inp.held('TUPIES') > 0,
+        if inp.fired('LEC'):                          # a jump a moment before landing still counts
+            self.jump_wait = JUMP_WAIT
+        rules.update(s, dt, jump=self.jump_wait > 0, squat=inp.held('TUPIES') > 0,
                      pace=inp.level('SKREJIENS'))
+        self.jump_wait = 0.0 if 'lec' in s.sounds else max(0.0, self.jump_wait - dt)
+        self._tell_flow(hits=s.sounds.count('punkts'), misses=s.sounds.count('klup'))
         self.life.tick(dt, s.scroll)
         for name in s.sounds:
             self.ctx.sound(SOUNDS[name], 0.6 if name == 'punkts' else 1.0)

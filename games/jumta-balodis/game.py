@@ -9,6 +9,7 @@ from rbg import Game, Result
 from . import core
 from .core import PIGEON_X, ROOF_Y, YARD_Y, W, H
 
+ROOMY = 14.0          # extra pixels of gap in a gate for a beginner, none for a regular
 SOUNDS = {            # rule event -> (engine sound, volume); the rest get juice in _react
     "kaija": ("blip", 0.5),
     "publika": ("coin", 0.8),
@@ -60,10 +61,26 @@ class JumtaBalodis(Game):
             g.text(self.ctx.t("crowd.hint"), 160, 168, self.ctx.pal.plaster, align="center",
                    shadow=self.ctx.pal.balsam, layer="hd")
 
+    def _tell_flow(self, hits=0, misses=0):
+        """Tell the engine's dial how the player is doing. Three misses in a row
+        and the engine shows the move again in a corner box."""
+        flow = getattr(self.ctx, "flow", None)
+        if flow is None:
+            return
+        for _ in range(hits):
+            flow.hit()
+        for _ in range(misses):
+            flow.miss()
+
     def _react(self, dt, flap, was_started, presents):
         """Turn this frame's rule events and state changes into game feel."""
         r, ctx, fx, pal = self.r, self.ctx, self.ctx.fx, self.ctx.pal
         x, y = PIGEON_X, r.y
+        ev = list(r.events)
+        self._tell_flow(hits=ev.count("seklina") + ev.count("rajons"), misses=ev.count("cepure") + ev.count("bliks"))
+        flow = getattr(ctx, "flow", None)
+        if flow is not None:                         # a beginner gets wider gaps between the roofs and the wires
+            r.roomy = ROOMY * (1.0 - flow.level)
         for e in r.events:
             if e in SOUNDS:
                 name, vol = SOUNDS[e]
