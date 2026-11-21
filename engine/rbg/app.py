@@ -103,20 +103,39 @@ class Tile:
 
 
 class Dwell:
-    """Point-and-hold picking, used by every shell screen."""
+    """Point-and-hold picking, used by every shell screen.
+
+    A hand seen by a camera trembles. So the tile being held keeps the hand a
+    little past its edge (STICK lo units), and a hand that slips off for less
+    than GRACE seconds pauses the fill instead of starting it again."""
+
+    STICK = 6
+    GRACE = 0.3
 
     def __init__(self, tiles, hold=DWELL, delay=0.6):
         self.tiles, self.hold, self.delay = tiles, hold, delay
         self.hover, self.progress, self.age = None, 0.0, 0.0
+        self.off = 0.0                       # seconds the hand has been off the held tile
+
+    def tile(self, tid):
+        return next((t for t in self.tiles if t.id == tid), None)
 
     def update(self, dt, ptr, enter=False):
         self.age += dt
         hit = None
         if ptr is not None:
-            for t in self.tiles:
-                if t.rect.collidepoint(ptr.x, ptr.y):
-                    hit = t.id
-                    break
+            held = self.tile(self.hover) if self.hover is not None else None
+            if held is not None and held.rect.inflate(self.STICK * 2, self.STICK * 2).collidepoint(ptr.x, ptr.y):
+                hit = held.id
+            else:
+                for t in self.tiles:
+                    if t.rect.collidepoint(ptr.x, ptr.y):
+                        hit = t.id
+                        break
+        if hit is None and self.hover is not None and self.off + dt < self.GRACE:
+            self.off += dt                    # slipped off for a moment: hold the fill
+            return None
+        self.off = 0.0
         if hit != self.hover:
             self.hover, self.progress = hit, 0.0
         if hit is None or self.age < self.delay:
@@ -537,7 +556,12 @@ class App:
             return
         d = self.dwell
         prog = d.progress if d is not None and d.hover is not None else 0.0
-        ui.cursor(self.g, p.x, p.y, prog, self.now)
+        x, y = p.x, p.y
+        t = d.tile(d.hover) if d is not None and d.hover is not None else None
+        if t is not None:                    # drawn pulled a little toward what it holds
+            x += (t.rect.centerx - x) * 0.3
+            y += (t.rect.centery - y) * 0.3
+        ui.cursor(self.g, x, y, prog, self.now)
 
     def backdrop(self, title=None):
         g = self.g
