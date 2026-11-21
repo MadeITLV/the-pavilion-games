@@ -4,7 +4,7 @@ March in Riga. Icicles grow on the eaves of an old house, the tape on the paveme
 says UZMANĪBU! LĀSTEKAS!, and you are standing under them anyway.
 Plug-in for the shared engine (contract version 3).
 
-Run it: `uv run engine/run.py --game lastekas` (add `--players 2` for two)
+Run it: `uv run engine/run.py --game lastekas`
 
 Your whole body is in the picture: the figure under the roof is you, like a mirror.
 The game binds no moves. It only asks where your hands, head and shoulders are.
@@ -24,9 +24,6 @@ The game binds no moves. It only asks where your hands, head and shoulders are.
 - The first 9 seconds nothing grows right above a head, and a beginner is spared most
   overhead icicles after that. With one player the engine's difficulty dial sets the pace.
 - People watching can bring the sun out with a cheer: 4 seconds of double points.
-
-Two players stand side by side under the same roof, each with their own hats and score.
-One who runs out of hats is out and the other plays on.
 
 ## Stand-in keys
 
