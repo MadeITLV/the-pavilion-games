@@ -4,7 +4,7 @@ cover = "../../covers/tirgus-cirtiens.png"
 players = [1]
 rules = 3
 on_lost = "pause"
-practice = ["CIRTIENS", "SPERIENS"]
+practice = ["CIRTIENS"]
 
 [score]
 format = "Ls {whole},{cents:02d}"

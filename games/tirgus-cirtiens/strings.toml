@@ -14,7 +14,7 @@ record = "REKORDS {sum}"
 
 [intro]
 line1 = "ĀTRA ROKA CĒRT"
-line2 = "ZEMĀS PRECES SPER AR KĀJU"
+line2 = "RIPOJOŠĀS PRECES CĒRT ZEMU"
 line3 = "SVARU BUMBU NEAIZTIEC!"
 
 [tante]
@@ -63,4 +63,3 @@ arbuza_skeles = "ARBŪZA ŠĶĒLES!"
 
 [practice]
 CIRTIENS = "CĒRT AR ROKU!"
-SPERIENS = "SPER AR KĀJU!"

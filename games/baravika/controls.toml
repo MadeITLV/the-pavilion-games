@@ -8,8 +8,5 @@ move = "lane"
 move = "squat"
 on = 0.45
 
-[actions.ABAS_ROKAS]   # inp.level: both wrists near the ankles, for the giant bolete
-move = "hands_low"
-
 [actions.CELIES]
 move = "stand"
