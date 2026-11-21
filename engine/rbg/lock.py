@@ -1,0 +1,167 @@
+"""Player lock: turns 'every body in view' into 'the registered player'.
+
+A person registers by standing in the floor zone with both hands above the
+head. The lock then follows that one body and ignores everyone else.
+"""
+from .frames import Baseline, PlayerFrame, measures, MEASURE_KEYS, mid
+
+IDLE, ENROLLING, ACTIVE, LOST = "idle", "enrolling", "active", "lost"
+
+ZONE = dict(half_width=0.9, z_min=1.4, z_max=3.8)
+HOLD = 1.5              # seconds of join pose
+BRIDGE = 0.5            # a gap this short is not shown as lost
+RELEASE = 10.0          # seconds away before the slot is freed
+TOL = dict(height=0.035, shoulder_w=0.035, torso=0.035, leg=0.04, arm=0.035)
+
+
+# Mid-game a body is squatting, reaching or pointing at the camera, so only the
+# parts that keep their length in any pose are compared when finding it again.
+POSE_FREE = ("shoulder_w", "torso", "leg")
+
+
+def signature_distance(a, b, keys=MEASURE_KEYS, slack=1.0):
+    """0 is identical; under 1.0 counts as the same body."""
+    s = sum(((a[k] - b[k]) / (TOL[k] * slack)) ** 2 for k in keys)
+    return (s / len(keys)) ** 0.5
+
+
+def color_distance(a, b):
+    if not a or not b:
+        return None
+    return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5 / 441.7
+
+
+def in_zone(body, zone=ZONE, x_min=None, x_max=None):
+    x, _, z = body.hip
+    lo = -zone["half_width"] if x_min is None else x_min
+    hi = zone["half_width"] if x_max is None else x_max
+    return lo <= x <= hi and zone["z_min"] <= z <= zone["z_max"]
+
+
+def join_pose(body):
+    j = body.joints
+    return j["l_wrist"][1] > j["nose"][1] and j["r_wrist"][1] > j["nose"][1]
+
+
+class PlayerLock:
+    def __init__(self, slot=0, auto=False, x_min=None, x_max=None):
+        self.slot, self.auto = slot, auto
+        self.x_min, self.x_max = x_min, x_max
+        self.state = IDLE
+        self.events = []            # "registered", "lost", "reacquired", "released"
+        self.reset()
+
+    def reset(self):
+        self.state = IDLE
+        self.track_id = None
+        self.base = None
+        self.measures = None
+        self.color = None
+        self.progress = 0.0
+        self._acc = []
+        self._drop = 0.0
+        self._last_pos = None
+        self._last_t = None
+        self._gone = 0.0
+
+    def release(self):
+        if self.state in (ACTIVE, LOST):
+            self.events.append("released")
+        self.reset()
+
+    @property
+    def away(self):
+        """Seconds the player has been missing (0 while seen)."""
+        return self._gone
+
+    def update(self, bf):
+        """Feed one BodiesFrame. Returns a PlayerFrame while the player is seen."""
+        dt = 0.0 if self._last_t is None else max(0.0, min(0.5, bf.t - self._last_t))
+        self._last_t = bf.t
+        bodies = [b for b in bf.bodies if b.complete]
+        if self.state == IDLE:
+            for b in bodies:
+                if in_zone(b, x_min=self.x_min, x_max=self.x_max) and (self.auto or join_pose(b)):
+                    self.state, self.track_id = ENROLLING, b.track_id
+                    self._acc, self.progress, self._drop = [], 0.0, 0.0
+                    break
+            return None
+        if self.state == ENROLLING:
+            b = next((b for b in bodies if b.track_id == self.track_id), None)
+            ok = b is not None and in_zone(b, x_min=self.x_min, x_max=self.x_max) \
+                and (self.auto or join_pose(b))
+            if not ok:
+                self._drop += dt
+                if self._drop > 0.3:
+                    self.reset()
+                return None
+            self._drop = 0.0
+            self._acc.append(b)
+            self.progress += dt / (0.2 if self.auto else HOLD)
+            if self.progress >= 1.0:
+                self._finish_enrol()
+                return PlayerFrame(bf.t, self.slot, b, self.base)
+            return None
+        # ACTIVE or LOST: find our body
+        b = self._find(bodies, dt)
+        if b is not None:
+            if self.state == LOST:
+                self.events.append("reacquired")
+            self.state, self._gone = ACTIVE, 0.0
+            self.track_id = b.track_id
+            self._last_pos = b.hip
+            if b.color:
+                self.color = b.color
+            return PlayerFrame(bf.t, self.slot, b, self.base)
+        self._gone += dt
+        if self.state == ACTIVE and self._gone > BRIDGE:
+            self.state = LOST
+            self.events.append("lost")
+        if self._gone > RELEASE:
+            self.release()
+        return None
+
+    def _finish_enrol(self):
+        n = len(self._acc)
+        ms = [measures(b) for b in self._acc]
+        self.measures = {k: sum(m[k] for m in ms) / n for k in MEASURE_KEYS}
+        hips = [b.hip for b in self._acc]
+        ank = [mid(b.joints["l_ankle"], b.joints["r_ankle"])[1] for b in self._acc]
+        m = self.measures
+        self.base = Baseline(
+            hip_y=sum(h[1] for h in hips) / n, ankle_y=sum(ank) / n,
+            height=m["height"], leg=m["leg"], torso=m["torso"],
+            shoulder_w=m["shoulder_w"], arm=m["arm"],
+            spot_x=sum(h[0] for h in hips) / n, spot_z=sum(h[2] for h in hips) / n)
+        last = self._acc[-1]
+        self.color = last.color
+        self._last_pos = last.hip
+        self._acc = []
+        self.state, self.progress, self._gone = ACTIVE, 1.0, 0.0
+        self.events.append("registered")
+
+    def _find(self, bodies, dt):
+        lp = self._last_pos
+        reach = 0.25 + 4.0 * (dt + self._gone)        # how far a person can have moved
+
+        def near(b):
+            h = b.hip
+            return ((h[0] - lp[0]) ** 2 + (h[2] - lp[2]) ** 2) ** 0.5 <= reach
+
+        if self._gone <= BRIDGE:
+            # 1. same tracker ID, and it has not jumped across the room
+            for b in bodies:
+                if b.track_id == self.track_id and near(b):
+                    return b
+        # 2. a body that matches the stored signature; a new ID alone is never trusted
+        best, best_d = None, 1.0
+        for b in bodies:
+            d = signature_distance(measures(b), self.measures, POSE_FREE, slack=1.5)
+            cd = color_distance(b.color, self.color)
+            if cd is not None:
+                d = d * 0.7 + cd * 3.0
+            if self._gone <= BRIDGE and not near(b):
+                continue
+            if d < best_d:
+                best, best_d = b, d
+        return best

@@ -1,0 +1,11 @@
+# Tirgus cirtiens: two moves. Hand pointers need no binding.
+# Cutting itself follows the hand every tick (see game.py), so a curved swing cuts
+# along its real path. CIRTIENS is bound for the practice screen and the whoosh.
+
+[actions.CIRTIENS]
+move = "swing"
+min_speed = 2.0     # arm lengths per second. Keep equal to cut_speed in core.py
+
+[actions.SPERIENS]
+move = "kick"
+min_speed = 2.5     # leg lengths per second

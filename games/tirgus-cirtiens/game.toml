@@ -1,0 +1,10 @@
+id = "tirgus-cirtiens"
+title = "Tirgus cirtiens"
+cover = "../../covers/tirgus-cirtiens.png"
+players = [1]
+rules = 1
+on_lost = "pause"
+practice = ["CIRTIENS", "SPERIENS"]
+
+[score]
+format = "Ls {whole},{cents:02d}"

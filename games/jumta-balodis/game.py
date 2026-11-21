@@ -263,14 +263,17 @@ class JumtaBalodis(Game):
                 g.text(ctx.t("start.flap"), W // 2, 120, pal.amber, scale=2, align="center", shadow=pal.balsam)
             g.text(ctx.t("start.glide"), W // 2, 148, pal.plaster, align="center", shadow=pal.balsam)
         if r.started and self.banner_t < 2.5 and r.state == "play":
-            g.text(ctx.t("zone." + r.zone), W // 2, 36, pal.plaster, scale=2, align="center", shadow=pal.balsam)
+            g.text(ctx.t("zone." + r.zone), W // 2, 36, pal.amber, scale=2, align="center", shadow=pal.balsam, layer="hd")
             if r.zone_index > 0:
-                g.text(ctx.t("zone.rooster"), W // 2, 62, pal.amber, align="center", shadow=pal.balsam)
+                g.text(ctx.t("zone.rooster"), W // 2, 62, pal.plaster, align="center", shadow=pal.balsam, layer="hd")
         if r.state != "play":
-            g.text(ctx.t("crash.bang"), W // 2, 50, pal.amber, scale=3, align="center", shadow=pal.balsam)
             why = r.crash_by or "jumts"
             if why == "jumts" and r.zone == "tilts":
                 why = "tilts"
-            g.text(ctx.t("crash." + why), W // 2, 92, pal.plaster, align="center", shadow=pal.balsam)
+            pygame.draw.rect(g.lo, pal.balsam, (0, 88, W, 32))
+            pygame.draw.rect(g.lo, pal.amber, (0, 88, W, 1))
+            pygame.draw.rect(g.lo, pal.amber, (0, 119, W, 1))
+            g.text(ctx.t("crash.bang"), W // 2, 46, pal.amber, scale=3, align="center", shadow=pal.balsam, layer="hd")
+            g.text(ctx.t("crash." + why), W // 2, 92, pal.plaster, align="center", layer="hd")
             if r.crash_t > 0.9:
-                g.text(ctx.t("crash.bread"), W // 2, 106, pal.plaster, align="center", shadow=pal.balsam)
+                g.text(ctx.t("crash.bread"), W // 2, 105, pal.amber, align="center", layer="hd")

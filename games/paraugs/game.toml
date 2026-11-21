@@ -1,0 +1,10 @@
+id = "paraugs"
+title = "Paraugs"
+players = [1]
+rules = 1
+on_lost = "pause"
+hidden = true                   # example only: runs with --game, stays out of the menu
+practice = ["LEC", "TUPIES"]
+
+[score]
+format = "{n} P."

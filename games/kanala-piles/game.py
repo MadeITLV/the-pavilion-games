@@ -126,7 +126,7 @@ class KanalaPiles(Game):
 
         # hands: thumbs point inward, a grab closes the fist and shrinks it (it went forward)
         for hand, pos in self.hands.items():
-            if not pos:
+            if not pos or r.phase == "BEIGAS":
                 continue
             grabbing = r.grab[hand] > 0
             name = "roka_tver.png" if grabbing else "roka.png"

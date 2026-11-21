@@ -7,6 +7,6 @@ Run it: `python engine/run.py --game uz-kortockam`. With the keyboard stand-in: 
 - `rules.py` holds every rule and number, with no engine in it. Tune the game there.
 - `game.py` is the engine wrapper and all the drawing.
 - `tools/make_assets.py` redraws the sprites in `assets/`. `tools/test_rules.py` tests the rules (`python -m pytest tools`).
-- `preview/` has screenshots made with a stand-in for the engine, so the font differs from the real one.
+- `preview/` has screenshots taken from a scripted round in the real engine with the keyboard stand-in.
 
 Score is seeds times whole seconds held. Lives are the four stripes on the tracksuit.

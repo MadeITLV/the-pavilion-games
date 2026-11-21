@@ -1,0 +1,14 @@
+[hud]
+score = "PUNKTI {n}"
+time = "LAIKS {s}"
+record = "REKORDS {n}"
+
+[call]
+LEC = "LEC!"
+TUPIES = "TUPIES!"
+good = "LABI!"
+late = "PAR VĒLU!"
+
+[practice]
+LEC = "PALECIES!"
+TUPIES = "PIETUPIES!"
