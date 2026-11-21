@@ -163,7 +163,7 @@ def piles(level, seed):
                 rest = 0.55 + late * 2 + rng.uniform(0, 0.4)
         r.update(DT, hands, lunges)
         t += DT
-    return rules.ROUND, r.score, dict(caught=r.caught, pairs=getattr(r, "pairs", 0), fines=r.fines)
+    return t - rules.COUNTDOWN - rules.VERDICT, r.score, dict(hours=r.hour, caught=r.caught, pairs=getattr(r, "pairs", 0), fines=r.fines)
 
 
 def baravika(level, seed):

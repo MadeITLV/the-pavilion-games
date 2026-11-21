@@ -7,7 +7,12 @@ radio calls morning exercises and everybody in reach of the camera does them.
   * Every repetition pays. Reaching the norm pays extra and gets a TEICAMI!
   * Hard exercises and gentle ones alternate, and one in the middle is a rest
     (stand on one leg, or stand still and breathe).
-  * The last one is the free programme: anything you do counts.
+  * The last one is the free programme: anything you do counts. Then the next
+    programme starts, with norms 40% higher than the one before. There is no last
+    programme.
+  * Doing less than half of a norm earns a remark from the radio (the very first
+    exercise is forgiven). Three remarks and the radio sends you home: that is the
+    only way a round ends.
   * Once a round the radio crackles in the middle of an exercise: STOP! Whoever
     stands still until it comes back gets a bonus for discipline.
   * The people watching are the courtyard. The livelier they are, the more
@@ -29,6 +34,9 @@ FREE = 7.0               # the free programme at the end
 END_CARD = 3.5
 SLOTS = 7                # exercises before the free programme
 REP, NORM_BONUS, FREE_REP = 10, 30, 5
+REMARKS = 3              # this many remarks and the radio sends you home
+SLACK = 0.5              # less than this share of the norm earns a remark
+HARDER = 0.4             # every programme's norms are this much higher than the first one's
 FREEZE_S = 2.6           # the radio crackles: stand still this long...
 FREEZE_GRACE = 0.7       # ...after this long to notice
 FREEZE_BONUS = 40
@@ -79,10 +87,9 @@ class Round:
         self.rng = rng or random.Random(seed)
         self.flow = flow
         self.n = players
-        self.order = programme(self.rng)
-        # the crackle comes in one of the lively exercises, never the first and never the rest
-        self.freeze_slot = self.rng.choice([i for i in range(1, SLOTS) if self.order[i] in HARD])
-        self.freeze_at = self.rng.uniform(*FREEZE_AT)
+        self.round_no = 0          # programmes finished
+        self.remarks = 0
+        self._programme()
         self.frozen = [True] * players             # still standing still, during a crackle
         self.froze = [0] * players                 # crackles stood through
         self._work_t = 0.0
@@ -102,6 +109,12 @@ class Round:
         self.yard = 0.0            # how lively the courtyard is, 0..1, eased
         self.events = []           # (kind, player, info) this tick
         self.messages = []
+
+    def _programme(self):
+        self.order = programme(self.rng)
+        # the crackle comes in one of the lively exercises, never the first and never the rest
+        self.freeze_slot = self.rng.choice([i for i in range(1, SLOTS) if self.order[i] in HARD])
+        self.freeze_at = self.rng.uniform(*FREEZE_AT)
 
     @property
     def score(self):
@@ -134,6 +147,7 @@ class Round:
         self.phase, self.key = "CALL", self.order[self.slot]
         kind, norm = EXERCISES[self.key]
         scale = 0.7 + 0.6 * self._level()                    # a beginner's norm is 70%, a regular's 130%
+        scale *= 1.0 + HARDER * self.round_no                # and every programme asks for more
         self.norm = max(2, round(norm * scale)) if kind != "hold" else norm
         self.messages.append(("call", {"key": self.key}))
 
@@ -144,6 +158,14 @@ class Round:
                 self.flow.hit()
             elif all(r < self.norm / 2 for r in self.reps):
                 self.flow.miss()
+        first = self.round_no == 0 and self.slot == 0        # the first exercise of the morning is forgiven
+        if not first and all(r < self.norm * SLACK for r in self.reps):
+            self.remarks += 1
+            self.messages.append(("remark", {"n": self.remarks, "of": REMARKS}))
+            if self.remarks >= REMARKS:
+                self.phase, self.t = "END", 0.0
+                self.messages.append(("end", {"out": True}))
+                return
         self._call()
 
     def _rep(self, i, n=1.0):
@@ -239,13 +261,16 @@ class Round:
                         self.total_reps[i] += 1
                         self.events.append(("rep", i, {"n": int(self.reps[i]), "points": gain}))
             if self.t >= FREE:
-                self.phase, self.t = "END", 0.0
-                self.messages.append(("end", {}))
+                self.round_no += 1                           # the next programme, straight away
+                self._programme()
+                self.slot = -1
+                self.messages.append(("round", {"n": self.round_no + 1}))
+                self._call()
         elif self.phase == "END":
             if self.t >= END_CARD:
                 self.done = True
 
     def result(self):
         return {"score": self.score, "by": list(self.scores), "rank": rank_for(max(self.scores)),
-                "details": {"reps": list(self.total_reps), "norms": list(self.norms), "froze": list(self.froze),
+                "details": {"programmes": self.round_no, "remarks": self.remarks, "reps": list(self.total_reps), "norms": list(self.norms), "froze": list(self.froze),
                             "programme": list(self.order)}}

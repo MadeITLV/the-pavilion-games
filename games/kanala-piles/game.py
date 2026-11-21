@@ -217,11 +217,11 @@ class KanalaPiles(Game):
             ctx.sound("go", 0.6)
         elif r.phase == "SPELE":
             sec = int(math.ceil(r.left))
-            if r.left <= 10 and not self.hurry:
-                self.hurry = True
+            if (r.left <= 10) != self.hurry:                 # the last seconds of every hour
+                self.hurry = r.left <= 10
                 music = getattr(ctx, "music", None)
                 if music:
-                    music(hurry=True)
+                    music(hurry=self.hurry)
             if 0 < sec <= 5 and sec != self.last_n:
                 fx.bump("time")
                 ctx.sound("count", 0.5, 0 if sec > 1 else 5)
@@ -497,6 +497,9 @@ class KanalaPiles(Game):
             g.text(ctx.t("hud.laiks", s=int(math.ceil(r.left))), 4, 3,
                    pal.lite(pal.carmine, 0.45) if low else pal.plaster, shadow=pal.balsam, layer="hd", plate=pal.balsam,
                    scale=self.fx.bump_scale("time"))
+            met = r.hour_caught >= r.norm                 # this hour's norm, under the clock
+            g.text(ctx.t("hud.norma", n=r.hour_caught, of=r.norm), 4, 15, pal.amber if met else pal.plaster,
+                   shadow=pal.balsam, layer="hd", plate=pal.balsam)
             if ctx.record is not None:
                 g.text(ctx.t("hud.rekords", n=ctx.record), 316, 3, pal.amber, align="right",
                        shadow=pal.balsam, layer="hd", plate=pal.balsam)
