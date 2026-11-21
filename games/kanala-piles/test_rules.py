@@ -35,6 +35,7 @@ def test_duck_goes_in_the_basket():
 def test_fast_duck_counts_as_two_and_gold_as_five():
     r = playing(); put(r, "ATRA"); lunge(r)
     assert r.score == 2
+    r.update(0.5)                          # not at the same moment: that would be a two-hand catch
     put(r, "ZELTA"); lunge(r, hand="L")
     assert r.score == 7
 
@@ -43,6 +44,7 @@ def test_same_hand_must_rest_between_grabs():
     r = playing(); put(r, "PILE"); put(r, "PILE", x=620)
     lunge(r); lunge(r)
     assert r.score == 1
+    r.update(0.4)
     lunge(r, hand="L")
     assert r.score == 2
 
@@ -97,3 +99,33 @@ def test_a_full_round_has_everything_in_it():
         kinds |= {s.kind for s in r.swimmers}
         bread = bread or r.bread is not None
     assert {"PILE", "ATRA", "ZELTA", "GULBIS"} <= kinds and bread
+
+
+def test_both_hands_at_once_bring_one_more_duck():
+    r = playing(); put(r, "PILE", x=400); put(r, "PILE", x=800)
+    r.update(1 / 60, {"L": (400, 345), "R": (800, 345)}, {"L", "R"})
+    assert r.score == 3 and r.pairs == 1
+    assert any(f[0] == "DUBULTA" for f in r.floaters)
+
+
+def test_three_in_a_row_bring_one_more_and_a_slip_starts_over():
+    r = playing()
+    for i in range(3):
+        put(r, "PILE"); lunge(r); r.update(0.5)
+    assert r.score == 4 and r.streak == 3
+    lunge(r, x=100, y=345)                 # a miss
+    assert r.streak == 0 and r.best_streak == 3
+    r.update(0.5)
+    put(r, "PILE"); lunge(r)
+    assert r.score == 5
+
+
+def test_the_last_seconds_are_a_rush_and_the_basket_holds():
+    r = Round(3)
+    r.update(rules.COUNTDOWN + 0.01)
+    r.score = 5
+    r.t = rules.ROUND - rules.RUSH - 0.05
+    for _ in range(int(7.5 * 60)):
+        r.update(1 / 60)
+    assert r.rush and r.score == 5 and r.escaped == 0
+    assert len([s for s in r.swimmers if s.kind in rules.REAL]) >= 6
