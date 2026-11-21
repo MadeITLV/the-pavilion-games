@@ -37,6 +37,8 @@ FINAL_STOP = 4          # this stop is the depot: the tram gives up and the hare
 DEPOT_POINTS = 500
 CARROT_POINTS = 100     # per carrot left at the depot
 CHEER_GAP = 10.0        # seconds between two handfuls of talons thrown for a cheering crowd
+LATE = 0.14             # seconds the hare may be in an obstacle before it trips: a camera sees
+                        # a jump or a squat a moment after the body starts it
 MIN_GAP = 1.5           # never less than this many seconds between obstacles
 MAX_STUMBLES = 3
 BOARD_DIST = 56.0       # tram this close at a stop: the hare hops on
@@ -83,6 +85,7 @@ class Obstacle:
     hit: bool = False
     done: bool = False
     free: bool = False            # a warm-up obstacle: tripping on it costs no carrot
+    touch: float = 0.0            # seconds the hare has been in it, low or standing
 
 
 @dataclass
@@ -364,8 +367,11 @@ def update(s, dt, jump=False, squat=False, pace=0.0):
         left, right = ob.x + 3, ob.x + width - 3
         overlap = left < HARE_X + HARE_HALF and right > HARE_X - HARE_HALF
         if overlap and not ob.hit and s.hurt_t <= 0 and not riding and s.phase != 'gone':
-            if (typ == 'g' and s.alt < height) or (typ == 'h' and not s.squatting):
-                _stumble(s, ob)
+            # on the way up the hare is already getting clear, so that time does not count
+            if (typ == 'g' and s.alt < height and s.vy <= 0) or (typ == 'h' and not s.squatting):
+                ob.touch += dt
+                if ob.touch > LATE:
+                    _stumble(s, ob)
         if not ob.done and not ob.hit and right < HARE_X - HARE_HALF:
             _clear(s, ob)
         if s.spawned <= 4 and not ob.hit and not ob.done:

@@ -34,6 +34,10 @@ class Mikrins(Game):
         self.note = ("", 0.0, ctx.pal.plaster)
         self.loose = []                                # [x, y, vx, vy]: hubcaps rolling away
         self.wheel = 0.0                               # the wheel on the dashboard, eased
+        self.last_dist = 0.0
+        self.puff = 0.0                                # seconds to the next puff of exhaust
+        self.jolt = 0.0                                # the bus jumps on a bump, settles back
+        self.door = 0.0                                # the door light after a pickup
 
     def format_score(self, n):
         return str(n)
@@ -58,12 +62,30 @@ class Mikrins(Game):
         self.wheel += (steer - self.wheel) * min(1.0, dt * 12)
         self.cam += (r.x * 0.55 - self.cam) * min(1.0, dt * 6)
         bus_x = self.sx(r.x, 0)
+        moved = r.dist - self.last_dist
+        self.last_dist = r.dist
+        self.jolt = max(0.0, self.jolt - dt * 3)
+        self.door = max(0.0, self.door - dt)
+        if r.phase == "DRIVE" and moved > 0:                   # exhaust from the pipe, more when going hard
+            self.puff -= dt
+            if self.puff <= 0:
+                self.puff = 0.09 if r.green > 0 else 0.16
+                fx.burst(bus_x - 26, BASE + 2, pal.lite(pal.concrete, 0.25), n=1, speed=14, life=0.7,
+                         size=1.5, gravity=-18, spread=0.8, angle=math.pi * 0.85, fade_to=pal.lite(pal.tram, 0.4))
+            if r.green > 0 and int(self.clock * 30) % 3 == 0:  # the green wave: the kerbs fly by
+                for side in (-1, 1):
+                    fx.burst(self.sx(side * 0.98, 0.15), self.sy(0.15), pal.lite(pal.verdigris, 0.3), n=1,
+                             speed=60, life=0.25, size=1, gravity=0, spread=0.2,
+                             angle=math.pi / 2 + side * 0.9)
 
         for kind, x, info in r.events:
             if kind == "pickup":
                 fx.good(bus_x + 22, BASE - 34, t("say.pickup", points=info["points"]), pal.amber)
                 self.ctx.sound("coin", 0.8)
                 self.ctx.combo_sound(info["streak"], 0.5)
+                self.ctx.sound("bell", 0.35, pitch=5)          # the door chime
+                self.door = 0.6
+                fx.ring(bus_x + 22, BASE - 20, 3, 18, pal.amber, 0.3)
                 fx.bump("score")
             elif kind == "left_behind":
                 fx.pop(t("say.left"), W - 40, BASE - 30, pal.plaster, 1.0, rise=10)
@@ -72,22 +94,39 @@ class Mikrins(Game):
                 fx.bad(bus_x, BASE - 30, t("say.bump"))
                 fx.shake(0.2)
                 self.ctx.sound("thud", 0.9)
+                self.jolt = 1.0
+                fx.dust(bus_x, BASE + 4, n=10, color=pal.dark(pal.concrete, 0.1), width=34)
+                fx.burst(bus_x, BASE - 2, pal.dark(pal.daugava, 0.3), n=6, speed=50, life=0.4, size=1, gravity=220)
                 if info["lost"]:
                     fx.pop(t("say.out"), bus_x, BASE - 46, pal.plaster, 1.0, life=1.4)
             elif kind == "crash":
                 fx.bad(bus_x, BASE - 30, t("say.free" if info["free"] else "say.crash"))
                 fx.shake(0.35)
                 self.ctx.sound("hurt", 0.9)
+                self.ctx.sound("crunch", 0.6)
+                self.jolt = 1.0
+                fx.hitstop(0.06)
+                fx.sparks(bus_x + (16 if r.x < x else -16), BASE - 20, pal.amber, 10, 110)
+                fx.shards(bus_x, BASE - 24, pal.plaster, 5, 70)
                 if not info["free"]:
                     self.loose.append([bus_x, BASE - 4, 70.0 if r.x < x else -70.0, -90.0])
                     self.ctx.sound("tink", 0.8)
             elif kind == "wreck":
                 fx.bad(bus_x, BASE - 30, t("say.crash"))
                 fx.shake(0.6)
+                fx.hitstop(0.12)
+                fx.flash(pal.white, 0.12, 120)
+                fx.sparks(bus_x, BASE - 24, pal.amber, 16, 140)
+                fx.shards(bus_x, BASE - 24, pal.plaster, 10, 90)
+                self.jolt = 1.0
+                self.ctx.sound("crunch", 0.9)
                 self.ctx.sound("hurt", 1.0)
             elif kind == "near":
                 fx.pop(t("say.near", points=info["points"]), bus_x, BASE - 44, pal.plaster, 1.0, rise=12)
                 self.ctx.sound("swish", 0.6)
+                self.ctx.sound("honk", 0.45)                   # the other driver lets you know
+                fx.burst(bus_x, BASE - 30, pal.plaster, n=6, speed=90, life=0.25, size=1, gravity=0,
+                         spread=0.5, angle=math.pi if x > r.x else 0.0)
         for key, f in r.messages:
             if key == "go":
                 self.note = (t("say.go"), 1.2, pal.amber)
@@ -141,8 +180,20 @@ class Mikrins(Game):
     def _street(self, g):
         lo, pal, r = g.lo, g.pal, self.round
         green = r.green > 0
-        lo.fill(pal.lite(pal.tram, 0.55))
+        sky = pal.lite(pal.tram, 0.55)
+        lo.fill(sky)
+        pygame.draw.rect(lo, pal.lite(sky, 0.12), (0, 22, W, 16))                            # paler toward the horizon
+        pygame.draw.rect(lo, pal.lite(pal.amber, 0.75), (0, 38, W, HOR - 52))
         pygame.draw.rect(lo, pal.lite(pal.amber, 0.6), (0, HOR - 14, W, 14))                 # the low sun
+        sun_x = 236 - self.cam * 6
+        pygame.draw.circle(lo, pal.lite(pal.amber, 0.45), (round(sun_x), HOR - 10), 12)
+        pygame.draw.circle(lo, pal.lite(pal.amber, 0.8), (round(sun_x), HOR - 10), 8)
+        clouds = self.ctx.image("makoni.png")                                              # photographed clouds
+        clouds.set_alpha(90)
+        cw = clouds.get_width()
+        off = -int(self.clock * 3 + self.cam * 20) % cw
+        lo.blit(clouds, (off - cw, 0))
+        lo.blit(clouds, (off, 0))
         skyline = pal.dark(pal.daugava, 0.1)                                               # Old Riga far ahead
         shift = -self.cam * 12
         for x, w, h in ((40, 26, 10), (78, 14, 16), (120, 30, 9), (176, 18, 13), (214, 34, 8), (262, 16, 12)):
@@ -190,6 +241,10 @@ class Mikrins(Game):
                     wr = pygame.Rect(rect.x + (16 + wx * 44) * s, rect.y + 12 * s, 18 * s, 20 * s)
                     pygame.draw.rect(lo, pal.amber if (n + wx + side) % 4 == 0 else pal.daugava, wr)
                 pygame.draw.rect(lo, pal.dark(col, 0.45), (rect.x, rect.y - 3 * s, rect.w, max(1, 4 * s)))
+                if s > 0.3:                                                               # a door and a chimney up close
+                    dx = rect.x + (rect.w - 24 * s if side < 0 else 6 * s)
+                    pygame.draw.rect(lo, pal.dark(col, 0.5), (dx, rect.bottom - 22 * s, 16 * s, 22 * s))
+                    pygame.draw.rect(lo, pal.dark(col, 0.35), (rect.x + rect.w * 0.6, rect.y - 12 * s, 8 * s, 10 * s))
                 if n % 2 == 0:                                                            # a lamp post
                     px = self.sx(side * 1.1, z)
                     pygame.draw.rect(lo, pal.balsam, (px, self.sy(z) - 64 * s, max(1, 2 * s), 64 * s))
@@ -254,6 +309,9 @@ class Mikrins(Game):
             x += 2
         w, h = rules.BUS_HALF * 2 * ROAD, 44
         y = BASE + 6
+        if r.phase == "DRIVE":                                                             # cobbles rattle the bus
+            y -= int(r.dist * 18) % 2
+        y -= round(math.sin(self.jolt * math.pi) * 5 * self.jolt)
         lean = self.wheel * 3
         body = pal.plaster
         pygame.draw.ellipse(lo, pal.dark(pal.concrete, 0.5), (x - w / 2 - 2, y - 4, w + 4, 8))
@@ -274,7 +332,15 @@ class Mikrins(Game):
             pygame.draw.rect(lo, SKIN, (hx, win.bottom - 7 - bob, 4, 5))
             pygame.draw.rect(lo, pal.balsam, (hx, win.bottom - 8 - bob, 4, 2))
         for side in (-1, 1):                                                               # tail lights
-            pygame.draw.rect(lo, pal.carmine, (x + side * (w / 2 - 4) - 2, y - 13, 4, 5))
+            hard = r.stun > 0
+            pygame.draw.rect(lo, pal.lite(pal.carmine, 0.35) if hard else pal.carmine, (x + side * (w / 2 - 4) - 2, y - 13, 4, 5))
+            if hard:
+                pygame.draw.rect(lo, pal.lite(pal.carmine, 0.7), (x + side * (w / 2 - 4) - 1, y - 12, 2, 2))
+            if self.wheel * side > 0.45 and int(self.clock * 4) % 2 == 0:              # the indicator on the side it turns to
+                pygame.draw.rect(lo, pal.amber, (x + side * (w / 2 - 4) - 2, y - 8, 4, 2))
+        pygame.draw.rect(lo, pal.dark(pal.concrete, 0.3), (x - w / 2 + 2, y - 6, w - 4, 2))  # the bumper
+        if self.door > 0:                                                                  # the door light, front right
+            pygame.draw.rect(lo, pal.lite(pal.amber, 0.4), (x + w / 2 - 3, y - h + 6, 2, 6))
         pygame.draw.rect(lo, pal.balsam, (x - 9, y - 12, 18, 6))                            # the route plate
         g.text("M", x - 8, y - 12, pal.amber)
         for cx, cy, _, _ in self.loose:

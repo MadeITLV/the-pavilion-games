@@ -2,6 +2,27 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 8: Mikriņš gets its feel pass
+
+The new minibus game gets the same treatment as the others. The bus rattles on
+the cobbles, jumps on a pothole with dust and splashes, throws sparks and bits on a
+crash (with a short hit-stop), puffs exhaust (faster in a green wave, when the
+kerbs also streak by), flashes its indicator on the side it turns to and lights its
+brake lights while stunned. A pickup rings the door chime and lights the door; a
+near miss gets a honk from the other driver (new built-in `honk`). The sky gets a
+low sun, a paler horizon and the shared photographed clouds, and close houses get
+doors and chimneys.
+
+## Round 7c: full screen by default, on the external display, fast
+
+The engine now starts in full screen (`--windowed` for a window). With an
+external monitor plugged in it opens on the biggest display; `--display N`
+chooses another. On any display larger than 1280x720 it draws at 1280x720,
+which is the sprites' own density, and the graphics card enlarges the picture
+to the screen. Before, a 1080p-sized display was drawn at full size on the
+processor: 7.6-8.2 ms a frame here against 3.6-4.2 ms now, which leaves the
+camera's pose model the rest.
+
 ## Round 7b: the square and the roofs make their own noises
 
 Four new built-in sounds: `coo`, `shutter`, `chatter` and `giggle`. In Goda
