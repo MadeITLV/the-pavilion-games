@@ -1,4 +1,0 @@
-# Dīvāns reads where the hands are in the picture through inp.mirror().
-# It binds no moves from the library, and needs no depth.
-
-[actions]

@@ -97,7 +97,7 @@ T["make_room"] = "CITI GAIDA RINDĀ!"
 T["once_more"] = "VĒLREIZ!"
 T["hit"] = "HITS!"
 T["new"] = "JAUNA!"
-T["see_feet"] = "ATKĀP, LAI KAMERA REDZ TAVAS KĀJAS!"
+T["see_feet"] = "ATKĀP, LAI KAMERA REDZ TAVUS CEĻUS!"
 T["too_near"] = "ATKĀP TĀLĀK NO KAMERAS!"
 T["too_far"] = "NĀC TUVĀK KAMERAI!"
 T["to_middle"] = "NOSTĀJIES PA VIDU!"
@@ -645,8 +645,6 @@ class App:
             g.text(title, LO_W / 2, 6, pal.amber, scale=2, align="center", shadow=pal.balsam)
         if self.player and self.state not in ("attract", "wait"):
             g.text(self.player.name, LO_W - 4, LO_H - 12, pal.concrete, align="right")
-            if self.player2 is not None and self.lock2.state in (ACTIVE, LOST):
-                g.text(self.player2.name, 4, LO_H - 12, self.player_color(1))
 
     def board_lines(self, spec, x, y, limit=5, mark=None):
         g = self.g
@@ -804,8 +802,8 @@ class App:
         """A word over each person in view on how to join: come closer, to the
         middle, raise your hands, hold on. Follows their see-through figure."""
         bodies = self.last_bodies.bodies if self.last_bodies else []
-        second = self.lock.state in (ACTIVE, LOST)       # the first is in: invite a second
-        if not bodies or (second and not self.p2_open):
+        second = False                     # single player only: nobody is invited to join a player
+        if not bodies or self.lock.state in (ACTIVE, LOST):
             return
         lock = self.lock2 if second else self.lock
         col = self.player_color(1) if second else pal.verdigris
@@ -834,7 +832,7 @@ class App:
             if not b.has("l_hip", "r_hip"):
                 continue
             x, z = place(b)          # real metres: a webcam puts a child too far away
-            if not with_hands(b).complete and z >= ZONE["z_min"]:     # feet out of view: can't join
+            if not with_hands(b).complete and z >= ZONE["z_min"]:     # knees out of view: can't join
                 word = T["see_feet"]
             elif z > ZONE["z_max"]:
                 word = T["closer"]
@@ -856,9 +854,8 @@ class App:
             self.g.text(self.framing_hint(), LO_W / 2, 100, pal.carmine, align="center")
 
     def framing_hint(self):
-        """Why someone the camera sees cannot join: the feet are out of the picture (the
-        usual case with a laptop camera at arm's length), too near, too far, or off to the
-        side. None while nobody is seen or the person stands right."""
+        """Why someone the camera sees cannot join: the knees are out of the picture (feet
+        may be; the camera fills them in), too near, too far, or off to the side. None while nobody is seen or the person stands right."""
         if self.lock.state not in (IDLE, ENROLLING) or self.source.name in ("keyboard", "replay"):
             return None
         bodies = self.last_bodies.bodies if self.last_bodies else []
@@ -987,17 +984,6 @@ class App:
         pygame.draw.rect(g.hd, col, r, border_radius=2 * k)
         g.text(word, rect.centerx, rect.bottom - 5, pal.plaster, align="center", layer="hd")
 
-    def draw_two_badge(self, spec, rect):
-        """A tag on covers of games two can play; lit when two players stand ready."""
-        if 2 not in spec.players or not self.two:     # only worth a tag when two stand ready
-            return
-        g, k = self.g, self.g.scale
-        tag = pygame.Rect((rect.right - 15) * k, (rect.y - 3) * k, 17 * k, 11 * k)
-        on = self.two
-        pygame.draw.rect(g.hd, pal.balsam, tag.inflate(2 * k, 2 * k), border_radius=2 * k)
-        pygame.draw.rect(g.hd, self.player_color(1) if on else pal.concrete, tag, border_radius=2 * k)
-        g.text("x2", rect.right - 6.5, rect.y - 1, pal.balsam, align="center", layer="hd")
-
     def do_menu(self, dt):
         g = self.g
         self.backdrop(T["choose"])
@@ -1013,7 +999,6 @@ class App:
                     lifted = t
                 else:
                     self.draw_cover(self.specs[t.id[1]], t.rect)
-                    self.draw_two_badge(self.specs[t.id[1]], t.rect)
                     self.draw_cover_tag(self.specs[t.id[1]], t.rect)
         if lifted is not None:                       # the one pointed at comes forward
             grow = 0.25 if getattr(self, "menu_rows", 1) == 1 else 0.12
@@ -1021,7 +1006,6 @@ class App:
             r.top = max(24, lifted.rect.top - 4) if grow > 0.2 else r.top
             r.left = max(2, min(LO_W - 2 - r.w, r.left))
             self.draw_cover(self.specs[lifted.id[1]], r, lit=True)
-            self.draw_two_badge(self.specs[lifted.id[1]], r)
             self.draw_cover_tag(self.specs[lifted.id[1]], r)
             if self.dwell.progress > 0:
                 w = int((r.w + 4) * min(1.0, self.dwell.progress))
@@ -1280,6 +1264,8 @@ class App:
             self.fail(f"{type(e).__name__}: {e}")
             return
         self.sound.music_volume(0.3 if paused else 1.0)
+        if not paused:                      # the scene's own far-off sounds: birds, dogs, gulls
+            self.sound.ambient(dt, self.spec.id, getattr(self.spec, "ambience", None))
         if paused:
             self.draw_pause()
         if res is not None:

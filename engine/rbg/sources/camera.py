@@ -208,6 +208,7 @@ class CameraSource(Source):
         self.zoff = {}              # (track id, joint) -> (t, metres in front of the torso)
         self.shape = {}             # track id -> left/right guard state, see _fix_sides
         self.places = {}            # own ids for when the tracker gives none: id -> (t, u, v)
+        self.legs = {}              # track id -> (thigh, shin) in pixels, see _fill_legs
         self._next_id = 1000
 
     def _open(self, model, device):
@@ -563,6 +564,7 @@ class CameraSource(Source):
             self.held = {k: v for k, v in self.held.items() if k[0] in live}
             self.zoff = {k: v for k, v in self.zoff.items() if k[0] in live}
             self.shape = {k: v for k, v in self.shape.items() if k in live}
+            self.legs = {k: v for k, v in self.legs.items() if k in live}
 
     def _make_preview(self, img, dep, res):
         """Small pictures and the raw detections, for the debugging view."""
@@ -668,6 +670,34 @@ class CameraSource(Source):
             pts[ia], pts[ib] = g[ia] + shift, g[ib] + shift
             cf[ia] = cf[ib] = max(MIN_CONF, min(cf[ia], cf[ib]))
 
+    def _fill_legs(self, pid, pts, cf, idx):
+        """In a small room the feet are below the picture; the knees are the lowest points
+        to count on. A missing ankle is put straight below its knee, at the shin length
+        last seen (or a typical one), so the body still counts as whole and a jump still
+        lifts the ankles. Knees are not made up: without them nobody joins."""
+        thigh, shin = self.legs.get(pid, (None, None))
+        for s_ in ("l", "r"):
+            h, k, a = idx[s_ + "_hip"], idx[s_ + "_knee"], idx[s_ + "_ankle"]
+            if cf[h] >= MIN_CONF and cf[k] >= MIN_CONF:
+                d = float(abs(pts[k][1] - pts[h][1]))
+                thigh = d if thigh is None else max(d, thigh * 0.995)
+            if cf[k] >= MIN_CONF and cf[a] >= MIN_CONF:
+                d = float(abs(pts[a][1] - pts[k][1]))
+                shin = d if shin is None else max(d, shin * 0.995)
+        if thigh is None:                          # torso length is about the thigh's
+            sh = (pts[idx["l_shoulder"]][1] + pts[idx["r_shoulder"]][1]) / 2
+            hp = (pts[idx["l_hip"]][1] + pts[idx["r_hip"]][1]) / 2
+            thigh_guess = float(abs(hp - sh)) * 0.85
+        else:
+            thigh_guess = thigh
+        shin_guess = shin if shin is not None else thigh_guess * 0.95
+        self.legs[pid] = (thigh, shin)
+        for s_ in ("l", "r"):
+            h, k, a = idx[s_ + "_hip"], idx[s_ + "_knee"], idx[s_ + "_ankle"]
+            if cf[a] < MIN_CONF and cf[k] >= MIN_CONF:
+                pts[a] = (pts[k][0], pts[k][1] + shin_guess)
+                cf[a] = MIN_CONF
+
     @staticmethod
     def _fill_nose(pts, cf, idx):
         """The nose is often missed (head turned toward a screen, the infrared picture),
@@ -711,6 +741,7 @@ class CameraSource(Source):
             return None
         self._fix_sides(pid, pts, cf, idx, t)
         self._fill_nose(pts, cf, idx)
+        self._fill_legs(pid, pts, cf, idx)
         us = [float(pts[idx[n]][0]) for n in core]
         vs = [float(pts[idx[n]][1]) for n in core]
         if dep is not None:

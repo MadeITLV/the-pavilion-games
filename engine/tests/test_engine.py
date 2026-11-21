@@ -381,6 +381,19 @@ def test_camera_keeps_the_body_shape_when_the_model_mixes_up_sides():
     cam.reset_tracking()
     b = cam._body(3, pts, no_nose, img, dep, fx, fy, cx, cy, 10.0)
     assert b.complete and b.joints["nose"][1] > b.joints["l_shoulder"][1]
+    # a small room: no feet in the picture. Ankles go below the knees; no knees, no body
+    cam.reset_tracking()
+    no_feet = conf.copy()
+    no_feet[JOINTS.index("l_ankle")] = no_feet[JOINTS.index("r_ankle")] = 0.0
+    b = cam._body(4, pts, no_feet, img, dep, fx, fy, cx, cy, 30.0)
+    assert b.complete
+    for s_ in "lr":
+        assert b.joints[s_ + "_ankle"][1] < b.joints[s_ + "_knee"][1] - 0.2, b.joints
+    no_knees = no_feet.copy()
+    no_knees[JOINTS.index("l_knee")] = no_knees[JOINTS.index("r_knee")] = 0.0
+    cam.reset_tracking()
+    b = cam._body(4, pts, no_knees, img, dep, fx, fy, cx, cy, 40.0)
+    assert not b.complete
     # no tracker IDs: one person keeps one number, a second person gets another
     a = cam._own_ids([pts], 20.0, 640)
     b2 = cam._own_ids([pts + 3.0], 20.04, 640)
@@ -865,31 +878,13 @@ def test_move_demos_and_join_hints():
     app.close()
 
 
-def test_second_player_is_invited():
-    """With one player in the menu, a second person in view is asked to join,
-    and gets a ring in the second player's colour while holding the pose."""
-    from rbg import ui
+def test_join_never_asks_for_feet():
+    """R's room is too small to show feet (the camera fills ankles in below the knees),
+    so no shell text asks for legs, feet or the whole body."""
     from rbg.app import T as T_
-    pygame.mouse.get_focused = lambda: False
-    app = make_app()
-    app.two_players = True              # off unless started with --two-players
-    app.source.puppet.mouse_hand = None
-    run_app(app, 1.0)
-    run_app(app, 2.2, [key(pygame.K_u)]); run_app(app, 0.2, [key(pygame.K_u, False)]); run_app(app, 4.0)
-    assert app.state == "menu", app.state
-    said = []
-    real = ui.callout
-    ui.callout = lambda g, x, y, text, *a, **k: said.append(text)
-    try:
-        run_app(app, 0.3, [key(pygame.K_o)]); run_app(app, 0.3, [key(pygame.K_i)])
-        run_app(app, 4.0)
-        assert T_["join2p"] in said, said
-        said.clear()
-        run_app(app, 0.8, [key(pygame.K_l)])
-        assert app.lock2.state == "enrolling" and T_["hold_on"] in said, (app.lock2.state, said)
-    finally:
-        ui.callout = real
-    app.close()
+    assert "CEĻ" in T_["see_feet"]
+    for k, v in T_.items():
+        assert not any(w in v for w in ("KĀJ", "PĒD", "VISU ĶERMENI")), (k, v)
 
 
 def test_dwell_survives_a_trembling_hand():
