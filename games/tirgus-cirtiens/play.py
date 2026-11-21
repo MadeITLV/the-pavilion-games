@@ -48,12 +48,44 @@ class Result:
         self.score, self.detail, self.title = score, detail or {}, title
 
 
+ENGINE = os.path.join(HERE, "..", "..", "engine")
+if os.path.isdir(os.path.join(ENGINE, "rbg")) and ENGINE not in sys.path:
+    sys.path.append(ENGINE)    # inside the repo: borrow the engine's effects and sounds
 try:
     import rbg  # the real engine, if it is on the path
 except ImportError:
     rbg = types.ModuleType("rbg")
     rbg.Game, rbg.Result = Game, Result
     sys.modules["rbg"] = rbg
+
+try:
+    from rbg.juice import FX                 # the engine's particles, pops, shake and hit-stop
+except ImportError:
+    class FX:
+        """No engine nearby: effects do nothing, the game still runs."""
+        frozen = False
+
+        def __init__(self, rng=None):
+            pass
+
+        def bump_scale(self, name="score", base=1.0, *a, **k):
+            return base
+
+        def combo(self, *a, **k):
+            return 1
+
+        def update(self, dt):
+            pass
+
+        def draw(self, g):
+            pass
+
+        def __getattr__(self, name):
+            return lambda *a, **k: None
+try:
+    from rbg.sound import BUILTIN, combo_note, to_pcm
+except ImportError:
+    BUILTIN, combo_note, to_pcm = {}, None, None
 
 
 class Pal:
@@ -127,6 +159,9 @@ class G:
 
     def shake(self, dx, dy):
         self.offset = (dx, dy)
+
+    def nudge(self, dx, dy):
+        self.offset = (self.offset[0] + dx, self.offset[1] + dy)
 
     def sprite(self, img, x, y, h=None, anchor="center", flip=False, angle=0, alpha=255):
         h = img.get_height() / 4 if h is None else h
@@ -205,6 +240,9 @@ class Player:
 
 class Ctx:
     W, H, pal = 320, 180, Pal
+    NOTES = dict(blip=[(660, .05)], hit=[(330, .03), (165, .06)], miss=[(196, .1), (147, .16)],
+                 coin=[(988, .06), (1319, .14)], jump=[(262, .03), (392, .05)],
+                 lose=[(220, .12), (165, .12), (110, .25)], fanfare=[(523, .08), (659, .08), (784, .08), (1047, .2)])
 
     def __init__(self, seed, record, mute):
         self.seed, self.rng, self.record = seed, random.Random(seed), record
@@ -212,6 +250,7 @@ class Ctx:
         self.manifest = tomllib.load(open(os.path.join(HERE, "game.toml"), "rb"))
         self.strings = tomllib.load(open(os.path.join(HERE, "strings.toml"), "rb"))
         self._img, self._snd, self.mute = {}, {}, mute
+        self.fx = FX(random.Random(f"fx:{seed}"))
 
     def t(self, key, **f):
         node = self.strings
@@ -227,13 +266,29 @@ class Ctx:
     def format_score(self, n):
         return self.manifest["score"]["format"].format(n=n, whole=n // 100, cents=n % 100)
 
-    def sound(self, name, volume=1.0):
+    def _play(self, key, make, volume):
+        """A sound made from the engine's built-in voices (mono, the same rate as this mixer)."""
+        if key not in self._snd:
+            self._snd[key] = pygame.mixer.Sound(buffer=to_pcm(make()).tobytes())
+        self._snd[key].set_volume(0.5 * volume)
+        self._snd[key].play()
+
+    def combo_sound(self, n, volume=0.8):
+        if not self.mute and combo_note is not None:
+            n = max(1, min(int(n), 11))
+            self._play(("@combo", n), lambda: combo_note(n), volume)
+
+    def sound(self, name, volume=1.0, pitch=None):
         if self.mute:
             return
+        if name in BUILTIN and (pitch is not None or name not in self.NOTES):
+            p = pitch or 1.0
+            self._play((name, round(p, 3)), lambda: BUILTIN[name](p), volume)
+            return
+        if name not in self.NOTES:
+            return
         if name not in self._snd:
-            notes = dict(blip=[(660, .05)], hit=[(330, .03), (165, .06)], miss=[(196, .1), (147, .16)],
-                         coin=[(988, .06), (1319, .14)], jump=[(262, .03), (392, .05)],
-                         lose=[(220, .12), (165, .12), (110, .25)], fanfare=[(523, .08), (659, .08), (784, .08), (1047, .2)])[name]
+            notes = self.NOTES[name]
             buf = array.array("h")
             for freq, secs in notes:
                 n = int(22050 * secs)
@@ -344,7 +399,8 @@ def main():
             p.x, p.y, p.speed, p.tracked = mx, my, sp, True
             last = (mx, my)
             inp.t += dt
-            if not result:
+            ctx.fx.update(dt)
+            if not result and not ctx.fx.frozen:        # hit-stop: the game holds still for a beat
                 res = game.update(dt, inp)
                 if res:
                     result = res
@@ -352,6 +408,7 @@ def main():
                     print("score", ctx.format_score(res.score), res.title, res.detail)
             g.begin()
             game.draw(g)
+            ctx.fx.draw(g)
             if result:
                 g.text(result.title or "", 160, 112, Pal.amber, scale=2, align="center", shadow=Pal.balsam, layer="hd")
                 g.text("VĒLREIZ: ENTER", 160, 140, Pal.plaster, align="center", shadow=Pal.balsam, layer="hd")

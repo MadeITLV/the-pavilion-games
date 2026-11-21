@@ -11,6 +11,14 @@ from rbg import Game, Result
 from . import core
 from .core import COUNTER_Y, FLOOR_Y, Rules, money
 
+# the colours a good bleeds when it is cut: (inside, skin), palette names
+GUTS = dict(
+    silke=("plaster", "concrete"), maize=("amber", "brick"), kaposts=("plaster", "verdigris"),
+    biete=("carmine", "brick"), gurkis=("plaster", "verdigris"), dilles=("verdigris", "verdigris"),
+    arbuzs=("carmine", "verdigris"), kartupelis=("plaster", "amber"), banans=("plaster", "amber"),
+)
+POP_SCALE = {"amber": 1.2}
+
 
 class TirgusCirtiens(Game):
     def start(self, ctx):
@@ -19,6 +27,11 @@ class TirgusCirtiens(Game):
         self.prev = {}          # last position of each hand
         self.hands = {}         # what to draw as cursors
         self.clock = 0.0
+        self.shown_score = 0
+        self.banner_seen = ""
+        self.sign_landed = False
+        self.intro_ticks = 0
+        self.last_tick = None
 
     # ------------------------------------------------------------------ input
     def update(self, dt, inp):
@@ -32,7 +45,8 @@ class TirgusCirtiens(Game):
                 continue
             was = self.prev.get(side)
             if was and p.speed >= r.k["cut_speed"]:
-                r.swing(was[0], was[1], p.x, p.y)       # cut along the hand's real path, tick by tick
+                if r.swing(was[0], was[1], p.x, p.y):    # cut along the hand's real path, tick by tick
+                    self.ctx.sound("swish", 0.5)
             r.hand(p.x, p.y, p.speed, dt)
             self.prev[side] = (p.x, p.y)
             self.hands[side] = (p.x, p.y, p.speed >= r.k["cut_speed"])
@@ -40,23 +54,132 @@ class TirgusCirtiens(Game):
             if ev.action == "SPERIENS":
                 r.kick(ev.side or "right")
             elif ev.action == "CIRTIENS":
-                self.ctx.sound("jump", 0.4)
+                self.ctx.sound("swish", 0.3)
         r.update(dt)
-        for name in r.sounds:
-            self.ctx.sound(name)
-        r.sounds.clear()
+        r.sounds.clear()            # every sound now comes from the events below, with its effect
+        self.feel()
         if r.state == "done":
             return Result(r.score, detail=r.detail(), title=self.ctx.t(r.rank_key()))
         return None
+
+    # ------------------------------------------------------------------ game feel
+    def feel(self):
+        """Turn what the rules noted this tick into sparks, sounds and pops."""
+        r, ctx, fx, pal = self.rules, self.ctx, self.ctx.fx, self.ctx.pal
+        col = lambda name: getattr(pal, name)
+        cuts = 0
+        for kind, x, y, info in r.events:
+            if kind == "cut":
+                inside, skin = (col(c) for c in GUTS.get(info["kind"], ("plaster", "amber")))
+                n = fx.combo(window=1.0)
+                cuts += 1
+                fx.sparks(x, y, pal.white, 8 + min(n, 6) * 2, 130)
+                fx.shards(x, y, skin, 5)
+                fx.shards(x, y, inside, 4, 70)
+                fx.ring(x, y, 3, 14 + min(n, 5) * 3, pal.amber if info["bonus"] else inside)
+                ctx.combo_sound(n, 0.6)
+                if info["low"]:                     # a kick: the foot meets a melon
+                    fx.dust(x, FLOOR_Y + 8, 10, width=18)
+                    ctx.sound("thud", 0.9)
+                    ctx.sound("crunch", 0.5)
+                    fx.shake(0.12)
+                else:
+                    ctx.sound("chop", 0.9, pitch=min(n, 6) - 1)
+                if info["bonus"]:
+                    ctx.sound("coin")
+                    fx.burst(x, y, pal.amber, 18, 110)
+                if info["streak"] >= 3:
+                    fx.pop(f"x{info['streak']}", x, y - 22, pal.amber, scale=1.5, life=0.7)
+            elif kind == "bumba":
+                fx.break_combo()
+                fx.bad(x, y)
+                fx.sparks(x, y, pal.amber, 14, 150)
+                fx.hitstop(0.09)
+                ctx.sound("hurt")
+                ctx.sound("thud", 0.8, pitch=-6)
+            elif kind == "drop":
+                fx.break_combo()
+                fx.burst(x, y - 4, pal.carmine, 10, 45, gravity=200)
+                fx.dust(x, y + 4, 6)
+                fx.shake(0.25)
+                fx.flash(pal.carmine, 0.12, 70)
+                ctx.sound("miss")
+            elif kind == "clang":
+                fx.dust(x, y, 8, width=14)
+                fx.sparks(x, y - 2, pal.concrete, 6, 80)
+                ctx.sound("thud", 0.6, pitch=-8)
+                ctx.sound("bell", 0.25, pitch=-12)
+            elif kind == "dish":
+                fx.big(x, y, color=pal.amber)
+                if info["bonus"] >= 100:             # the big one (silķe kažokā) earns confetti
+                    fx.confetti(n=40)
+                ctx.sound("power", 0.8)
+                ctx.sound("fanfare", 0.7)
+            elif kind == "stroke":
+                fx.ring(x, y, 2, 12, pal.carmine, 0.4)
+                ctx.sound("boing", 0.4, pitch=8)
+            elif kind == "whiff":
+                fx.dust(x, y, 5, width=10)
+                ctx.sound("whoosh", 0.4)
+            elif kind == "throw":
+                ctx.sound("blip", 0.5)
+            elif kind == "banana":
+                fx.ring(x, y, 4, 22, pal.amber, 0.5, 2)
+                ctx.sound("chime", 0.6)
+            elif kind == "go":
+                ctx.sound("go")
+            elif kind == "sale":                     # closing sale: the market goes wild
+                fx.confetti(n=30)
+                fx.shake(0.2)
+                ctx.sound("fanfare")
+                if hasattr(ctx, "music"):
+                    ctx.music(hurry=True)
+            elif kind == "finish":
+                if info["reason"] == "lives":
+                    fx.shake(0.5)
+                    fx.flash(pal.carmine, 0.3, 120)
+                    ctx.sound("lose")
+                else:
+                    fx.confetti()
+                    ctx.sound("fanfare")
+        r.events.clear()
+        if cuts > 1:                                 # two or more in one stroke: a real hit
+            fx.hitstop(0.05)
+            fx.shake(0.15)
+        elif cuts:
+            fx.hitstop(0.025)
+        # the rules' words become pops that punch in
+        for p in r.popups:
+            fx.pop(p.text, p.x, p.y, col(p.color), scale=p.scale * POP_SCALE.get(p.color, 1.0), life=p.life)
+        r.popups.clear()
+        if r.score != self.shown_score:
+            self.shown_score = r.score
+            fx.bump("score")
+        if r.banner_t > 0 and r.banner != self.banner_seen:
+            fx.bump("banner")
+        self.banner_seen = r.banner if r.banner_t > 0 else ""
+        # the intro lines tick in, the last ten seconds tick down
+        if r.state == "intro":
+            due = sum(1 for i in range(3) if r.state_t > 0.3 + i * 0.5)
+            if due > self.intro_ticks:
+                self.intro_ticks = due
+                ctx.sound("tick" if due < 3 else "count", 0.7)
+        elif r.state == "play" and r.time_left < 10:
+            sec = math.ceil(r.time_left)
+            if sec != self.last_tick:
+                self.last_tick = sec
+                ctx.sound("tick", 0.8, pitch=10 - sec)
+        elif r.state in ("end", "done") and not self.sign_landed and r.state_t >= 0.35:
+            self.sign_landed = True                  # the board hits the bottom of its chains
+            fx.shake(0.35)
+            fx.dust(80, 102, 8, width=20)
+            fx.dust(240, 102, 8, width=20)
+            ctx.sound("thud")
 
     # ------------------------------------------------------------------ drawing
     def draw(self, g):
         r, ctx, pal = self.rules, self.ctx, g.pal
         img = ctx.image
-        col = lambda name: getattr(pal, name)
-        if r.shake_t > 0:
-            k = r.shake_t * 10
-            g.shake(math.sin(self.clock * 90) * k, math.cos(self.clock * 70) * k)
 
         # ---- 8-bit world
         lo = g.lo
@@ -86,7 +209,8 @@ class TirgusCirtiens(Game):
                 wig = math.sin(self.clock * 30) * 8 if it.purr > 0 else 0
                 g.sprite(img(f"hd/{it.kind}.png"), it.x, it.y, angle=it.rot + wig)
         g.sprite(img("hd/lete_hd.png"), 160, 90)
-        g.text(ctx.t("hud.sum", sum=money(r.score)), 272, 133, pal.balsam, align="center", layer="hd")
+        g.text(ctx.t("hud.sum", sum=money(r.score)), 272, 133, pal.balsam, align="center", layer="hd",
+               scale=ctx.fx.bump_scale("score", 1.0, 0.5))
         for i, name in enumerate(r.dishes):
             newest = i == len(r.dishes) - 1
             h = 26 * (1 + 0.5 * r.dish_pop / 0.4) if newest else 26
@@ -107,20 +231,15 @@ class TirgusCirtiens(Game):
         for side, (x, y, fast) in self.hands.items():
             g.sprite(img("hd/cimds.png"), x, y, h=20 if fast else 24, flip=(side == "left"))
 
-        # ---- words on top
-        for p in r.popups:
-            g.text(p.text, p.x, p.y, col(p.color), scale=p.scale, align="center", shadow=pal.balsam, layer="hd")
+        # ---- words on top (popups, shake and the red flash are ctx.fx's now: see feel())
         if r.banner_t > 0:
-            g.text(r.banner, 160, 22, pal.amber, scale=2, align="center", shadow=pal.balsam, layer="hd")
+            g.text(r.banner, 160, 22, pal.amber, scale=ctx.fx.bump_scale("banner", 2.0, 0.4, 0.3),
+                   align="center", shadow=pal.balsam, layer="hd")
         if r.state == "intro":
             for i, key in enumerate(("intro.line1", "intro.line2", "intro.line3")):
                 if r.state_t > 0.3 + i * 0.5:
                     g.text(ctx.t(key), 160, 84 + i * 14, pal.carmine if i == 2 else pal.daugava,
                            align="center", shadow=pal.plaster, layer="hd")
-        if r.flash_t > 0:
-            veil = pygame.Surface(g.hd.get_size(), pygame.SRCALPHA)
-            veil.fill(pal.carmine + (int(160 * r.flash_t / 0.25),))
-            g.hd.blit(veil, (0, 0))
         if r.state in ("end", "done"):
             self.draw_sign(g)
 

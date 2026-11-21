@@ -82,3 +82,11 @@ def test_effects_do_not_use_the_game_random_stream():
     ctx.fx.burst(1, 1, n=50)
     ctx.fx.confetti()
     assert rng.getstate() == before
+
+
+def test_stings_in_every_mood():
+    for mood in sound.MOODS:
+        for kind in ("start", "win", "end", "lose"):
+            s = sound.sting(mood, kind)
+            assert 0.2 * sound.RATE < len(s) < 4 * sound.RATE, (mood, kind)
+            assert max(abs(v) for v in s) <= 1.0

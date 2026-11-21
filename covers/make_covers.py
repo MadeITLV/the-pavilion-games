@@ -163,6 +163,8 @@ def sparkle(d, x, y, r, c):
 POSES = {
     'run': dict(el=(-7, -6), hl=(-4, -1), er=(7, -8), hr=(11, -12),
                 kl=(-5, 5), fl=(-10, 8), kr=(5, 5), fr=(7, 12)),
+    'guard': dict(el=(-6.5, -5), hl=(-6.5, 0.5), er=(10, -9.5), hr=(5.2, -16.5),
+                  kl=(-2.6, 6.5), fl=(-2.8, 13), kr=(2.6, 6.5), fr=(2.8, 13)),
     'squat': dict(el=(-8, -5), hl=(-8, 1), er=(8, -8), hr=(3.5, -13.5),
                   kl=(-8, -2), fl=(-6.5, 5), kr=(8, -2), fr=(6.5, 5)),
 }
@@ -698,9 +700,57 @@ def baravika():
     return finish(c, 'baravika', hd)
 
 
+# ------------------------------------------------------------ 7. GODA SARDZE
+def sardze():
+    c = Cv('tram')
+    c.s(0, 0, SW, SH, 'tram')
+    for x in (4, 26, 84, 100):                                     # lindens
+        c.s(x + 5, 30, 2, 26, 'balsam'); c.s(x, 18, 12, 14, 'verdigris'); c.s(x + 2, 14, 8, 5, 'verdigris')
+    c.s(46, 0, 22, 12, 'concrete'); c.s(46, 0, 4, 12, 'plaster')   # the shaft, going up out of the picture
+    c.s(30, 12, 54, 40, 'plaster'); c.s(78, 12, 6, 40, 'concrete'); c.s(30, 12, 54, 1, 'concrete')
+    for x in range(36, 76, 5):                                     # the inscription, too far to read
+        c.s(x, 18, 3, 2, 'concrete')
+    c.s(22, 50, 70, 4, 'brick'); c.s(14, 54, 86, 4, 'carmine')
+    c.s(0, 58, SW, 10, 'concrete')
+    for x in range(0, SW, 6):
+        c.s(x, 58, 1, 10, 'balsam')
+    c.s(0, 63, SW, 1, 'balsam')
+    frame(c, ["GODA", "SARDZE"], 'plaster', 'balsam', 'carmine', 'plaster', "STĀVI KĀ AKMENS", 'plaster',
+          'balsam', 'carmine', 'plaster')
+
+    def hd(L, d):
+        d.ellipse([150, 244, 290, 262], fill=dark('balsam', 0.5))
+        person(d, 'guard', 220, 196, 4.4, dark('verdigris', 0.5), 'balsam', shoes='balsam', cap=dark('verdigris', 0.5))
+        d.rectangle([197, 189, 243, 196], fill=INK); d.rectangle([199, 190, 241, 194], fill=P['plaster'])   # belt
+        hx, hy = 220, 196 - 17 * 4.4
+        d.rectangle([hx - 24, hy - 12, hx + 24, hy - 5], fill=INK); d.rectangle([hx - 22, hy - 10, hx + 22, hy - 7], fill=P['carmine'])
+        # a pigeon has chosen the cap
+        bx, by = hx + 2, hy - 44
+        d.ellipse([bx - 26, by - 4, bx + 20, by + 24], fill=INK)
+        d.ellipse([bx - 22, by, bx + 16, by + 20], fill=P['concrete'])
+        d.polygon([(bx - 22, by + 8), (bx - 44, by + 2), (bx - 24, by + 18)], fill=INK)
+        d.ellipse([bx + 6, by - 20, bx + 30, by + 4], fill=INK)
+        d.ellipse([bx + 10, by - 16, bx + 26, by], fill=dark('concrete', 0.2))
+        d.polygon([(bx + 26, by - 10), (bx + 38, by - 6), (bx + 26, by - 3)], fill=P['amber'])
+        d.rectangle([bx + 18, by - 12, bx + 21, by - 9], fill=P['amber'])
+        d.arc([bx - 14, by + 2, bx + 8, by + 16], 200, 340, fill=P['verdigris'], width=3)
+        d.line([(bx - 6, by + 22), (bx - 6, by + 30)], fill=P['carmine'], width=3)
+        d.line([(bx + 4, by + 22), (bx + 4, by + 30)], fill=P['carmine'], width=3)
+        # a tourist's camera flash, bottom left
+        fx, fy = 70, 214
+        d.rounded_rectangle([fx - 30, fy - 4, fx + 30, fy + 34], radius=6, fill=INK)
+        d.rounded_rectangle([fx - 26, fy, fx + 26, fy + 30], radius=4, fill=dark('concrete', 0.4))
+        d.ellipse([fx - 12, fy + 4, fx + 12, fy + 28], fill=INK); d.ellipse([fx - 8, fy + 8, fx + 8, fy + 24], fill=P['tram'])
+        sparkle(d, fx + 22, fy - 8, 26, WHITE)
+        for sx, sy, r in [(120, 60, 9), (330, 96, 8), (364, 190, 7)]:
+            sparkle(d, sx, sy, r, P['amber'])
+    return finish(c, 'goda-sardze', hd)
+
+
 if __name__ == "__main__":
     bigs = [f() for f in (tramvajs, balodis, tirgus, piles, kortockam, baravika)]
     sheet = Image.new('RGB', (3 * 480 + 4 * 24, 2 * 640 + 3 * 24), P['balsam'])
     for i, b in enumerate(bigs):
         sheet.paste(b.resize((480, 640), Image.NEAREST), (24 + (i % 3) * 504, 24 + (i // 3) * 664))
     sheet.save(os.path.join(OUT, 'sheet.png'))
+    sardze()                               # the seventh poster; the sheet shows the first six

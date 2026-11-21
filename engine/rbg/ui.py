@@ -34,6 +34,8 @@ SCRIPTS = {
     "wave": (2.6, [(0.2, K.K_v, True), (2.2, K.K_v, False)], None),
     "hands_up": (2.6, [(0.3, K.K_u, True), (2.1, K.K_u, False)], None),
     "hands_low": (2.6, [(0.3, K.K_b, True), (2.1, K.K_b, False)], None),
+    # not a game move: how to pick on the shell screens (raise a hand, point, hold still)
+    "point": (3.0, [], [(0.0, 200, 175), (0.5, 200, 175), (1.0, 290, 24), (2.6, 292, 26), (3.0, 200, 175)]),
     "run": (2.6, [(0.2, K.K_t, True), (2.3, K.K_t, False)], None),
     "clap": (1.6, [(0.3, K.K_c, True), (0.35, K.K_c, False)], None),
     "one_leg": (3.0, [(0.3, K.K_z, True), (2.5, K.K_z, False)], None),

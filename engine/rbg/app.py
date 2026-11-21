@@ -84,6 +84,12 @@ NICKNAMES = ["ZAĶIS", "BALODIS", "PĪLĪTE", "SĒNĪTE", "KAIJA", "LĀCIS", "V�
              "BITE", "DZENIS", "STĀRĶIS", "LAPSA", "KAĶIS", "ŠPROTE", "BRĒTLIŅA", "KĻAVA",
              "OZOLS", "MAIZĪTE", "GAILIS", "RUPUCIS", "SPĀRE", "GULBIS", "ALNIS", "BEBRS"]
 T["suggest"] = "IETEIKT"
+T["today"] = "ŠODIEN: {s}"
+T["leave"] = "LAI BEIGTU, AIZEJ PROM"
+T["to_record"] = "LĪDZ REKORDAM: {s}"
+T["new_best"] = "TAVS LABĀKAIS!"
+T["to_best"] = "LĪDZ TAVAM LABĀKAJAM: {s}"
+T["visit"] = "{n}. APMEKLĒJUMS"
 for _k, _v in T.items():
     assert not font.unsupported(_v.replace("{name}", "").replace("{s}", "").replace("{n}", "")), _k
 
@@ -599,10 +605,20 @@ class App:
         if rows:
             line = T["record"].format(s=f"{rows[0]['name']} {front.format_score(rows[0]['score'])}")
             g.text(line, LO_W / 2, 126, pal.amber, align="center", shadow=pal.balsam)
+            # today's best: a target a visitor can still beat
+            today = self.store.board(front.id, front.rules, "1p", 1, since=self.midnight())
+            if today and today[0]["id"] != rows[0]["id"]:
+                line = T["today"].format(s=f"{today[0]['name']} {front.format_score(today[0]['score'])}")
+                g.text(line, LO_W / 2, 138, pal.verdigris, align="center", shadow=pal.balsam)
         return front
 
     def enter_attract(self):
         self.sound.music("menu")
+
+    @staticmethod
+    def midnight():
+        t = time.localtime()
+        return time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1))
 
     def do_attract(self, dt):
         g = self.g
@@ -691,6 +707,10 @@ class App:
             return
         g.text(T["hello"].format(name=name), LO_W / 2, 60, pal.plaster, scale=2,
                align="center", shadow=pal.balsam)
+        row = self.store.profile_by_name(name)
+        if row is not None:
+            g.text(T["visit"].format(n=(row["visits"] or 1) + 1), LO_W / 2, 86, pal.amber,
+                   align="center", shadow=pal.balsam)
         left = max(0.0, 1.0 - self.state_t / 3.5)
         pygame.draw.rect(g.lo, pal.amber, (100, 104, int(120 * left), 3))
         pick = self.dwell.update(dt, self.ptr_inp.pointer())
@@ -787,7 +807,11 @@ class App:
                 ui.draw_figure(g.lo, self.demo(kd, slot=10 + i).body(), x, 171, 28, pal.verdigris,
                                outline=pal.balsam, hands=pal.plaster)
         else:
-            g.text(T["point"], LO_W / 2, 112, pal.concrete, align="center")
+            # nothing pointed at yet: a figure shows how to point, and how to stop
+            ui.draw_figure(g.lo, self.demo("point", slot=30).body(), 56, 140, 40, pal.verdigris,
+                           outline=pal.balsam, hands=pal.plaster)
+            g.text(T["point"], LO_W / 2, 108, pal.plaster, align="center", shadow=pal.balsam)
+            g.text(T["leave"], LO_W / 2, 154, pal.concrete, align="center")
         if not self.specs:
             g.text(T["no_games"], LO_W / 2, 60, pal.carmine, align="center")
         if pick == "quit":
@@ -867,6 +891,7 @@ class App:
         self.fx = ctx.fx
         self.held_frames = []
         self.go("play")
+        self.sound.sting(spec.music, "start")
         self.sound.music(spec.music, spec.id)
 
     def fail(self, msg):
@@ -1042,10 +1067,11 @@ class App:
             self.tape = None
         self.game = None
         new_record = old is None or int(res.score) > old
-        self.sound.play("fanfare" if new_record else "coin")
+        self.sound.sting(spec.music, "win" if new_record else "end")
         if new_record:
             self.ufx.confetti()
-        self.go("result", res=res, rid=rid, new_record=new_record)
+        self.go("result", res=res, rid=rid, new_record=new_record, old_record=old,
+                old_best=self.player.best if self.player else None)
 
     # ---- result and name entry ---------------------------------------------
     def enter_result(self):
@@ -1074,8 +1100,25 @@ class App:
                 g.text(T["new_record"], 10, y, pal.carmine, shadow=pal.plaster)
             elif not self.sv["new_record"]:
                 g.text(T["place"].format(n=place), 10, y, pal.verdigris)
+            y += 12
+        # how close it was: the next thing to aim for on the next go
+        score, rec, best = int(res.score), self.sv.get("old_record"), self.sv.get("old_best")
+        limit = 106 if self.player.guest and not self.direct else 144     # room above the tiles
+        lines = []
+        if not self.sv["new_record"]:
+            if best is not None and score > best:
+                lines.append((T["new_best"], pal.amber))
+            elif best is not None and score < best:
+                lines.append((T["to_best"].format(s=spec.format_score(best - score)), pal.concrete))
+            if rec is not None and score < rec:
+                lines.append((T["to_record"].format(s=spec.format_score(rec - score)), pal.concrete))
+        for line, c in lines:
+            if y + 12 > limit or font.text_width(line) > 176:
+                continue
+            g.text(line, 10, y, c)
+            y += 12
         if self.player.guest and not self.direct:
-            g.text(T["name_hint"], 10, 106, pal.concrete)
+            g.text(T["name_hint"], 10, max(106, y), pal.concrete)
         pygame.draw.rect(g.lo, pal.dark(pal.daugava, 0.3), (186, 28, 132, 112))
         g.text(T["records"], 252, 31, pal.amber, align="center")
         rows = self.store.board(spec.id, spec.rules, self.mode, 8)
@@ -1099,7 +1142,8 @@ class App:
         elif pick == "other":
             self.go("menu")
         elif pick == "name":
-            self.go("name", res=res, rid=self.sv["rid"], new_record=self.sv["new_record"], name="")
+            self.go("name", res=res, rid=self.sv["rid"], new_record=self.sv["new_record"], name="",
+                    old_record=self.sv.get("old_record"), old_best=self.sv.get("old_best"))
         elif pick == "quit":
             if self.direct:
                 self.running = False
@@ -1153,7 +1197,8 @@ class App:
         cursor = "_" if int(self.state_t * 2) % 2 and len(name) < NAME_MAX else ""
         g.text(name + cursor, LO_W / 2, 30, pal.plaster, scale=2, align="center", shadow=pal.balsam)
         self.draw_tiles()
-        back = dict(res=self.sv["res"], rid=self.sv["rid"], new_record=self.sv["new_record"])
+        back = dict(res=self.sv["res"], rid=self.sv["rid"], new_record=self.sv["new_record"],
+                    old_record=self.sv.get("old_record"), old_best=self.sv.get("old_best"))
         if pick == "cancel":
             self.go("result", **back)
         elif (pick == "done" or self.enter) and name:

@@ -127,11 +127,13 @@ class Store:
                         (profile_id, name, round_id))
         self.db.commit()
 
-    def board(self, game, rules, mode="1p", limit=10):
-        """Top named scores, best first; ties go to the earlier score."""
+    def board(self, game, rules, mode="1p", limit=10, since=None):
+        """Top named scores, best first; ties go to the earlier score.
+        since (epoch seconds) keeps only rounds played from then on, e.g. today."""
         return self.db.execute(
             "SELECT * FROM rounds WHERE game=? AND rules=? AND mode=? AND name IS NOT NULL"
-            " ORDER BY score DESC, played_at ASC LIMIT ?", (game, rules, mode, limit)).fetchall()
+            " AND played_at>=? ORDER BY score DESC, played_at ASC LIMIT ?",
+            (game, rules, mode, since or 0, limit)).fetchall()
 
     def record(self, game, rules, mode="1p"):
         b = self.board(game, rules, mode, 1)
