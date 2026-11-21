@@ -102,7 +102,7 @@ def test_all_kinds_appear():
 
 def test_talons_reward_jumps_and_give_a_carrot_back():
     s, _ = run(2, limit=120.0)
-    assert s.taken >= 5, s.taken                     # a well-timed jump over an obstacle takes the talons above it
+    assert s.taken >= 3, s.taken                     # a well-timed jump over an obstacle takes the talons above it
     assert s.points >= s.taken * rules.TOKEN_POINTS
     s = rules.start(1)
     s.stumbles, s.taken = 2, rules.TOKENS_PER_CARROT - 1
@@ -129,10 +129,28 @@ def test_a_cheering_crowd_gets_talons_thrown():
     s.watchers = 2
     assert rules.draw(s)
 
+def to_sprint(seed, pace):
+    """Play perfectly up to the first sprint, run it at this pace, return the state at the stop."""
+    s = rules.start(seed)
+    while s.stops == 0 and not s.over:
+        j, q = bot(s)
+        rules.update(s, DT, j, q, pace=pace)
+    return s
+
+
+def test_running_on_the_spot_before_a_stop_catches_the_tram():
+    lazy, keen = to_sprint(5, 0.0), to_sprint(5, 1.0)
+    assert lazy.sprints == 0 and keen.sprints == 1
+    assert keen.score - lazy.score >= rules.SPRINT_POINTS      # the sprint pays
+    assert lazy.phase == 'stop' and keen.phase == 'board'      # and gets a clean runner on board
+    half = to_sprint(5, 0.4)
+    assert lazy.score < half.score < keen.score
+
 if __name__ == '__main__':
     test_talons_reward_jumps_and_give_a_carrot_back()
     test_a_cheering_crowd_gets_talons_thrown()
     test_idle_player_loses()
+    test_running_on_the_spot_before_a_stop_catches_the_tram()
     test_perfect_player_reaches_the_depot()
     test_warm_up_is_free_and_a_stop_gives_a_carrot_back()
     test_gaps_are_humane()

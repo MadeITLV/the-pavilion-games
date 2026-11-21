@@ -22,7 +22,7 @@ SPRITE = {"PILE": "pile.png", "ATRA": "pile_atra.png", "ZELTA": "pile_zelta.png"
 SOUND = {"pek": ("pek", "coin"), "zelta": ("pek", "fanfare"), "pikst": ("pikst", "blip"),
          "bled": ("pikst", "blip"), "plunks": ("plunks", "miss"), "sods": ("sss", "lose"),
          "aizbega": ("pek", "jump"), "sakums": (None, "blip"), "svilpe": (None, "hit"),
-         "maize": (None, "blip"), "serija": (None, "coin"), "zelta_nak": (None, "blip")}
+         "maize": (None, "blip"), "plauks": (None, "pop"), "serija": (None, "coin"), "zelta_nak": (None, "blip")}
 
 SIDES = {"left": "L", "right": "R"}
 
@@ -57,6 +57,9 @@ class KanalaPiles(Game):
                     hand = self._nearest_hand(ev)
                 if hand:
                     lunges.add(hand)
+        clap = inp.fired("SASIT")
+        if clap:
+            r.clap(clap.x * U if clap.x is not None else rules.W / 2)
         ready = {h for h in lunges if r.grab.get(h, 1) <= 0 and self.hands.get(h)}
         phase = r.phase
         crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
@@ -233,6 +236,8 @@ class KanalaPiles(Game):
             tilt = 0
             if s.scared > 0:
                 tilt = -12 * s.facing
+            elif s.frozen > 0:                           # startled by a clap: bolt upright, not paddling
+                bob, tilt = -1.5, 10 * s.facing
             elif s.kind == "GUMIJA":
                 tilt = math.sin(s.age * 3) * 8           # it only bobs, it cannot paddle
             g.sprite(img(SPRITE[s.kind]), s.x / U, s.y / U + bob + 4, anchor="midbottom",

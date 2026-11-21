@@ -43,7 +43,8 @@ class PedejaisTramvajs(Game):
         s.watchers = crowd.count if crowd else 0
         if crowd and (crowd.cheered or crowd.jumps):
             rules.cheer(s)
-        rules.update(s, dt, jump=bool(inp.fired('LEC')), squat=inp.held('TUPIES') > 0)
+        rules.update(s, dt, jump=bool(inp.fired('LEC')), squat=inp.held('TUPIES') > 0,
+                     pace=inp.level('SKREJIENS'))
         for name in s.sounds:
             self.ctx.sound(SOUNDS[name], 0.6 if name == 'punkts' else 1.0)
         self.feel(dt)
@@ -206,6 +207,12 @@ class PedejaisTramvajs(Game):
                        shadow=g.pal.balsam, layer='hd')
             elif kind == 'bubble':
                 self._bubble(g, cmd[1], cmd[2], cmd[3])
+            elif kind == 'bar':                          # the sprint bar
+                _, x, y, w, h, fill = cmd
+                k = g.scale
+                pygame.draw.rect(g.hd, g.pal.balsam, pygame.Rect((x - 1) * k, (y - 1) * k, (w + 2) * k, (h + 2) * k))
+                pygame.draw.rect(g.hd, g.pal.plaster if fill >= 1 else g.pal.amber,
+                                 pygame.Rect(x * k, y * k, max(0, w * fill) * k, h * k))
 
     def _bubble(self, g, text, tx, ty):
         """Speech bubble on the hd layer, kept on screen, tail pointing at (tx, ty)."""

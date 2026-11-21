@@ -20,6 +20,21 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 5: three of the engine's new moves, each where it fits the story
+
+| Game | New move | What it does |
+|---|---|---|
+| Pēdējais tramvajs | run on the spot (`run`) | Before every stop the street clears for 3.5 s and the screen says SKRIEN! The pace fills a bar, the tram comes up to 55 px closer, and a full bar pays 80 points. A clean runner who sprints gets on the tram at the first stop. Nobody is punished for not running. |
+| Goda sardze | stand on one leg (`one_leg`) | A new pose, the stork (UZ VIENAS KĀJAS!), once a round in the second half. It forgives 1.6 times more sway than the other poses. |
+| Kanāla pīles | clap (`clap`) | A clap freezes every real duck in sight for 1.5 s and sends the swan off. It counts once every 8 s. Rubber ducks and loaves do not react, so a clap also shows which are fake. A player who has not clapped after 9 s is told once. |
+
+Pēdējais tramvajs now ends at the fourth stop instead of the fifth (segments of 18 s), because
+the sprints added time. Bots, 100 rounds each: a first-timer plays 46 s, a middling player 107 s,
+a master 110 s and always reaches the depot. Rules versions: tramvajs 3, pīles 3.
+
+Not yet known: how the `run` pace reads for a real person (the bar wants 60% of the sprint at
+full pace, 4 steps a second), and how much a real body sways on one leg.
+
 ## Round 4: the people behind the player can join in
 
 Research said groups walk up, not soloists, and that the ones watching decide whether
@@ -141,4 +156,4 @@ set the threshold), anything in Baravika and Uz kortočkām (next round, with nu
 
 - Two-player rules for each game, once the engine runs two players.
 - ~~Bystanders in the six older games~~ done in round 4 (the engine reports them as `inp.crowd` now).
-- The new moves (run, clap, one_leg, reach, step, steer) where they add something.
+- The moves not used yet: reach, step, steer, energy. Steer could carry a game of its own.

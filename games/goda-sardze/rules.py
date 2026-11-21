@@ -34,7 +34,8 @@ HOLD_POINTS, STREAK_STEP, STONE_POINTS = 100, 25, 50
 CHANGE_POINTS, STAR_POINTS = 200, 100
 CROWD_POINTS = 60        # for a hold the real people in front of the screen tried to break
 
-POSES = ("MIERA", "ROKAS_AUGSA", "ROKAS_SANOS", "TUPIENS", "SVERIES_L", "SVERIES_R", "SALUTS")
+POSES = ("MIERA", "ROKAS_AUGSA", "ROKAS_SANOS", "TUPIENS", "SVERIES_L", "SVERIES_R", "SALUTS", "STARKIS")
+WOBBLE = 1.6             # on one leg everybody sways: the stork pose forgives this much more motion
 TOURIST_LINES = ("T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8")
 RANKS = [(0, "r0"), (700, "r1"), (1500, "r2"), (2300, "r3"), (3100, "r4")]
 
@@ -42,9 +43,11 @@ RANKS = [(0, "r0"), (700, "r1"), (1500, "r2"), (2300, "r3"), (3100, "r4")]
 def in_pose(name, p):
     """Is the body in this pose? p is the dict of levels."""
     up, out, squat = p.get("hands_up", 0.0), p.get("arms_out", 0.0), p.get("squat", 0.0)
-    lean, salute = p.get("lean", 0.0), p.get("salute", 0.0)
+    lean, salute, leg = p.get("lean", 0.0), p.get("salute", 0.0), p.get("one_leg", 0.0)
     if name == "MIERA":
-        return up < 0.3 and out < 0.3 and squat < 0.25 and abs(lean) < 0.3 and salute < 0.5
+        return up < 0.3 and out < 0.3 and squat < 0.25 and abs(lean) < 0.3 and salute < 0.5 and leg < 0.5
+    if name == "STARKIS":
+        return leg >= 0.5 and squat < 0.45
     if name == "ROKAS_AUGSA":
         return up >= 0.6 and squat < 0.45
     if name == "ROKAS_SANOS":
@@ -109,13 +112,15 @@ class Round:
     # ---- helpers ----------------------------------------------------------
     def _order(self):
         """The poses of this round. Starts easy, never the same twice in a row,
-        and the squat (the tiring one) comes once, in the second half."""
+        the squat (the tiring one) comes once, in the second half, and so does
+        the stork, standing on one leg."""
         rng = self.rng
-        rest = [p for p in POSES if p not in ("MIERA", "TUPIENS")]
+        rest = [p for p in POSES if p not in ("MIERA", "TUPIENS", "STARKIS")]
         while True:
             out = ["MIERA", rng.choice(["ROKAS_AUGSA", "ROKAS_SANOS"])]
             out += [rng.choice(rest + ["MIERA"]) for _ in range(POSTS - 2)]
-            out[rng.randrange(POSTS // 2, POSTS)] = "TUPIENS"
+            hard = rng.sample(range(POSTS // 2, POSTS), 2)
+            out[hard[0]], out[hard[1]] = "TUPIENS", "STARKIS"
             if all(out[i] != out[i - 1] for i in range(1, POSTS)) and max(out.count(p) for p in POSES) <= 2:
                 return out
 
@@ -268,7 +273,8 @@ class Round:
             if self.settle <= 0:
                 self.motion_sum += motion
                 self.motion_n += 1
-                self.move_t = self.move_t + dt if motion > MOVE_LIMIT else 0.0
+                limit = MOVE_LIMIT * (WOBBLE if self.pose == "STARKIS" else 1.0)
+                self.move_t = self.move_t + dt if motion > limit else 0.0
             if self.out_t >= POSE_OUT:
                 self._lose("broke")
             elif self.move_t >= MOVE_TIME:

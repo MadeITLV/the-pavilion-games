@@ -26,10 +26,14 @@ JUMP_V = 230.0          # take-off speed, units/s
 GRAVITY = 780.0         # gives about 0.6 s in the air and a 34 unit peak
 HANG_CLEAR = 26.0       # bottom edge of hanging things, above the ground
 V0, V_STEP, V_MAX = 95.0, 13.0, 185.0
-SEGMENT = 20.0          # seconds of obstacles between two stops
+SEGMENT = 18.0          # seconds of obstacles between two stops
+SPRINT_S = 3.5          # before every stop the street is clear: run on the spot to catch the tram
+SPRINT_REACH = 55.0     # a full sprint pulls the tram this much closer
+SPRINT_POINTS = 80      # and pays this much
+SPRINT_FULL = 0.6       # share of the sprint at full pace that fills the bar
 FIRST_SEGMENT = 14.0    # the first stop comes sooner, so everyone sees one
 WARM_UP = 3             # this many first obstacles trip the hare but cost no carrot
-FINAL_STOP = 5          # this stop is the depot: the tram gives up and the hare rides home
+FINAL_STOP = 4          # this stop is the depot: the tram gives up and the hare rides home
 DEPOT_POINTS = 500
 CARROT_POINTS = 100     # per carrot left at the depot
 CHEER_GAP = 10.0        # seconds between two handfuls of talons thrown for a cheering crowd
@@ -64,7 +68,7 @@ T = {  # every on-screen string, Latvian
     'full': 'PILNA KABATA +60', 'depot': 'DEPO! TU PAGUVI!', 'depot_bonus': 'PRĒMIJA',
     'c_depot': 'GALAPUNKTS. NU LABI, KĀP IEKŠĀ.', 'c_warm': 'IESILDIES, ZAĶI!',
     'r_depot': 'DEPO GODA PASAŽIERIS', 'c_crowd': 'PASAŽIERI MET TALONUS!',
-    'crowd_hint': 'SKATĪTĀJI: ROKAS AUGŠĀ!',
+    'crowd_hint': 'SKATĪTĀJI: ROKAS AUGŠĀ!', 'sprint': 'SKRIEN!', 'sprint_how': 'SKRIEN UZ VIETAS, NOĶER TRAMVAJU',
     'c_ticket': 'BIĻETI, LŪDZU!', 'c_faster': 'ĀTRĀK!', 'c_careful': 'UZMANĪGĀK!',
     'c_doors': 'UZMANĪBU, DURVIS AIZVERAS', 'c_never': 'NĀKAMĀ PIETURA: NEKAD',
     'c_almost': 'GANDRĪZ!', 'c_bye': 'ATĀ!',
@@ -122,6 +126,9 @@ class State:
     sounds: list = field(default_factory=list)
     over: bool = False
     won: bool = False             # reached the depot
+    sprint_t: float = 0.0         # seconds into the sprint before a stop, 0 when not sprinting
+    sprint: float = 0.0           # how full the sprint bar is, 0 to 1
+    sprints: int = 0              # sprints run at least half full
     watchers: int = 0             # people standing behind the player (set by the adapter)
     cheer_cd: float = 4.0         # seconds until the crowd can earn the next talons
     cheers: int = 0
@@ -142,7 +149,7 @@ def start(seed=0, record=0, best=0):
 
 def details(s):
     return {'stops': s.stops, 'boarded': s.boardings, 'streak': s.best_streak, 'talons': s.taken,
-            'depot': s.won, 'cheers': s.cheers}
+            'depot': s.won, 'cheers': s.cheers, 'sprints': s.sprints}
 
 
 def rank(s):
@@ -151,7 +158,7 @@ def rank(s):
         return 'r_depot'
     if s.boardings:
         return 'r_dodger'
-    return 'r_fast' if s.stops >= 4 else 'r_hare' if s.stops >= 2 else 'r_walker'
+    return 'r_fast' if s.stops >= 3 else 'r_hare' if s.stops >= 2 else 'r_walker'
 
 
 def say(s, key, dur=2.2):
@@ -279,6 +286,7 @@ def _leave_stop(s):
         s.tram_d = 60.0
     s.phase, s.phase_t = 'run', 0.0
     s.seg_t = 0.0
+    s.sprint_t = s.sprint = 0.0
     s.tram_pull = 0.0
     s.speed = min(V_MAX, V0 + V_STEP * s.stops)
     s.next_spawn = 1.2
@@ -286,7 +294,7 @@ def _leave_stop(s):
 
 
 def cheer_ready(s):
-    return s.phase == 'run' and s.cheer_cd <= 0 and not s.over
+    return s.phase == 'run' and s.cheer_cd <= 0 and not s.over and s.sprint_t <= 0
 
 
 def cheer(s):
@@ -312,7 +320,7 @@ def segment(s):
     return FIRST_SEGMENT if s.stops == 0 else SEGMENT
 
 
-def update(s, dt, jump=False, squat=False):
+def update(s, dt, jump=False, squat=False, pace=0.0):
     s.sounds = []
     if s.over:
         return
@@ -384,9 +392,20 @@ def update(s, dt, jump=False, squat=False):
             s.next_spawn -= dt
             if s.next_spawn <= 0:
                 _spawn(s)
-        elif not s.obstacles and s.seg_t > segment(s) + 1.0:
-            _arrive_at_stop(s)
-        if s.stops >= 4:                                   # a granny overtakes, for no reason
+        elif s.sprint_t > 0:                               # the sprint: run on the spot, the tram comes closer
+            s.sprint_t += dt
+            s.sprint = min(1.0, s.sprint + max(0.0, min(1.0, pace)) * dt / (SPRINT_S * SPRINT_FULL))
+            s.tram_pull = -SPRINT_REACH * s.sprint
+            if s.sprint_t >= SPRINT_S:
+                s.points += int(SPRINT_POINTS * s.sprint)
+                s.sprints += s.sprint >= 0.5
+                s.tram_d = min(s.tram_d, tram_target(s) + s.tram_pull + 2.0)
+                _arrive_at_stop(s)
+        elif not s.obstacles and not s.tokens:
+            s.sprint_t, s.sprint = dt, 0.0
+            s.banner, s.banner_t = T['sprint'], SPRINT_S
+            s.sounds.append('zvans')
+        if s.stops >= 3:                                   # a granny overtakes, for no reason
             s.granny_t -= dt
             if s.granny_t <= 0:
                 s.granny_t = s.rng.uniform(14, 24)
@@ -478,6 +497,9 @@ def draw(s):
             c.append(('text', T['bonus'], W / 2, 48, 's', 'plaster', 'c'))
         if s.phase == 'depot' and s.phase_t > 1.2:
             c.append(('text', '%s +%d' % (T['depot_bonus'], s.depot_bonus), W / 2, 48, 's', 'plaster', 'c'))
+    if s.phase == 'run' and s.sprint_t > 0:
+        c.append(('bar', W / 2 - 50, 44, 100, 7, s.sprint))
+        c.append(('text', T['sprint_how'], W / 2, 55, 's', 'plaster', 'c'))
     if s.watchers and cheer_ready(s) and int(s.t * 2) % 4:
         c.append(('text', T['crowd_hint'], W / 2, 168, 's', 'plaster', 'c'))
     if s.hint:
