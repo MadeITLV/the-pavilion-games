@@ -381,6 +381,19 @@ def test_camera_keeps_the_body_shape_when_the_model_mixes_up_sides():
     cam.reset_tracking()
     b = cam._body(3, pts, no_nose, img, dep, fx, fy, cx, cy, 10.0)
     assert b.complete and b.joints["nose"][1] > b.joints["l_shoulder"][1]
+    # a small room: no feet in the picture. Ankles go below the knees; no knees, no body
+    cam.reset_tracking()
+    no_feet = conf.copy()
+    no_feet[JOINTS.index("l_ankle")] = no_feet[JOINTS.index("r_ankle")] = 0.0
+    b = cam._body(4, pts, no_feet, img, dep, fx, fy, cx, cy, 30.0)
+    assert b.complete
+    for s_ in "lr":
+        assert b.joints[s_ + "_ankle"][1] < b.joints[s_ + "_knee"][1] - 0.2, b.joints
+    no_knees = no_feet.copy()
+    no_knees[JOINTS.index("l_knee")] = no_knees[JOINTS.index("r_knee")] = 0.0
+    cam.reset_tracking()
+    b = cam._body(4, pts, no_knees, img, dep, fx, fy, cx, cy, 40.0)
+    assert not b.complete
     # no tracker IDs: one person keeps one number, a second person gets another
     a = cam._own_ids([pts], 20.0, 640)
     b2 = cam._own_ids([pts + 3.0], 20.04, 640)

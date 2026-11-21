@@ -96,7 +96,7 @@ T["make_room"] = "CITI GAIDA RINDĀ!"
 T["once_more"] = "VĒLREIZ!"
 T["hit"] = "HITS!"
 T["new"] = "JAUNA!"
-T["see_feet"] = "ATKĀP, LAI KAMERA REDZ TAVAS KĀJAS!"
+T["see_feet"] = "ATKĀP, LAI KAMERA REDZ TAVUS CEĻUS!"
 T["too_near"] = "ATKĀP TĀLĀK NO KAMERAS!"
 T["too_far"] = "NĀC TUVĀK KAMERAI!"
 T["to_middle"] = "NOSTĀJIES PA VIDU!"
@@ -823,7 +823,7 @@ class App:
             if not b.has("l_hip", "r_hip"):
                 continue
             x, z = place(b)          # real metres: a webcam puts a child too far away
-            if not with_hands(b).complete and z >= ZONE["z_min"]:     # feet out of view: can't join
+            if not with_hands(b).complete and z >= ZONE["z_min"]:     # knees out of view: can't join
                 word = T["see_feet"]
             elif z > ZONE["z_max"]:
                 word = T["closer"]
@@ -845,9 +845,8 @@ class App:
             self.g.text(self.framing_hint(), LO_W / 2, 100, pal.carmine, align="center")
 
     def framing_hint(self):
-        """Why someone the camera sees cannot join: the feet are out of the picture (the
-        usual case with a laptop camera at arm's length), too near, too far, or off to the
-        side. None while nobody is seen or the person stands right."""
+        """Why someone the camera sees cannot join: the knees are out of the picture (feet
+        may be; the camera fills them in), too near, too far, or off to the side. None while nobody is seen or the person stands right."""
         if self.lock.state not in (IDLE, ENROLLING) or self.source.name in ("keyboard", "replay"):
             return None
         bodies = self.last_bodies.bodies if self.last_bodies else []
