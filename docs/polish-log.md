@@ -26,3 +26,11 @@ What changed in the look, feel and sound of the games, and why. Newest first.
   tram...), with its own melody per game. It is made in a background thread in
   under half a second, ducks on pause, and stops at the result screen. No audio
   files are added to the repo. `--no-music` turns it off.
+
+## Round 1b: a hint of an arcade tube
+
+- **`--crt soft` (default).** A faint dark line on every lo row and a soft
+  vignette over the whole picture, made once per window size and blitted in
+  `G.present`. It ties the photo-digitized sprites and the flat 8-bit
+  backdrops together, so they read as one picture on one old screen.
+  `--crt off` gives clean pixels.

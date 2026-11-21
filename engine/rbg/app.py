@@ -115,6 +115,7 @@ class App:
         self.window = pygame.display.set_mode(size, flags)
         ww, wh = self.window.get_size()
         self.g = G(max(1, min(ww // LO_W, wh // LO_H)))
+        self.g.crt = getattr(args, "crt", "soft")
         self.sound = Sound(enabled=not args.mute, music=not getattr(args, "no_music", False))
         self.store = Store(args.data)
         every, self.errors = discover(args.games)
