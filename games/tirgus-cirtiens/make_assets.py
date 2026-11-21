@@ -5,6 +5,10 @@ Two kinds of image, following the project's art rule:
   assets/lo/*.png  8-bit pieces on the 320x180 grid (backdrop, counter, tante, scales).
                    The renderer scales these up four times without smoothing.
 Goods also get two halves, NAME_a.png and NAME_b.png, split down the middle.
+
+Goods that have a fitting photograph are digitized from it (see PHOTOS and
+tools/photosprite.py); everything else on the sprite layer is drawn here and
+then brought onto the same pixel grid and colour depth.
 """
 import math
 import os
@@ -15,6 +19,19 @@ from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "assets")
 SS = 4  # supersampling for HD sprites
+sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
+import photosprite as ps  # noqa: E402
+
+# name: (Open Images photo, object box as xmin xmax ymin ymax, size the object is fitted to, extra options)
+PHOTOS = dict(
+    silke=("validation/3a959dcaa12481df", (0.044, 0.932, 0.151, 0.859), (146, 70), dict(contrast=1.5, colour=0.8)),
+    maize=("validation/e4358aa6077c0a31", (0.077, 0.969, 0.113, 0.925), (130, 80), dict(contrast=1.1, colour=0.75)),
+    kaposts=("test/5dca9e0492bb814e", (0.195, 0.781, 0.084, 0.936), (120, 116), {}),
+    arbuzs=("test/15af9b72490c2251", (0.088, 0.697, 0.186, 0.753), (140, 130), {}),
+    banans=("test/c7d1b8d77ca90b86", (0.074, 0.417, 0.304, 0.915), (120, 130), {}),
+    gurkis=("test/287909df1719f47e", (0.126, 0.964, 0.357, 0.69), (140, 60), {}),
+    kartupelis=("test/49503fe11acb5f7a", (0.094, 0.668, 0.304, 0.897), (110, 100), {}),
+)
 
 P = dict(
     balsam=(30, 26, 28), daugava=(36, 54, 79), tram=(63, 111, 168),
@@ -260,10 +277,10 @@ def halves(im, flesh):
                 if (x >= w // 2) == (side == 0):
                     hp[x, y] = (0, 0, 0, 0)
             if px[w // 2, y][3] > 128:
-                rng = range(w // 2 - 7, w // 2) if side == 0 else range(w // 2, w // 2 + 7)
+                rng = range(w // 2 - 8, w // 2) if side == 0 else range(w // 2, w // 2 + 8)
                 for x in rng:
                     if px[x, y][3] > 128:
-                        edge = (x == w // 2 - 1) if side == 0 else (x == w // 2)
+                        edge = (x >= w // 2 - 2) if side == 0 else (x < w // 2 + 2)
                         hp[x, y] = INK + (255,) if edge else flesh + (255,)
         out.append(half)
     return out
@@ -502,21 +519,25 @@ def main():
     goods = dict(silke=silke, maize=maize, kaposts=kaposts, biete=biete, gurkis=gurkis, dilles=dilles,
                  arbuzs=arbuzs, kartupelis=kartupelis, banans=banans)
     for name, fn in goods.items():
-        im = fn()
+        if name in PHOTOS:
+            ref, box, fit, opts = PHOTOS[name]
+            im = ps.from_photo(ref, box, canvas=(S, S), fit=fit, **opts)
+        else:
+            im = ps.pixelate(fn())
         im.save(os.path.join(hd, name + ".png"))
         a, b = halves(im, FLESH[name])
         a.save(os.path.join(hd, name + "_a.png"))
         b.save(os.path.join(hd, name + "_b.png"))
-    bumba().save(os.path.join(hd, "bumba.png"))
-    kazoka().save(os.path.join(hd, "silke_kazoka.png"))
-    burka((226, 226, 170), (250, 250, 220)).save(os.path.join(hd, "skabeti_kaposti.png"))
-    burka((150, 190, 130), (62, 132, 96)).save(os.path.join(hd, "mazsaliti_gurki.png"))
-    maizes_zupa().save(os.path.join(hd, "maizes_zupa.png"))
-    arbuza_skeles().save(os.path.join(hd, "arbuza_skeles.png"))
-    dilles_zars().save(os.path.join(hd, "dilles_zars.png"))
-    sirds().save(os.path.join(hd, "sirds.png"))
-    cimds().save(os.path.join(hd, "cimds.png"))
-    zvaigzne().save(os.path.join(hd, "zvaigzne.png"))
+    ps.pixelate(bumba()).save(os.path.join(hd, "bumba.png"))
+    ps.pixelate(kazoka()).save(os.path.join(hd, "silke_kazoka.png"))
+    ps.pixelate(burka((226, 226, 170), (250, 250, 220))).save(os.path.join(hd, "skabeti_kaposti.png"))
+    ps.pixelate(burka((150, 190, 130), (62, 132, 96))).save(os.path.join(hd, "mazsaliti_gurki.png"))
+    ps.pixelate(maizes_zupa()).save(os.path.join(hd, "maizes_zupa.png"))
+    ps.pixelate(arbuza_skeles()).save(os.path.join(hd, "arbuza_skeles.png"))
+    ps.pixelate(dilles_zars()).save(os.path.join(hd, "dilles_zars.png"))
+    ps.pixelate(sirds()).save(os.path.join(hd, "sirds.png"))
+    ps.pixelate(cimds()).save(os.path.join(hd, "cimds.png"))
+    ps.pixelate(zvaigzne()).save(os.path.join(hd, "zvaigzne.png"))
     fons().save(os.path.join(lo, "fons.png"))
     counter = lete()
     counter.save(os.path.join(lo, "lete.png"))
