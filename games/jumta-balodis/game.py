@@ -1,10 +1,12 @@
 """Jumta balodis: the engine plug-in. Rules live in core.py, this file only
 turns engine input into rule input and draws the state."""
 import math
+import random
 
 import pygame
 
 from rbg import Game, Result
+from rbg.juice import clamp01, ease_out_back, punch, squash
 
 from . import core
 from .core import PIGEON_X, ROOF_Y, YARD_Y, W, H
@@ -22,6 +24,67 @@ def _h(n: int) -> int:
     return (n ^ (n >> 15)) & 0xFFFF
 
 
+def stretched(g, cache, img, x, y, h, angle=0.0, sx=1.0, sy=1.0, anchor="center"):
+    """g.sprite with a squash or stretch (sx along the body, sy across it) laid on
+    before the turn, so the pigeon squashes and stretches along its own body."""
+    if abs(sx - 1) < 0.015 and abs(sy - 1) < 0.015:
+        return g.sprite(img, x, y, h=h, angle=angle, anchor=anchor)
+    h_px = max(1, round(h * g.scale))
+    w_px = max(1, round(img.get_width() * h_px / img.get_height()))
+    size = (max(1, round(w_px * sx)), max(1, round(h_px * sy)))
+    key = (id(img), size)
+    hit = cache.get(key)
+    if hit is None or hit[0] is not img:
+        if len(cache) > 300:
+            cache.clear()
+        hit = cache[key] = (img, pygame.transform.scale(img, size))
+    s = pygame.transform.rotate(hit[1], angle) if angle else hit[1]
+    r = s.get_rect()
+    p = (round(x * g.scale), round(y * g.scale))
+    if anchor == "midbottom":
+        r.midbottom = p
+    else:
+        r.center = p
+    g.hd.blit(s, r)
+    return r
+
+
+class Cast:
+    """Small lives for the people and the cat on the roofs: blinks, breath, a
+    fidget now and then, and a quick answer to what the pigeon does. All of it
+    is drawing only, from its own random stream, so seeded rounds stay the same."""
+
+    def __init__(self, seed):
+        self.rng = random.Random(f"balodis-cast-{seed}")
+        self.who = {}                     # id(thing) -> its little state
+
+    def of(self, thing):
+        st = self.who.get(id(thing))
+        if st is None or st["obj"] is not thing:
+            k = self.rng
+            st = self.who[id(thing)] = dict(obj=thing, ph=k.uniform(0, 6.3), blink=0.0,
+                                            next_blink=k.uniform(0.5, 3.0), fidget=0.0,
+                                            next_fidget=k.uniform(1.5, 4.0), react=0.0, mood=None)
+        return st
+
+    def update(self, dt, alive):
+        k = self.rng
+        keep = {id(a) for a in alive}
+        self.who = {i: st for i, st in self.who.items() if i in keep}
+        for st in self.who.values():
+            st["blink"] = max(0.0, st["blink"] - dt)
+            st["next_blink"] -= dt
+            if st["next_blink"] <= 0:
+                st["blink"] = 0.13
+                st["next_blink"] = k.uniform(1.8, 4.5)
+            st["fidget"] = max(0.0, st["fidget"] - dt)
+            st["next_fidget"] -= dt
+            if st["next_fidget"] <= 0:
+                st["fidget"] = 0.5
+                st["next_fidget"] = k.uniform(2.5, 6.0)
+            st["react"] = max(0.0, st["react"] - dt)
+
+
 class JumtaBalodis(Game):
     def start(self, ctx):
         self.ctx = ctx
@@ -31,6 +94,11 @@ class JumtaBalodis(Game):
         self.sparkle_t = 0.0
         self.landed = False
         self.sky = None               # the sky's colour, easing from one district's to the next
+        self.cast = Cast(ctx.seed or 0)
+        self.fit = {}                 # squashed pigeon frames
+        self.flap_s, self.flap_age = 0.0, 9.0     # last flap's strength and how long ago
+        self.gone_seeds = []          # seeds just eaten, shrinking into the beak: [x, y, age]
+        self.car_hit = {}             # id(car) -> seconds since it was hit
 
     # ------------------------------------------------------------------ rules
     def update(self, dt, inp):
@@ -39,6 +107,10 @@ class JumtaBalodis(Game):
         flap = ev.strength if ev else None
         was_started = r.started
         presents = {id(p): p for p in r.presents}
+        seeds = {id(s): s for s in r.seed_items}
+        sweeps = {id(gt): gt.sweep_done for gt in r.gates if gt.sweep}
+        carpets = {id(c): c.done for c in r.carpets}
+        cars = {id(c): c.hit for c in r.cars_on_street}
         crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
         self.watchers = crowd.count if crowd else 0
         if crowd and (crowd.cheered or crowd.jumps):
@@ -48,6 +120,7 @@ class JumtaBalodis(Game):
                  glide=inp.level("PLANE"),
                  squat=inp.down("TUPIES"))
         self._react(dt, flap, was_started, presents)
+        self._animate(dt, flap, seeds, sweeps, carpets, cars)
         self._ease_sky(dt)
         if r.finished:
             title = next(self.ctx.t(key) for m, key in RANKS if r.metres >= m)
@@ -175,6 +248,41 @@ class JumtaBalodis(Game):
             fx.burst(x + (k.random() - 0.5) * 22, y + (k.random() - 0.5) * 16, pal.amber, n=1,
                      speed=8, life=0.45, size=1, gravity=-15)
 
+    def _animate(self, dt, flap, seeds, sweeps, carpets, cars):
+        """Character and object animation state: drawing only, never the rules."""
+        r = self.r
+        self.flap_age += dt
+        if "vicini" in r.events:
+            self.flap_s, self.flap_age = max(0.0, min(1.0, flap or 0.0)), 0.0
+        alive = {id(s) for s in r.seed_items}
+        for sid, sd in seeds.items():                    # a seed eaten shrinks into the beak
+            if sid not in alive and sd.taken:
+                self.gone_seeds.append([sd.x, sd.y, 0.0])
+        for gs in self.gone_seeds:
+            gs[2] += dt
+        self.gone_seeds = [gs for gs in self.gone_seeds if gs[2] < 0.18]
+        self.cast.update(dt, [gt for gt in r.gates if gt.cat or gt.sweep] + list(r.carpets))
+        for gt in r.gates:
+            if gt.sweep and gt.sweep_done and not sweeps.get(id(gt), True) and "laime" in r.events:
+                st = self.cast.of(gt)
+                st["react"], st["mood"] = 1.2, "sveic"   # he lifts his hat to the lucky pigeon
+            if gt.cat:
+                st = self.cast.of(gt)
+                cx = gt.x + gt.w / 2
+                if st["mood"] is None and cx < PIGEON_X - 30 and r.state == "play":
+                    st["mood"], st["react"] = "sulk", 99.0   # missed it: turns its back and sulks
+                if r.crash_by == "kakis" and "bliks" in r.events and abs(cx - PIGEON_X) < 46:
+                    st["mood"], st["react"] = "gloat", 99.0
+        for c in r.carpets:
+            if c.done and not carpets.get(id(c), True):
+                st = self.cast.of(c)
+                st["react"], st["mood"] = 1.3, "dusmas"  # granny shakes her fist at the pigeon
+        live = {id(c) for c in r.cars_on_street}
+        self.car_hit = {i: t + dt for i, t in self.car_hit.items() if i in live}
+        for c in r.cars_on_street:
+            if c.hit and not cars.get(id(c), True):
+                self.car_hit[id(c)] = 0.0
+
     def _ease_sky(self, dt):
         """A new district turns the sky over a few seconds instead of in one frame."""
         pal = self.ctx.pal
@@ -244,20 +352,28 @@ class JumtaBalodis(Game):
                 pygame.draw.rect(lo, pal.balsam, (x - 2, top, int(gt.w) + 4, 4))
             cx = gt.x + gt.w / 2
             if gt.cat:
-                near = abs(cx - PIGEON_X) < 46
-                g.sprite(img("kakis_kepa.png" if near else "kakis.png"), cx, gt.top + 1, h=15, anchor="midbottom")
+                self._cat(g, gt, cx)
             if gt.sweep:
-                g.sprite(img("slaukis.png"), cx, gt.top + 1, h=22, anchor="midbottom")
+                self._sweep(g, gt, cx)
 
         for c in r.carpets:
-            frame = 1 + int(r.t * 5) % 2
-            g.sprite(img(f"vecmamina{frame}.png"), c.x, c.y - 2, h=28)
+            st = self.cast.of(c)
+            if st["mood"] == "dusmas" and st["react"] > 0:
+                shake = math.sin(st["react"] * 26) * 3       # the fist shakes
+                g.sprite(img("vecmamina_dusmas.png"), c.x, c.y - 2, h=28, angle=shake * 0.6)
+            else:
+                frame = 1 + int(r.t * 5) % 2
+                g.sprite(img(f"vecmamina{frame}.png"), c.x, c.y - 2 + 0.5 * math.sin(r.t * 10 + st["ph"]), h=28)
             if c.done and c.t < 0.9:
                 g.sprite(img("putekli.png"), c.x - 30 * c.t, c.y + 8, h=20 + 24 * c.t,
                          alpha=int(255 * (1 - c.t / 0.9)))
 
         for s in r.seed_items:
             g.sprite(img("seklina.png"), s.x, s.y + 1.5 * math.sin(r.t * 5 + s.x * 0.1), h=7)
+        for sx_, sy_, age in self.gone_seeds:                # eaten: shrinks into the beak
+            f = age / 0.18
+            g.sprite(img("seklina.png"), sx_ + (PIGEON_X + 12 - sx_) * f, sy_ + (r.y - 2 - sy_) * f,
+                     h=max(1.0, 7 * (1 - f) * punch(f, 0.6)), alpha=int(255 * (1 - f * 0.6)))
         for gl in r.gulls:
             g.sprite(img("kaija1.png" if int(r.t * 8) % 2 else "kaija2.png"), gl.x, gl.y, h=13)
             if gl.x > W:      # warning mark at the screen edge
@@ -362,8 +478,13 @@ class JumtaBalodis(Game):
             pygame.draw.rect(lo, pal.plaster, (x0 + w - 1, ry, 2, H - ry))
             pygame.draw.rect(lo, pal.concrete, (x0 + 1, int(YARD_Y), w - 2, H - int(YARD_Y)))
         for c in r.cars_on_street:
-            g.sprite(self.ctx.image("zigulis_netirs.png" if c.hit else "zigulis.png"), c.x, YARD_Y + 2,
-                     h=16, anchor="midbottom")
+            t = self.car_hit.get(id(c), 9.0)
+            img = self.ctx.image("zigulis_netirs.png" if c.hit else "zigulis.png")
+            if t < 0.45:                                     # splat: the car squats on its springs
+                sx, sy = squash(t / 0.45, 0.18)
+                stretched(g, self.fit, img, c.x, YARD_Y + 2, 16, sx=sx, sy=sy, anchor="midbottom")
+            else:
+                g.sprite(img, c.x, YARD_Y + 2, h=16, anchor="midbottom")
 
     def _pigeon(self, g):
         r, img = self.r, self.ctx.image
@@ -395,14 +516,61 @@ class JumtaBalodis(Game):
         else:
             name = "balodis_plane.png"
         ang = max(-28.0, min(22.0, -r.vy * 0.13))
-        g.sprite(img(name), x, y, h=size, angle=ang)
+        sx = sy = 1.0
+        if self.flap_age < 0.4 and self.flap_s > 0.35:      # a strong flap squashes the body...
+            q, p = squash(self.flap_age / 0.4, 0.22 * self.flap_s)
+            sx, sy = p, q                                    # ...short and tall, then springs back
+        elif r.started and r.vy > 70:                        # a dive stretches it long and thin
+            k = min(0.16, (r.vy - 70) / 900)
+            sx, sy = 1 + k, 1 - k * 0.7
+        elif not r.started:                                  # hovering at the start: breathing
+            b = math.sin(r.t * 4.0)
+            sx, sy = 1 - 0.03 * b, 1 + 0.03 * b
+        stretched(g, self.fit, img(name), x, y, size, ang, sx, sy)
         if r.ushanka:
-            g.sprite(img("cepure.png"), x, y, h=size, angle=ang)
+            stretched(g, self.fit, img("cepure.png"), x, y, size, ang, sx, sy)
         k = size / 28.0                                                  # bread in the beak
         ox, oy = 16.5 * k, -4.6 * k
         a = math.radians(-ang)
         g.sprite(img("maize.png"), x + ox * math.cos(a) - oy * math.sin(a), y + ox * math.sin(a) + oy * math.cos(a),
                  h=4 * k / 0.714, angle=ang)
+
+    def _cat(self, g, gt, cx):
+        """The cat breathes and blinks, swipes as the pigeon comes close, sulks when it
+        got away and puffs up proudly when it was the cat that stopped it."""
+        r, img = self.r, self.ctx.image
+        st = self.cast.of(gt)
+        near = abs(cx - PIGEON_X) < 46 and r.state == "play"
+        breath = 1 + 0.03 * math.sin(r.t * 2.6 + st["ph"])
+        y = gt.top + 1
+        if st["mood"] == "gloat":
+            hop = abs(math.sin(r.t * 7)) * 2
+            g.sprite(img("kakis_mirkt.png"), cx, y - hop, h=15 * breath, anchor="midbottom")
+        elif st["mood"] == "sulk":                           # back turned, hunched, tail flicking
+            g.sprite(img("kakis.png"), cx, y + 0.5, h=14 * breath, anchor="midbottom", flip=True,
+                     angle=-6 + 3 * math.sin(r.t * 5 + st["ph"]))
+        elif near:                                           # swipe at the pigeon going past
+            swipe = 14 * math.sin(r.t * 16 + st["ph"])
+            g.sprite(img("kakis_kepa.png"), cx, y, h=15 * breath, anchor="midbottom", angle=-abs(swipe) * 0.6)
+        else:
+            name = "kakis_mirkt.png" if st["blink"] > 0 else "kakis.png"
+            tilt = 7 * math.sin(st["fidget"] / 0.5 * math.pi) if st["fidget"] > 0 else 0.0   # a head tilt
+            g.sprite(img(name), cx, y, h=15 * breath, anchor="midbottom", angle=tilt)
+
+    def _sweep(self, g, gt, cx):
+        """The chimney sweep breathes, blinks, shifts his brush, and lifts his hat to luck."""
+        r, img = self.r, self.ctx.image
+        st = self.cast.of(gt)
+        y = gt.top + 1
+        if st["mood"] == "sveic" and st["react"] > 0:
+            t = 1.2 - st["react"]
+            g.sprite(img("slaukis_sveic.png"), cx, y - 2 * abs(math.sin(t * 9)) * (st["react"] / 1.2),
+                     h=22 * punch(t / 0.3, 0.12), anchor="midbottom")
+            return
+        name = "slaukis_mirkt.png" if st["blink"] > 0 else "slaukis.png"
+        lean = 4 * math.sin(st["fidget"] / 0.5 * math.pi) if st["fidget"] > 0 else 0.0     # leans on the brush
+        g.sprite(img(name), cx, y, h=22 * (1 + 0.02 * math.sin(r.t * 2.2 + st["ph"])), anchor="midbottom",
+                 angle=lean)
 
     def _hud(self, g):
         r, pal, ctx = self.r, g.pal, self.ctx

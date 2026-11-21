@@ -2,6 +2,55 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 4: characters that move (Tirgus cirtiens, Jumta balodis, Uz kortočkām)
+
+The people and animals stopped being cut-outs. They breathe, blink and fidget
+while nothing happens, gather themselves before they act, and answer the
+player for half a second after a hit or a miss. Most of it is draw-time
+transforms (a 1 to 3 % breathing scale, a squash or stretch, a tilt), plus a
+few extra frames drawn by each game's make_assets.py (0.5 to 2.9 KB each).
+Things that used to pop in or out in one frame now scale in with
+`ease_out_back` or punch with `punch` from `rbg.juice`. All of it is drawing
+only, from each game's own `random.Random`, never `ctx.rng`: seeded bot
+rounds give the same scores as before, and frames cost the same within noise.
+
+- **Tirgus cirtiens.** The tante has five new 8-bit frames: a blink, a
+  wind-up (arm cocked low, eyes narrowed), a talking mouth (she no longer
+  flings her arm up just to speak), a clap with a broad smile and a scolding
+  finger. She breathes and shifts her weight, crouches into the wind-up in the
+  last 0.28 s before each throw and springs tall into the throw. She claps on
+  a streak of three, a bonus or a finished dish, and wags her finger at a drop
+  or a struck kettlebell. Flying goods stretch along their path when fast and
+  go round at the top of the arc, a hopping potato squashes where it lands, cut
+  halves burst apart a touch bigger before they tumble, the cut's star snaps
+  open and hearts swell in. Her speech bubble grows out of its tail and shrinks
+  away, and an emptied crate in the HUD jumps when a life goes.
+- **Jumta balodis.** The pigeon squashes short and tall on a strong flap,
+  stretches long in a dive and breathes while it hovers at the start (its hat
+  goes with it). The cat on the chimney breathes, blinks and tilts its head,
+  swipes as the pigeon passes, then turns its back and sulks; if it was the
+  cat that stopped the pigeon it closes its eyes smugly and bounces. The
+  chimney sweep breathes, blinks, leans on his brush, and lifts his top hat
+  with a grin when the pigeon takes his luck. The carpet granny bobs as she
+  shakes and, when the pigeon flies into her dust, drops the carpet's corner
+  and shakes her fist. Seeds shrink into the beak instead of vanishing, and a
+  hit Zhiguli squats on its springs. New frames: `kakis_mirkt`,
+  `slaukis_mirkt`, `slaukis_sveic`, `vecmamina_dusmas` (listed in
+  `tools/digitize_games.py` so they get the same pixel grid).
+- **Uz kortočkām.** The squatter breathes, blinks, glances round the market
+  and looks toward the tram or the babushka coming. He chews after each seed,
+  grins at a tram survived, a polite greeting, pigeons shooed or a gift, and
+  flinches with screwed-up eyes when a stripe goes. After about ten seconds
+  under the line without a rest his legs start to tremble, harder the longer
+  he holds, with sweat dropping off his brow; the babushka's rest calms them.
+  Leaning, the far arm swings out for balance. The babushka waddles, blinks,
+  frowns and shakes her head while you stay squatting in front of her, and
+  nods twice, beaming, when you stand up for her (new faces `babushka_mirkt`,
+  `babushka_prieks`, `babushka_dusmas`). Bag pigeons glide in one after
+  another and fly off when shooed instead of vanishing, the tracksuit copycat
+  pops in at stage 2 and its legs shake with yours, and the flag on the shell
+  pile springs up and flutters.
+
 ## Round 3: living backdrops (Baravika, Kanāla pīles, Pēdējais tramvajs)
 
 A still backdrop makes a busy screen feel like a menu. Each of these three
