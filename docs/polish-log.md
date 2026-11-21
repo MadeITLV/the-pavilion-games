@@ -2,6 +2,15 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 10n: Mikriņš' cars are Volgas
+
+The cars ahead of the minibus are now a real Soviet GAZ-21 Volga from behind, in
+the same four paints and at the same widths. The photo is taken from the
+car's rear corner: its tail (fins, lamps, boot, bumper) is warped square as one
+plane, the rear window is warped from its near half and mirrored, the number
+plate is painted over, and the sky's reflections on the black paint take the
+new colour too.
+
 ## Round 11: Jumta balodis comes home
 
 Reaching the golden rooster now feels like an arrival: the band swings in with
