@@ -50,6 +50,7 @@ class StreetLife:
         self.drop_col = _mix(pal.daugava, pal.plaster, 0.38)
         self.flake_col = (pal.plaster, _mix(pal.plaster, pal.concrete, 0.4))
         self.ring_col = _mix(pal.concrete, pal.plaster, 0.3)
+        self._find_windows()                # at round start, not on the first drawn frame
 
     # ---- set-up ----------------------------------------------------------
     def _find_windows(self):
@@ -59,12 +60,18 @@ class StreetLife:
         img = self.ctx.image("fons_majas.png")
         lit, unlit = self.pal.amber, self.pal.dark(self.pal.daugava, 0.3)
         w, h = img.get_size()
+        data = pygame.image.tobytes(img, "RGB")     # one byte string: ten times faster than get_at
         kind = {}
         for y in range(30, min(h, 147)):
-            for x in range(w):
-                c = tuple(img.get_at((x, y)))[:3]
-                if c == lit or c == unlit:
-                    kind[(x, y)] = c == lit
+            row = data[y * w * 3:(y + 1) * w * 3]
+            for pat, is_lit in ((bytes(lit), True), (bytes(unlit), False)):
+                i = row.find(pat)
+                while i != -1:
+                    if i % 3 == 0:                  # on a pixel boundary
+                        kind[(i // 3, y)] = is_lit
+                        i = row.find(pat, i + 3)
+                    else:
+                        i = row.find(pat, i + 1)
         out = []
         while kind:
             start, is_lit = kind.popitem()

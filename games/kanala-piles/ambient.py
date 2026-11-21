@@ -53,6 +53,7 @@ class CanalLife:
         self.high = None
         self.high_wait = r.uniform(12, 25)
         self._flap = {}
+        self._prepare()                     # at round start, not on the first drawn frame
 
     # ---- set-up ------------------------------------------------------------
     def _prepare(self):
