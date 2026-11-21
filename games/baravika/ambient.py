@@ -173,3 +173,140 @@ class ForestLife:
         hop = 0.0 if stopped else abs(math.sin(s["hop"] * 11)) * 2.5
         g.sprite(img, s["x"], HOR + 6 - hop, h=8 if not stopped else 8.6, anchor="midbottom",
                  flip=s["d"] > 0)                    # the photo faces left
+
+
+class ForestPhotos:
+    """The forest itself from photographs (tools/digitize_forest.py): bark on
+    the far and near trunks, a moss and needle floor laid in perspective that
+    moves with the walk, and ferns and stumps along the path. Positions follow
+    the drawn forest core.Rules.draw() lists (same formulas, read-only), so
+    the walk, the parallax and the fly-agaric sway stay as they were. Every
+    picture is built once and cached; a frame is only blits."""
+
+    BARKS = ("priede1", "berzs1", "priede2", "berzs2")
+    TRUNK_H = 192                  # tallest near trunk, lo pixels
+    MIPS = (1.25, 0.9, 0.65, 0.48, 0.35, 0.26, 0.19, 0.14, 0.1)
+    VSCALE = 250.0                 # floor texture rows per z unit at scale 1
+
+    def __init__(self, image):
+        self.ok = False
+        try:
+            self.bark = [image(f"stumbrs_{n}.png") for n in self.BARKS]
+            self.floor = image("meza_zeme.png")
+            self.fern = image("paparde.png")
+            self.stump = image("celms.png")
+        except Exception:          # the drawn forest stays if the photos are missing
+            return
+        self.ok = True
+        self.trunks = {}
+        self._far = None
+        self._mips = None
+        self._haze = None
+
+    # ---- pictures, built once ----------------------------------------------
+    def trunk(self, v, w, h=None, dim=0.0):
+        """Bark strip v at w lo pixels wide, the grain kept in proportion, h tall."""
+        h = h or self.TRUNK_H
+        key = (v, w, h, dim)
+        s = self.trunks.get(key)
+        if s is None:
+            src = self.bark[v]
+            th = max(2, round(src.get_height() * w / src.get_width()))
+            tile = pygame.transform.smoothscale(src, (w, th)) if w >= 6 else pygame.transform.scale(src, (w, th))
+            s = pygame.Surface((w, h))
+            y = h
+            while y > 0:                 # the grain starts at the root
+                y -= th
+                s.blit(tile, (0, y))
+            if dim:
+                veil = pygame.Surface((w, h))
+                veil.fill(P["night"])
+                veil.set_alpha(round(255 * dim))
+                s.blit(veil, (0, 0))
+            self.trunks[key] = s
+        return s
+
+    def mips(self):
+        """The floor texture at a few scales, each tiled to the screen's width
+        about its centre line, so a row can be lifted out at any depth."""
+        if self._mips is None:
+            self._mips = []
+            tw, th = self.floor.get_size()
+            for f in self.MIPS:
+                w, h = max(4, round(tw * f)), max(2, round(th * f))
+                tile = pygame.transform.smoothscale(self.floor, (w, h)) if f < 1 else \
+                    pygame.transform.scale(self.floor, (w, h))
+                strip = pygame.Surface((W, h))
+                x0 = (W // 2) % w - w
+                for x in range(x0, W, w):
+                    strip.blit(tile, (x, 0))
+                self._mips.append((f, h, strip))
+            # the floor darkens into the dusk toward the far forest
+            rows = FOOT - HOR - 4
+            self._haze = pygame.Surface((W, rows), pygame.SRCALPHA, 32)
+            for y in range(rows):
+                a = int(215 * max(0.0, 1 - y / rows) ** 2.2)
+                self._haze.fill((*_dark(P["mossdark"], 0.55), a), (0, y, W, 1))
+        return self._mips
+
+    # ---- drawing ------------------------------------------------------------
+    def far_trunks(self, g, sway):
+        """The thin trunks in front of the photographed pine wall."""
+        for n in range(14):
+            x = (n * 26 + 7) % W
+            lean = sway * (1 if n % 2 else -1)
+            g.lo.blit(self.trunk((n * 3) % 4, 5 + n % 3, HOR + 4, dim=0.45), (round(x + lean), 0))
+
+    def ground(self, g, scroll):
+        lo = g.lo
+        mips = self.mips()
+        top = HOR + 4
+        for y in range(top, g.lo.get_height()):
+            s = (y + 0.5 - HOR) / (FOOT - HOR)
+            z = (1 / s - 1) / 2.5
+            d = (z + scroll) * self.VSCALE
+            f, h, strip = mips[-1]
+            for m in mips:               # the nearest scale at or under this depth's
+                if m[0] <= s * 1.1:
+                    f, h, strip = m
+                    break
+            lo.blit(strip, (0, y), (0, int(d * f) % h, W, 1))
+        lo.blit(self._haze, (0, top))
+        lo.fill(P["mossdark"], (0, top, W, 1))
+
+    def near(self, g, scroll, sway, project):
+        """Trunks either side of the path and the ferns and stumps by it, far to near."""
+        things = []
+        for k in range(6):
+            u = k / 6.0 - scroll / 1.8
+            z = (u % 1.0) * 1.8 - 0.1
+            lap = math.floor(u)          # a new tree each time the slot comes round
+            for side in (-1, 1):
+                lane = side * (2.25 + 0.5 * ((k * 7 + (side > 0)) % 3))
+                v = (k * 3 + (side > 0) * 5 - lap * 7) % len(self.bark)
+                things.append((z, "trunk", lane, side, v))
+        for k in range(5):
+            u = k / 5.0 + 0.07 - scroll / 1.8
+            z = (u % 1.0) * 1.8 - 0.1
+            lap = math.floor(u)
+            side = 1 if (k + lap) % 2 else -1
+            stump = (k * 5 + lap * 3) % 4 == 0
+            lane = side * (1.78 + 0.12 * ((k * 3 - lap) % 3))
+            things.append((z, "stump" if stump else "fern", lane, side, (k + lap) % 2))
+        things.sort(key=lambda t: -t[0])
+        lo = g.lo
+        for z, kind, lane, side, v in things:
+            x, y, s = project(lane, z)
+            if kind == "trunk":
+                w = max(2, int(16 * s))
+                lean = sway * s * side
+                tx = round(x - w / 2 + lean)
+                lo.blit(self.trunk(v, w), (tx, round(y) - self.TRUNK_H))
+                root = max(2, round(w + 6 * s))
+                pygame.draw.ellipse(lo, _dark(P["mossdark"], 0.35),
+                                    (round(x + lean - root / 2), round(y - 2 * s), root, max(2, round(4 * s))))
+            elif s > 0.22:
+                h = (30 if kind == "stump" else 42) * s
+                img = self.stump if kind == "stump" else self.fern
+                g.sprite(img, x + sway * s * side * 0.5, y + 2 * s, h=round(h * 2) / 2, anchor="midbottom",
+                         flip=(side < 0) != bool(v))

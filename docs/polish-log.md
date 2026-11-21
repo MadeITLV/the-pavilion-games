@@ -2,6 +2,21 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 10x: Baravika's forest from photographs
+
+The forest in Baravika was still flat coloured stripes. Now the trunks either
+side of the path are real pine and birch bark (four variants, a new one each
+time a slot comes round, so the walk does not repeat), the thin trunks in front
+of the photographed pine wall are the same bark hazed into the dusk, and the
+ground is a photographed moss carpet with drifts of pine needles, laid in
+perspective row by row from a few prebuilt scales so it moves with the walk.
+Photographed ferns and the odd mossy stump stand along the path edges, under
+the mushrooms. The cassette tape is now a digitized photo too. Positions follow
+the same formulas as the drawn forest, so the parallax and the fly-agaric sway
+are unchanged; every picture is built once and cached, and a frame costs no
+more than the stripes did. Made by `tools/digitize_forest.py`, credited in
+CREDITS.md.
+
 ## Round 9: the scenes make their own noises
 
 Between the music and the hits, each game's scene now makes a quiet far-off sound

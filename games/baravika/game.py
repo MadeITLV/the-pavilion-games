@@ -10,7 +10,7 @@ from rbg import Game, Result
 from rbg.juice import ease_out_back, ease_out_cubic
 
 from . import core
-from .ambient import ForestLife
+from .ambient import ForestLife, ForestPhotos
 from .anim import Stretch, Blinker, Clocks, breathe, land, recoil, wobble, pop_in
 from .core import Rules, format_score, LANE_W, W, H, HOR, FOOT, SQUAT_PICK, ROUND_S
 
@@ -40,6 +40,7 @@ class Baravika(Game):
         self.last_sec = None
         self.hurry = False
         self.life = ForestLife(ctx.image)          # backdrop life, its own random stream
+        self.photos = ForestPhotos(ctx.image)      # the forest itself, from photographs
         # character animation: draw-time only, its own random stream
         self.arng = random.Random()
         self.st = Stretch()
@@ -451,6 +452,7 @@ class Baravika(Game):
         k = g.scale
         fx = self.fx
         life = self.life
+        photos = self.photos
         r = self.rules
         back = True                      # still drawing the forest itself (lo rects)
         # the mushrooms in the order core.draw lists them, to know which sprite is which
@@ -467,7 +469,15 @@ class Baravika(Game):
         for i, c in enumerate(r.draw()):
             op = c["op"]
             if i == 2:
-                life.far_wall(g)         # after the sky, under the drawn far trunks
+                life.far_wall(g)         # after the sky, under the far trunks
+                if photos.ok:            # the photographed forest stands in for the drawn one
+                    sway = math.sin(r.t * 5.0) * 4 if trip else 0.0
+                    photos.far_trunks(g, sway)
+                    photos.ground(g, r.scroll)
+                    photos.near(g, r.scroll, sway, core.project)
+            if (back and photos.ok and i >= 2 and op == "rect" and c["layer"] == "lo"
+                    and not (c["color"] == core.P["plaster"] and c["y"] == FOOT + 4)):
+                continue                 # a drawn trunk or moss stripe: already photographed
             if back and (op != "rect" or c["layer"] != "lo"):
                 back = False             # the forest is done: life goes in before the path
                 life.canopy_and_light(g)
