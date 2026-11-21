@@ -13,18 +13,20 @@ has to learn anything beforehand. The notice board on the right shows the exerci
 
 - The radio names an exercise (1.8 s to read it), then counts it for 6 seconds.
 - Every repetition pays 10 points. Reaching the norm pays 30 more and a TEICAMI!
-- Seven exercises a round: a warm-up, then hard and gentle in turn, with one rest in
+- Seven exercises a programme: a warm-up, then hard and gentle in turn, with one rest in
   the middle (stand on one leg, or stand still and breathe). Nothing comes twice.
-- The last 7 seconds are the free programme: any move at all pays 5 points.
-- Once a round the radio crackles in the middle of a lively exercise and the music cuts
+- Then 7 seconds of free programme: any move at all pays 5 points. The next programme
+  follows straight away, with norms 40% higher (2. PROGRAMMA!).
+- Doing less than half a norm earns a remark (the first exercise is forgiven). The three
+  boxes under PIEZĪMES fill up; the third remark sends you home and ends the round.
+- Once a programme the radio crackles in the middle of a lively exercise and the music cuts
   out: STOP! Stand still for 2.6 seconds and get 40 points, then the exercise carries on.
 - Only the exercise that was called counts, so flailing does not help before the end.
 - The courtyard is everybody watching. The more they move and cheer, the more neighbours
   come to their windows and the more every repetition is worth, up to double.
 - The norm follows the engine's difficulty dial: 70% for a beginner, 130% for a regular.
 
-One player at a time. A round always
-lasts 67 seconds, so this one never ends early.
+One player at a time. A round has no clock: it lasts until the third remark.
 
 ## Exercises
 
