@@ -3,6 +3,28 @@
 Newest first. Each entry says what changed and why. The contract itself is in
 `engine/README.md`.
 
+## 2026-11-21: the round's best moment, replayed
+
+The result screen now opens with about three seconds of the player's own figure at
+half speed, with a trail, at the best moment of the round: the highest jump ("LĒCIENS
+34 CM"), the fastest hand ("ĀTRĀ ROKA 38 KM/H"), the highest kick, the deepest squat,
+or a moment the game pointed at with the new `ctx.moment(label, strength, player)`.
+
+Why: the research notes say the pull of a camera game is seeing yourself in it, and the
+best part of a round is over in a blink and never seen by the player, who was busy.
+A number in real units is something to beat and to show a friend, in any game, without
+the game doing anything. Bystanders get a second look at what just happened.
+
+How: `rbg.moments` keeps the round's body frames (numbers only), picks at the end, and
+the shell draws it (`App.draw_moment`, the first phase of the result state, so nothing
+that waits for the result screen had to change). Measured through the noisy stand-in:
+a player who stands or fidgets gets no replay, jumps read 31 to 34 cm against a true
+34, on every profile. Centimetres and km/h use the real-size factor on a webcam.
+`--no-replay` turns it off; Enter skips it; a round ended early has none. The journal
+gets a `moment` line with the kind, so we can see which moments people make.
+
+Tests: `uv run pytest engine/tests` (61 tests).
+
 ## 2026-11-21: joining with the hands out of the picture, and a pointer that leads
 
 - **Joining.** A tall player near a webcam raises the hands out of the top of the

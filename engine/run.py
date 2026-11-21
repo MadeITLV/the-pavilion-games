@@ -35,6 +35,8 @@ def parse(argv=None):
                         "quit (Ctrl+Q does), idle players are let go, the program restarts after a crash")
     p.add_argument("--turn-rounds", type=int, default=3,
                    help="rounds after which a player is asked to make room when others are waiting")
+    p.add_argument("--no-replay", action="store_true",
+                   help="do not replay the round's best moment before the result")
     p.add_argument("--no-journal", action="store_true", help="do not write the play journal in data/log")
     p.add_argument("--crt", default="soft", choices=["soft", "off"],
                    help="faint scanlines and vignette over the picture, or clean pixels")
