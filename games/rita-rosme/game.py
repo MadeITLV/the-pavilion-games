@@ -366,7 +366,7 @@ class RitaRosme(Game):
                     tint = pal.lite(pal.tram) if i else pal.amber
                     made = r.made[i]
                     text = f"{int(r.reps[i])}/{r.norm}" + (" S" if hold else "")
-                    g.text(text, STAND[self.n][i] - 34, FLOOR - HEIGHT - 4, pal.verdigris if made else tint,
+                    g.text(text, STAND[self.n][i] - (52 if self.n == 1 else 34), FLOOR - HEIGHT - 8, pal.verdigris if made else tint,
                            scale=self.fx.bump_scale(f"reps{i}", 2.0, 0.35), align="center", shadow=shadow,
                            layer="hd")
         elif r.phase == "FREE":
