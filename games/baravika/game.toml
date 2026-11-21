@@ -2,7 +2,7 @@ id = "baravika"
 title = "Baravika"
 cover = "../../covers/baravika.png"
 players = [1]
-rules = 1
+rules = 2
 on_lost = "pause"
 practice = ["JOSLA", "TUPIES", "ABAS_ROKAS"]
 
