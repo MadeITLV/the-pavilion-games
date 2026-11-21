@@ -78,6 +78,7 @@ class RitaRosme(Game):
         self.watchers = 0
         self.line = (ctx.t("radio.ready"), 9.0)         # what the radio is saying
         self.pulse = [0.0] * self.n                     # > 0 just after a rep, for the counter
+        self.reps = [0] * self.n                        # repetitions in this exercise, for the climbing note
         self.heads = [(x, y, (x * 3 + y) % 7) for y in (40, 78) for x in range(14, W - 60, 38)]
 
     def format_score(self, n):
@@ -125,12 +126,18 @@ class RitaRosme(Game):
             if kind == "rep":
                 self.pulse[i] = 0.25
                 fx.pop(f"+{info['points']}", x + 26, FLOOR - HEIGHT - 6, tint, 1.0, rise=16)
+                self.reps[i] += 1                        # each repetition one step up the scale,
+                self.ctx.combo_sound(self.reps[i], 0.45)  # so a set climbs like a count
+                fx.dust(x, FLOOR, 4, width=24)
+                fx.bump("score")
             elif kind == "norm":
                 fx.big(x, FLOOR - HEIGHT - 14, t("radio.good"), tint)
+                self.ctx.sound("clap", 0.6)
         for key, fields in r.messages:
             if key == "call":
                 self.line = (t("radio.next"), rules.CALL)
                 self.ctx.sound("bell", 0.7)
+                self.reps = [0] * len(self.reps)         # a new exercise starts its scale again
             elif key == "go":
                 self.line = ("", 0.0)
                 self.ctx.sound("go", 0.8)
@@ -138,6 +145,7 @@ class RitaRosme(Game):
                 self.line = (t("radio.free"), rules.FREE)
                 self.ctx.sound("power", 0.8)
                 fx.banner(t("ex.BRIVA"), pal.amber, 2.0, 1.4, y=60)
+                self.ctx.music(hurry=True)
             elif key == "end":
                 self.line = (t("radio.end"), 9.0)
                 self.ctx.sound("fanfare")
