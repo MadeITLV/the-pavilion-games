@@ -38,7 +38,7 @@ CROWD_POINTS = 60        # for a hold the real people in front of the screen tri
 POSES = ("MIERA", "ROKAS_AUGSA", "ROKAS_SANOS", "TUPIENS", "SVERIES_L", "SVERIES_R", "SALUTS", "STARKIS")
 WOBBLE = 1.6             # on one leg everybody sways: the stork pose forgives this much more motion
 TOURIST_LINES = ("T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8")
-RANKS = [(0, "r0"), (700, "r1"), (1500, "r2"), (2300, "r3"), (3100, "r4")]
+RANKS = [(0, "r0"), (700, "r1"), (1500, "r2"), (2300, "r3"), (2900, "r4")]
 
 
 def in_pose(name, p):

@@ -23,7 +23,7 @@ HOR, FOOT = 58, 158          # horizon and foot line, virtual pixels
 LANE_W = 78
 
 # ---- tuning: every number here is a starting value ----
-ROUND_S = 90.0
+ROUND_S = 75.0
 SPEED = 0.2                  # forest scroll, z units per second
 SPAWN_Z = 1.2
 ROW_GAP_S = 2.2
@@ -105,8 +105,8 @@ class Rules:
         self.omite = None
         self.good_until_omite = self.rng.randint(*OMITE_EVERY)
         self.moose = None
-        self.moose_times = sorted([self.rng.uniform(18, 34), self.rng.uniform(58, 76)])
-        self.giant_time = self.rng.uniform(40, 54)
+        self.moose_times = sorted([self.rng.uniform(15, 28), self.rng.uniform(48, 62)])
+        self.giant_time = self.rng.uniform(32, 44)
         self.giant_done = False
         self.haul = None             # {"item", "grab_depth", "progress"}
         self.freeze = 0.0
