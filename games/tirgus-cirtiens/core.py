@@ -28,6 +28,7 @@ TUNING = dict(
     sale_seconds=8.0,     # the closing sale: the last seconds of a full round
     sale_gap=0.55,        # seconds between throws during the sale
     sale_factor=2,        # prices are multiplied by this during the sale
+    cheer_gap=12.0,       # seconds between two bananas thrown for a cheering crowd
 )
 
 # price in santīmi, radius in screen units, whether a drop costs a crate
@@ -138,6 +139,7 @@ class Rules:
         self.last_order = ""
         self.sale = False               # the closing sale is on
         self.crate_back = 0.0           # > 0 while a returned crate is popping in
+        self.cheer_cd = 3.0             # seconds until the crowd can earn the next banana
         self.sounds = []                # names to play; game.py drains this every tick
         self.events = []                # (what, x, y, info) for game feel; game.py drains this too
         self.banner, self.banner_t = "", 0.0
@@ -172,6 +174,23 @@ class Rules:
 
     def difficulty(self):
         return min(1.0, self.elapsed / self.k["round_seconds"])
+
+    # ------------------------------------------------------------ the people watching
+    @property
+    def cheer_ready(self):
+        return self.state == "play" and self.cheer_cd <= 0 and not self.sale
+
+    def cheer(self):
+        """The crowd behind the player cheered: the tante throws them a banana."""
+        if not self.cheer_ready:
+            return False
+        self.cheer_cd = self.k["cheer_gap"]
+        self.throw("banans")
+        self.items[-1].vy *= 1.08
+        self.say("tante.crowd", 1.8)
+        self.event("banana", self.items[-1].x, self.items[-1].y)
+        self.stats["cheers"] = self.stats.get("cheers", 0) + 1
+        return True
 
     # ------------------------------------------------------------ orders
     def take_order(self, name=None):
@@ -387,7 +406,7 @@ class Rules:
     # ------------------------------------------------------------ the tick
     def update(self, dt):
         self.state_t += dt
-        for name in ("banner_t", "bubble_t", "throw_t", "shake_t", "flash_t", "scold_cd", "dish_pop", "order_wait", "crate_back"):
+        for name in ("banner_t", "bubble_t", "throw_t", "shake_t", "flash_t", "scold_cd", "dish_pop", "order_wait", "crate_back", "cheer_cd"):
             setattr(self, name, max(0.0, getattr(self, name) - dt))
         for p in self.popups:
             p.life -= dt

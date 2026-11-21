@@ -39,6 +39,10 @@ class PedejaisTramvajs(Game):
 
     def update(self, dt, inp):
         s = self.s
+        crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
+        s.watchers = crowd.count if crowd else 0
+        if crowd and (crowd.cheered or crowd.jumps):
+            rules.cheer(s)
         rules.update(s, dt, jump=bool(inp.fired('LEC')), squat=inp.held('TUPIES') > 0)
         for name in s.sounds:
             self.ctx.sound(SOUNDS[name], 0.6 if name == 'punkts' else 1.0)

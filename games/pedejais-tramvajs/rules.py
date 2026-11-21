@@ -32,6 +32,7 @@ WARM_UP = 3             # this many first obstacles trip the hare but cost no ca
 FINAL_STOP = 5          # this stop is the depot: the tram gives up and the hare rides home
 DEPOT_POINTS = 500
 CARROT_POINTS = 100     # per carrot left at the depot
+CHEER_GAP = 10.0        # seconds between two handfuls of talons thrown for a cheering crowd
 MIN_GAP = 1.5           # never less than this many seconds between obstacles
 MAX_STUMBLES = 3
 BOARD_DIST = 56.0       # tram this close at a stop: the hare hops on
@@ -62,7 +63,8 @@ T = {  # every on-screen string, Latvian
     'bonus': 'PRĒMIJA +250', 'tokens': 'TALONI', 'carrot': 'BURKĀNS ATPAKAĻ!',
     'full': 'PILNA KABATA +60', 'depot': 'DEPO! TU PAGUVI!', 'depot_bonus': 'PRĒMIJA',
     'c_depot': 'GALAPUNKTS. NU LABI, KĀP IEKŠĀ.', 'c_warm': 'IESILDIES, ZAĶI!',
-    'r_depot': 'DEPO GODA PASAŽIERIS',
+    'r_depot': 'DEPO GODA PASAŽIERIS', 'c_crowd': 'PASAŽIERI MET TALONUS!',
+    'crowd_hint': 'SKATĪTĀJI: ROKAS AUGŠĀ!',
     'c_ticket': 'BIĻETI, LŪDZU!', 'c_faster': 'ĀTRĀK!', 'c_careful': 'UZMANĪGĀK!',
     'c_doors': 'UZMANĪBU, DURVIS AIZVERAS', 'c_never': 'NĀKAMĀ PIETURA: NEKAD',
     'c_almost': 'GANDRĪZ!', 'c_bye': 'ATĀ!',
@@ -120,6 +122,9 @@ class State:
     sounds: list = field(default_factory=list)
     over: bool = False
     won: bool = False             # reached the depot
+    watchers: int = 0             # people standing behind the player (set by the adapter)
+    cheer_cd: float = 4.0         # seconds until the crowd can earn the next talons
+    cheers: int = 0
     depot_bonus: int = 0
 
     @property
@@ -137,7 +142,7 @@ def start(seed=0, record=0, best=0):
 
 def details(s):
     return {'stops': s.stops, 'boarded': s.boardings, 'streak': s.best_streak, 'talons': s.taken,
-            'depot': s.won}
+            'depot': s.won, 'cheers': s.cheers}
 
 
 def rank(s):
@@ -280,6 +285,25 @@ def _leave_stop(s):
     s.sounds.append('zvans')
 
 
+def cheer_ready(s):
+    return s.phase == 'run' and s.cheer_cd <= 0 and not s.over
+
+
+def cheer(s):
+    """The crowd behind the player cheered: the passengers throw three talons out
+    of the tram window, one jump's worth, where the street is clear."""
+    if not cheer_ready(s):
+        return False
+    s.cheer_cd = CHEER_GAP
+    s.cheers += 1
+    x = max([W + 12.0] + [o.x + KINDS[o.kind][1] + 60.0 for o in s.obstacles])
+    for i in range(3):
+        s.tokens.append([x + i * 13.0, False])
+    s.next_spawn = max(s.next_spawn, (x + 26.0 - W) / s.speed + 0.9)     # nothing lands on top of them
+    say(s, 'c_crowd', 1.8)
+    return True
+
+
 def _riding(s):
     return (s.phase == 'board' and 0.6 < s.phase_t < 3.6) or (s.phase == 'depot' and s.phase_t > 1.0)
 
@@ -297,6 +321,7 @@ def update(s, dt, jump=False, squat=False):
     s.bubble_t = max(0.0, s.bubble_t - dt)
     s.banner_t = max(0.0, s.banner_t - dt)
     s.hurt_t = max(0.0, s.hurt_t - dt)
+    s.cheer_cd = max(0.0, s.cheer_cd - dt)
     riding = _riding(s)
 
     # the hare
@@ -453,6 +478,8 @@ def draw(s):
             c.append(('text', T['bonus'], W / 2, 48, 's', 'plaster', 'c'))
         if s.phase == 'depot' and s.phase_t > 1.2:
             c.append(('text', '%s +%d' % (T['depot_bonus'], s.depot_bonus), W / 2, 48, 's', 'plaster', 'c'))
+    if s.watchers and cheer_ready(s) and int(s.t * 2) % 4:
+        c.append(('text', T['crowd_hint'], W / 2, 168, 's', 'plaster', 'c'))
     if s.hint:
         c.append(('text', s.hint, HARE_X + 4, 70, 'l', 'plaster', 'c'))
     return c

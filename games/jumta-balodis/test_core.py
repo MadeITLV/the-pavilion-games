@@ -78,6 +78,20 @@ class Rules(unittest.TestCase):
         a, b = Balodis(seed=7), Balodis(seed=7)
         self.assertEqual([(q.x, q.top) for q in a.gates], [(q.x, q.top) for q in b.gates])
 
+    def test_a_cheering_crowd_gives_seeds_or_a_new_hat(self):
+        g = Balodis(seed=1)
+        self.assertFalse(g.cheer())                   # nothing before the first flap
+        g.update(DT, flap=0.6)
+        g.cheer_cd = 0
+        before = len(g.seed_items)
+        self.assertTrue(g.cheer())
+        self.assertGreater(len(g.seed_items), before)
+        self.assertFalse(g.cheer())                   # then the crowd has to wait
+        g.cheer_cd = 0
+        g.ushanka = False
+        self.assertTrue(g.cheer())
+        self.assertTrue(g.ushanka)
+
 
 if __name__ == "__main__":
     unittest.main()

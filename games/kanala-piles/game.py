@@ -59,6 +59,10 @@ class KanalaPiles(Game):
                     lunges.add(hand)
         ready = {h for h in lunges if r.grab.get(h, 1) <= 0 and self.hands.get(h)}
         phase = r.phase
+        crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
+        self.watchers = crowd.count if crowd else 0
+        if crowd and (crowd.cheered or crowd.jumps):
+            r.cheer()
         r.update(dt, self.hands, lunges)
         for key in r.sounds:
             self._sound(key)
@@ -274,6 +278,13 @@ class KanalaPiles(Game):
                 g.sprite(img("sods.png"), x / U + 26, y / U - 6 - age * 10, h=30, angle=-12)
 
         self._hud(g)
+        self._crowd_hint(g, r.cheer_ready, r.t)
+
+    def _crowd_hint(self, g, ready, clock):
+        """Tell the people standing behind the player that they can join in."""
+        if getattr(self, "watchers", 0) and ready and int(clock * 2) % 4:
+            g.text(self.ctx.t("crowd.hint"), 160, 168, self.ctx.pal.plaster, align="center",
+                   shadow=self.ctx.pal.balsam, layer="hd")
 
     def _hud(self, g):
         r, ctx, pal = self.round, self.ctx, g.pal
