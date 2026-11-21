@@ -58,6 +58,9 @@ SHAPES = _shapes()
 
 
 POSTS_X = {1: (CX,), 2: (118, 202)}      # where the guards stand: one in the middle, or two flanking
+LOCK = 0.35                 # seconds the pose's outline flashes white as it clicks into place
+ANSWER = 1.5                # seconds the officer salutes back
+MARCH = 140.0               # lo units a second: the relief guards crossing the steps
 
 
 class Side:
@@ -69,6 +72,10 @@ class Side:
         self.hip_x = cx
         self.star_fall = []                             # [x, y, vy]: stars lost
         self.note = ("", 0.0, colour)                   # a line about this guard
+        self.lock = 0.0                                 # > 0 just after a pose was taken
+        self.salute = 0.0                               # the salute detector's level, for the hand target
+        self.marks = []                                 # this watch's posts so far: True held, False lost
+        self.pips = 0.0                                 # > 0 while a finished watch's posts flash
 
 
 class GodaSardze(Game):
@@ -90,6 +97,8 @@ class GodaSardze(Game):
         self.people = []                                # the real people watching, from the camera
         self.fx = getattr(ctx, "fx", None)
         self.clock = 0.0
+        self.answer = 0.0                               # > 0 while the officer salutes back
+        self.march = None                               # seconds since the guard changed, while the relief marches
         self.tmp = pygame.Surface((W, H), pygame.SRCALPHA, 32)
 
     @property
@@ -144,6 +153,7 @@ class GodaSardze(Game):
                     "squat": p.level("TUPIENS"), "lean": p.value("SVERIES"), "salute": p.level("SALUTS"),
                     "one_leg": p.level("VIENA_KAJA")}
             bodies.append((pose, motion))
+            side.salute = pose["salute"]
         stars = [side.round.stars for side in self.sides]
         if self.pair:
             self.pair.update(dt, bodies, cheer)
@@ -157,6 +167,14 @@ class GodaSardze(Game):
             self.ctx.sound(*SOUND.get(name, ("blip", 0.5)))
         if "zibspuldze" in sounds and self.fx:
             self.fx.flash(pal.white, 0.3, 200)
+        self.answer = max(0.0, self.answer - dt)
+        if self.march is not None:
+            step = int(self.march * 3)
+            self.march += dt
+            if int(self.march * 3) > step:                         # boots on granite, in step
+                self.ctx.sound("step", 0.35, pitch=-3 if step % 2 else 0)
+            if self.march * MARCH > W + 80:
+                self.march = None
         if self.pair:
             if self.pair.done:
                 return self._pair_result()
@@ -173,10 +191,15 @@ class GodaSardze(Game):
             text = t("say." + key, **fields)
             if key == "reached":
                 self._fx("good", hx, hy, text)
+                side.lock = LOCK                             # the pose's outline flashes white behind the guard
+                self.ctx.sound("thud", 0.35, pitch=7)        # and the heels click
                 if self.fx:                                  # the pose clicks into place
                     self.fx.ring(side.cx, FLOOR - 40, 10, 46, pal.plaster, 0.35, 1)
+                if r.pose == "SALUTS":
+                    self._saluted(side)
             elif key in ("held", "stone"):
                 self._fx("big" if key == "stone" else "good", hx, hy, text)
+                side.marks.append(True)
                 if self.fx:
                     n = self.fx.combo(window=60.0)           # holds kept in a row climb a scale
                     self.ctx.combo_sound(n, 0.7)
@@ -190,12 +213,17 @@ class GodaSardze(Game):
                     self.fx.break_combo()
                     self.ctx.sound("hurt", 0.5)
                 side.note = (text, 1.6, pal.carmine)
-            elif key in ("change", "out"):
-                side.note = (text, 3.0 if key == "change" else 9.0, pal.amber if key == "change" else pal.carmine)
-                if key == "change" and self.fx:
-                    self.fx.confetti()
+                side.marks.append(False)
+            elif key == "change":
+                self._changed(side, text)
+            elif key == "out":
+                side.note = (text, 9.0, pal.carmine)
             elif key == "bonus":
-                self._fx("big", side.cx, 70, text)
+                if self.n == 2:
+                    self._fx("big", side.cx, 70, text)
+                elif self.fx:                                # under the change-of-guard call, by the boots
+                    self.fx.burst(side.cx, 140, pal.amber, 20, 100)
+                    self.fx.pop(text, side.cx, 140, pal.amber, 1.5, life=2.2, rise=10)
             elif key == "heckle":
                 side.note = (text, 1.4, pal.daugava)
             elif key == "crowd":
@@ -209,6 +237,47 @@ class GodaSardze(Game):
             s[1] += s[2] * dt
         side.star_fall = [s for s in side.star_fall if s[1] < H + 10]
         side.note = (side.note[0], side.note[1] - dt, side.note[2])
+        side.lock = max(0.0, side.lock - dt)
+        if side.pips > 0:
+            side.pips -= dt
+            if side.pips <= 0:
+                side.marks = []                              # the new watch starts with empty posts
+
+    def _saluted(self, side):
+        """A salute registered: the gloved hand at the brow flashes, a bell rings and
+        the officer salutes back, so nobody wonders whether it counted."""
+        pal, pts = self.ctx.pal, side.pts
+        nose = pts["nose"]
+        hand = min(("l_wrist", "r_wrist"), key=lambda n: (pts[n][0] - nose[0]) ** 2 + (pts[n][1] - nose[1]) ** 2)
+        x, y = pts[hand]
+        self.answer = ANSWER
+        self.ctx.sound("bell", 0.7)
+        if self.fx:
+            self.fx.sparks(x, y, pal.white, 12, 110)
+            self.fx.ring(x, y, 2, 24, pal.amber, 0.45, 2)
+            self.fx.ring(x, y, 1, 13, pal.plaster, 0.3, 1)
+            self.fx.hitstop(0.06)
+            self.fx.flash(pal.plaster, 0.1, 60)
+
+    def _changed(self, side, text):
+        """The change of the guard: a big call, the officer salutes, two relief guards
+        march across the steps in step, and the watch's posts flash before they clear."""
+        pal = self.ctx.pal
+        side.pips = 1.6
+        self.answer = ANSWER + 0.5
+        self.march = 0.0
+        self.ctx.sound("clap", 0.6)
+        if not self.fx:
+            return
+        if self.n == 2:
+            side.note = (text, 3.0, pal.amber)
+            self.fx.confetti(n=30)
+            return
+        self.fx.banner(text, pal.amber, 3.0, 2.4, y=60)
+        self.fx.pop(self.ctx.t("say.watch", n=side.round.watch), CX, 100, pal.plaster, 1.5, life=2.2, rise=4)
+        self.fx.flash(pal.plaster, 0.15, 80)
+        self.fx.shake(0.15)
+        self.fx.confetti()
 
     def _star_x(self, side, i):
         """Stars sit in the top corner on the guard's own side of the screen."""
@@ -236,6 +305,7 @@ class GodaSardze(Game):
         self._scene(g)
         self._officer(g)
         self._crowd(g)
+        self._relief(g)
         for side in self.sides:
             if side.round.phase in ("CALL", "HOLD"):
                 self._ghost(g, side)
@@ -349,14 +419,23 @@ class GodaSardze(Game):
         self.tmp.fill((0, 0, 0, 0))
         if r.phase == "CALL":
             col, alpha = pal.amber, 110 + int(60 * math.sin(self.clock * 10))
+        elif side.lock > 0:                                             # just taken: a white outline that fades
+            col, alpha = pal.white, 70 + int(185 * side.lock / LOCK)
         else:
             col, alpha = pal.verdigris, 90
         self._guard(self.tmp, shape, pal, flat=col)
         self.tmp.set_alpha(alpha)
         g.lo.blit(self.tmp, (0, 0))
+        if r.phase == "CALL" and r.pose == "SALUTS":
+            # where the hand goes: a ring at the brow that tightens as the hand gets there
+            x, y = (round(v) for v in shape["r_wrist"])
+            near = min(1.0, side.salute / 0.7)
+            rad = 10 - int(6 * near) + (int(self.clock * 6) % 2 if near < 1 else 0)
+            pygame.draw.circle(g.lo, pal.balsam, (x, y), rad + 1, 3)
+            pygame.draw.circle(g.lo, pal.white if near >= 1 else pal.amber, (x, y), rad, 1)
 
     @staticmethod
-    def _person(lo, x, floor, shirt, legs, h=34, hat=None, arm_up=False, flip=False):
+    def _person(lo, x, floor, shirt, legs, h=34, hat=None, arm_up=False, flip=False, salute=False):
         """A small bystander made of blocks. x is the middle of the feet."""
         x, floor = int(x), int(floor)
         k = h / 34.0
@@ -372,7 +451,14 @@ class GodaSardze(Game):
         pygame.draw.rect(lo, legs, (x + 1, floor - leg_h, w // 2 - 1, leg_h))
         pygame.draw.rect(lo, shirt, (x - w // 2, top, w, body_h))
         d = -1 if flip else 1
-        if arm_up:
+        if salute:                                           # the hand at the cap's peak, elbow out
+            sx, hx, hy = x + d * (w // 2) + d, x + d * 3, top - head + 1
+            ex, ey = sx + d * 6, top - 2
+            pygame.draw.line(lo, ink, (sx, top + 2), (ex, ey), 5)
+            pygame.draw.line(lo, ink, (ex, ey), (hx, hy), 5)
+            pygame.draw.line(lo, shirt, (sx, top + 2), (ex, ey), 3)
+            pygame.draw.line(lo, shirt, (ex, ey), (hx, hy), 3)
+        elif arm_up:
             pygame.draw.rect(lo, shirt, (x + d * (w // 2) - (0 if d > 0 else 2), top - int(7 * k), 3, int(9 * k)))
         else:
             pygame.draw.rect(lo, shirt, (x + d * (w // 2) - (0 if d > 0 else 2), top + 1, 3, int(10 * k)))
@@ -383,6 +469,9 @@ class GodaSardze(Game):
             lo.set_at((x + 2 - (1 if flip else 0), ey), ink)
         if hat:
             pygame.draw.rect(lo, hat, (x - head // 2 - 1, top - head - 2, head + 2, 3))
+        if salute:                                           # the white glove at the peak
+            pygame.draw.rect(lo, ink, (x + d * 3 - 3, top - head - 2, 6, 6))
+            pygame.draw.rect(lo, (255, 255, 255), (x + d * 3 - 2, top - head - 1, 4, 4))
         return top - head                                    # y of the top of the head
 
     def _bubble(self, g, text, x, y, ink=None, paper=None):
@@ -400,7 +489,7 @@ class GodaSardze(Game):
         calling = r.phase == "CALL" or (r.phase == "REST" and r.t < 0.9) or r.phase == "READY"
         coat = pal.dark(pal.verdigris, 0.55)
         top = self._person(g.lo, 40, 164, coat, pal.balsam, h=40, hat=pal.carmine,
-                           arm_up=r.phase == "CALL" and int(self.clock * 6) % 2 == 0)
+                           arm_up=r.phase == "CALL" and int(self.clock * 6) % 2 == 0, salute=self.answer > 0)
         if not calling:
             return
         key = "cmd." + r.pose if r.phase == "CALL" else "hud.ready" if r.phase == "READY" else "cmd.BRIVI"
@@ -437,6 +526,20 @@ class GodaSardze(Game):
         if r.laugh > 0 and r.phase != "END":
             g.text(self.ctx.t("tourist.haha"), 270, 96 - (1.4 - r.laugh) * 10, pal.plaster, align="center",
                    shadow=pal.balsam)
+
+    def _relief(self, g):
+        """Two relief guards marching across the steps, right to left, after a change of the guard."""
+        if self.march is None:
+            return
+        pal = g.pal
+        coat = pal.dark(pal.verdigris, 0.55)
+        lead = W + 20 - self.march * MARCH
+        for k in range(2):
+            x = lead + k * 22
+            if -12 < x < W + 12:
+                bob = (int(self.march * 6) + k) % 2
+                top = self._person(g.lo, x, 152 - bob, coat, pal.balsam, h=34, hat=pal.carmine, flip=True)
+                pygame.draw.line(g.lo, pal.balsam, (int(x) + 4, top + 4), (int(x) + 4, top - 12), 1)   # the rifle
 
     def _watchers(self, g):
         """The real people standing behind the player, seen from the back along
@@ -475,6 +578,25 @@ class GodaSardze(Game):
             pts.append((x + math.cos(a) * rr, y + math.sin(a) * rr))
         pygame.draw.polygon(lo, col, pts)
 
+    def _pips(self, lo, side, pal):
+        """The watch's eight posts as pips under the stars: green held, red lost, the
+        current one blinking. When the guard changes they all flash before they clear."""
+        r = side.round
+        now = r.post_in_watch if r.phase in ("CALL", "HOLD") and not side.pips else 0
+        flash = side.pips > 0 and int(side.pips * 10) % 2 == 0
+        for i in range(rules.POSTS):
+            x, y = 5 + i * 6, 19
+            pygame.draw.rect(lo, pal.balsam, (x, y, 6, 6))
+            if flash:
+                col = pal.white
+            elif i < len(side.marks):
+                col = pal.verdigris if side.marks[i] else pal.carmine
+            elif i == now - 1:
+                col = pal.amber if int(self.clock * 4) % 2 else pal.plaster
+            else:
+                col = pal.dark(pal.concrete, 0.3)
+            pygame.draw.rect(lo, col, (x + 1, y + 1, 4, 4))
+
     def _hud(self, g):
         r, pal, t, lo = self.lead, g.pal, self.ctx.t, g.lo
         two = self.n == 2
@@ -501,19 +623,19 @@ class GodaSardze(Game):
                 if not two:
                     g.text(str(max(1, math.ceil(sr.hold_left))), side.cx + 58, 162, pal.plaster, scale=1,
                            shadow=pal.balsam)
-            if side.note[1] > 0:
-                end = sr.phase == "END"
-                g.text(side.note[0], side.cx if two else CX, 62 if two else 50 if end else 24, side.note[2],
-                       scale=2 if end and not two else 1, align="center", shadow=pal.plaster, layer="hd")
+            if side.note[1] > 0 and two:
+                g.text(side.note[0], side.cx, 62, side.note[2], align="center", shadow=pal.plaster, layer="hd")
+            elif side.note[1] > 0:                      # one guard: big, on a plate, below the command
+                y = 50 if sr.phase == "END" else 33
+                g.text(side.note[0], CX, y, side.note[2], scale=2, align="center", layer="hd", plate=pal.plaster)
         if not two:
             g.text(t("hud.score", n=r.score), W - 4, 3, pal.balsam, align="right")
             if self.ctx.record:
                 g.text(t("hud.record", n=self.ctx.record), W - 4, 15, pal.daugava, align="right")
-        if r.post:
-            if two:
-                g.text(t("hud.post", i=r.post_in_watch, n=rules.POSTS), CX, 50, pal.daugava, align="center")
-            else:
-                g.text(t("hud.post", i=r.post_in_watch, n=rules.POSTS), 4, 20, pal.daugava)
+        if two and r.post:
+            g.text(t("hud.post", i=r.post_in_watch, n=rules.POSTS), CX, 50, pal.daugava, align="center")
+        elif not two:
+            self._pips(lo, self.sides[0], pal)
 
         calling = next((s.round for s in self.sides if s.round.phase == "CALL"), None)
         if calling:                                     # the command stays up while anyone still has to take it

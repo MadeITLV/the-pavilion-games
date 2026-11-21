@@ -80,6 +80,8 @@ class RitaRosme(Game):
         self.pulse = [0.0] * self.n                     # > 0 just after a rep, for the counter
         self.held_beats = 0                             # ticks heard during a freeze
         self.reps = [0] * self.n                        # repetitions in this exercise, for the climbing note
+        self.scold = 0.0                                # > 0 while the radio rattles over a remark
+        self.party = 0.0                                # > 0 while the whole house cheers a new programme
         self.heads = [(x, y, (x * 3 + y) % 7) for y in (40, 78) for x in range(14, W - 60, 38)]
 
     def format_score(self, n):
@@ -128,6 +130,7 @@ class RitaRosme(Game):
             x = STAND[self.n][i]
             if kind == "rep":
                 self.pulse[i] = 0.25
+                fx.bump(f"reps{i}")
                 fx.pop(f"+{info['points']}", x + 26, FLOOR - HEIGHT - 6, tint, 1.0, rise=16)
                 self.reps[i] += 1                        # each repetition one step up the scale,
                 self.ctx.combo_sound(self.reps[i], 0.45)  # so a set climbs like a count
@@ -165,14 +168,27 @@ class RitaRosme(Game):
                 self.ctx.sound("power", 0.8)
                 fx.banner(t("ex.BRIVA"), pal.amber, 2.0, 1.4, y=60)
                 self.ctx.music(hurry=True)
-            elif key == "remark":
-                fx.banner(t("radio.remark"), pal.carmine, 1.6, 1.2, y=60)
+            elif key == "remark":                      # a box of the remarks counter gets its red cross
+                fx.banner(t("radio.remark"), pal.carmine, 2.0, 1.6, y=74)
                 self.ctx.sound("miss", 0.8)
+                self.ctx.sound("static", 0.35)
+                fx.shake(0.25)
+                fx.flash(pal.carmine, 0.15, 60)
+                fx.bump("remark")
+                if self.n == 1:
+                    bx, by = self._remark_box(fields["n"] - 1)
+                    fx.ring(bx + 3.5, by + 3.5, 2, 16, pal.carmine, 0.4, 2)
+                    fx.burst(bx + 3.5, by + 3.5, pal.carmine, 10, 60)
+                self.scold = 0.9
+            elif key == "round":                       # a programme got through: the whole house cheers
+                fx.banner(t("radio.round", n=fields["n"]), pal.amber, 3.0, 2.4, y=56)
+                fx.pop(t("radio.round_sub"), W / 2, 92, pal.plaster, 1.5, life=2.4, rise=4)
+                fx.flash(pal.plaster, 0.2, 90)
                 fx.shake(0.15)
-            elif key == "round":
-                fx.banner(t("radio.round"), pal.amber, 1.4, 2.2, y=44)
-                self.ctx.sound("fanfare", 0.7)
                 fx.confetti()
+                self.ctx.sound("fanfare", 0.8)
+                self.ctx.sound("cheer", 0.6)
+                self.party = 3.0
                 self.ctx.music()
             elif key == "end":
                 self.line = (t("radio.end"), 9.0)
@@ -184,6 +200,8 @@ class RitaRosme(Game):
                 self.ctx.sound("tick", 0.6, pitch=min(12, beats * 2))
         self.line = (self.line[0], self.line[1] - dt)
         self.pulse = [max(0.0, v - dt) for v in self.pulse]
+        self.scold = max(0.0, self.scold - dt)
+        self.party = max(0.0, self.party - dt)
         if r.done:
             for p in self.inps:
                 p.listen()
@@ -212,7 +230,7 @@ class RitaRosme(Game):
         lo.fill(pal.lite(pal.tram, 0.6))                                   # early sky
         lively = r.yard
         for n, (x, y, k) in enumerate(self.heads):                         # behind the windows' open glass
-            up = lively > 0.15 + (k / 7.0) * 0.7                           # this neighbour has joined in
+            up = lively > 0.15 + (k / 7.0) * 0.7 or self.party > 0         # this neighbour has joined in
             pygame.draw.rect(lo, pal.amber if up or k == 0 else pal.daugava, (x, y, 22, 20))
             if up:
                 still = r.phase == "FREEZE"                                # they freeze too when the radio crackles
@@ -228,8 +246,10 @@ class RitaRosme(Game):
         rx, ry = 20, 112
         pygame.draw.rect(lo, pal.plaster, (rx - 6, ry + 25, 50, 3))
         beat = int(self.clock * 4) % 2 if r.phase != "FREEZE" else 0     # the radio stops bouncing when it crackles
-        if r.phase == "FREEZE":
-            rx += (1, -1, 0, 1, 0)[int(self.clock * 30) % 5]                # and rattles with static
+        if r.phase == "FREEZE" or self.scold > 0:
+            rx += (1, -1, 0, 1, 0)[int(self.clock * 30) % 5]                # and rattles with static, or a telling-off
+        elif self.party > 0:
+            beat = int(self.clock * 8) % 2 * 3                             # and bounces for a new programme
         g.sprite(self.ctx.image("radio.png"), rx + 19, ry + 25.5 - beat, h=16, anchor="midbottom")
         if r.phase == "FREEZE":                                            # static: speckles on the speaker, zigzags
             k, s = int(self.clock * 20), g.scale
@@ -278,6 +298,29 @@ class RitaRosme(Game):
             pygame.draw.rect(lo, SKIN, (sx + hand[0] - 1, sy + 11 + hand[1], 3, 3))
         pygame.draw.circle(lo, SKIN, (int(sx + p["lean"] * 0.3), int(sy - 5)), 4)
 
+    @staticmethod
+    def _remark_box(i):
+        """Top left corner of the i-th remark box, on the left under the exercise name."""
+        return 57 + i * 10, 54
+
+    def _remarks(self, g):
+        """PIEZĪMES and three boxes: a red cross in each remark, the newest one punching
+        in, and the last empty box blinking once a second remark has been given."""
+        r, pal, lo = self.round, g.pal, g.lo
+        g.text(self.ctx.t("hud.remarks"), 4, 52, pal.plaster if r.remarks < 2 else pal.carmine, shadow=pal.balsam,
+               layer="hd", plate=pal.balsam)
+        pygame.draw.rect(lo, pal.balsam, (54, 53, 10 * rules.REMARKS + 3, 10))
+        for i in range(rules.REMARKS):
+            x, y = self._remark_box(i)
+            if i < r.remarks:
+                grow = round((self.fx.bump_scale("remark", 1.0, 0.8) - 1) * 4) if i == r.remarks - 1 else 0
+                pygame.draw.rect(lo, pal.carmine, (x - grow, y - grow, 8 + 2 * grow, 8 + 2 * grow))
+                pygame.draw.line(lo, pal.plaster, (x + 1, y + 1), (x + 6, y + 6), 1)
+                pygame.draw.line(lo, pal.plaster, (x + 6, y + 1), (x + 1, y + 6), 1)
+            else:
+                warn = r.remarks == rules.REMARKS - 1 and int(self.clock * 3) % 2 == 0
+                pygame.draw.rect(lo, pal.carmine if warn else pal.concrete, (x, y, 8, 8), 1)
+
     def _hud(self, g):
         r, pal, t = self.round, g.pal, self.ctx.t
         shadow = pal.balsam
@@ -287,9 +330,8 @@ class RitaRosme(Game):
                    plate=shadow)
         else:
             g.text(t("hud.score", n=r.score), 4, 2, pal.plaster, shadow=shadow, layer="hd", plate=shadow)
-            if r.remarks:
-                g.text(t("hud.remarks", n=r.remarks, of=rules.REMARKS), 4, 13, pal.carmine, shadow=shadow, layer="hd",
-                       plate=shadow)
+            if r.phase not in ("READY", "END"):
+                self._remarks(g)
             if self.ctx.record:
                 g.text(t("hud.record", n=self.ctx.record), W - 4, 2, pal.amber, align="right", shadow=shadow,
                        layer="hd", plate=shadow)
@@ -325,13 +367,14 @@ class RitaRosme(Game):
                     made = r.made[i]
                     text = f"{int(r.reps[i])}/{r.norm}" + (" S" if hold else "")
                     g.text(text, STAND[self.n][i] - 34, FLOOR - HEIGHT - 4, pal.verdigris if made else tint,
-                           scale=2 if self.pulse[i] > 0 or made else 1, align="center", shadow=shadow, layer="hd")
+                           scale=self.fx.bump_scale(f"reps{i}", 2.0, 0.35), align="center", shadow=shadow,
+                           layer="hd")
         elif r.phase == "FREE":
             g.text(str(max(1, math.ceil(r.left))), W / 2, 13, pal.amber, scale=2, align="center", shadow=shadow,
                    layer="hd")
         if self.line[1] > 0 and self.line[0]:
             end = r.phase == "END"
-            g.text(self.line[0], W / 2, 44 if end else 32, pal.amber if end else pal.plaster,
+            g.text(self.line[0], W / 2, 44 if end else 39, pal.amber if end else pal.plaster,
                    scale=2 if end and g.text_width(self.line[0], 2) < W - 8 else 1, align="center",
                    shadow=shadow, layer="hd")
         if self.watchers and r.yard < 0.3 and r.phase == "WORK" and int(self.clock * 2) % 4:
