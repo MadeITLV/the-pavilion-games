@@ -88,15 +88,43 @@ def test_a_lively_courtyard_doubles_what_a_rep_is_worth():
     assert r.scores[0] in (19, 20)
 
 
-def test_the_free_programme_counts_anything_and_then_the_round_ends():
+def keen(r):
+    """Somebody who meets every norm: the input that does it, whatever the exercise."""
+    kind = rules.EXERCISES.get(r.key, ("free",))[0]
+    side = 1 if int(r.t * 8) % 2 else -1
+    return {"fired": {r.key} if int(r.t * 60) % 14 == 0 else set(), "lean": 0.6 * side, "one_leg": 1.0, "still": 1.0}
+
+
+def test_the_free_programme_counts_anything_and_then_the_next_programme_starts_harder():
     r = Round(2)
+    r.remarks = -99                                   # this test is not about remarks
     while r.phase != "FREE":
         r.update(DT)
+    first = list(r.order)
     r.update(DT, [{"fired": {"LEC", "SASIT"}}])
     assert r.scores[0] == 2 * rules.FREE_REP
-    for _ in range(int(20 / DT)):
+    for _ in range(int((rules.FREE + 0.5) / DT)):
         r.update(DT)
-    assert r.done
+    assert not r.done and r.round_no == 1 and r.phase == "CALL" and r.slot == 0
+    base = rules.EXERCISES[r.key][1]
+    assert r.norm >= base * 0.94 * (1 + rules.HARDER) - 1 and r.norm > base * 0.94
+
+
+def test_three_remarks_send_you_home_and_nothing_else_ends_the_round():
+    idle = Round(3)
+    t, said = 0.0, []
+    while not idle.done and t < 200:
+        idle.update(DT)
+        said += [k for k, _ in idle.messages]
+        t += DT
+    assert idle.done and idle.remarks == rules.REMARKS and said.count("remark") == 3
+    assert idle.slot == 3 and 30 < t < 45              # the first exercise was forgiven: out after the fourth
+    r = Round(3, flow=None)
+    t = 0.0
+    while not r.done and r.round_no < 2 and t < 300:   # somebody who does the work goes on and on
+        r.update(DT, [keen(r)])
+        t += DT
+    assert r.round_no == 2 and not r.done and r.remarks <= 1, (r.round_no, r.remarks)
 
 
 def test_two_players_count_their_own_reps():
@@ -107,10 +135,11 @@ def test_two_players_count_their_own_reps():
     assert r.scores == [rules.REP, 0] and r.result()["by"] == [rules.REP, 0]
 
 
-def test_a_round_is_about_a_minute_and_the_same_seed_gives_the_same_programme():
+def test_a_programme_is_about_a_minute_and_the_same_seed_gives_the_same_programme():
     r = Round(3)
+    r.remarks = -99
     t = 0.0
-    while not r.done:
+    while r.round_no == 0:
         r.update(DT)
         t += DT
     assert 55 < t < 75
@@ -120,8 +149,9 @@ def test_a_round_is_about_a_minute_and_the_same_seed_gives_the_same_programme():
 def test_the_radio_crackles_once_and_standing_still_pays():
     def round_with(still):
         r = Round(3, players=2)
+        r.remarks = -99
         seen, events = [], []
-        while not r.done:
+        while r.round_no == 0:
             was = r.phase
             r.update(1 / 30, [{"fired": set(), "still": still[0]}, {"fired": set(), "still": still[1]}])
             if r.phase == "FREEZE" and was != "FREEZE":
@@ -136,6 +166,7 @@ def test_the_radio_crackles_once_and_standing_still_pays():
 
 def test_the_exercise_carries_on_after_the_crackle():
     r = Round(3)
+    r.remarks = -99
     while r.phase != "FREEZE":
         r.update(1 / 30, [{"fired": set(), "still": 1.0}])
     key, left = r.key, r.left

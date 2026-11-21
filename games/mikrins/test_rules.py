@@ -70,7 +70,7 @@ def test_the_far_kerb_is_only_for_a_driver_doing_well_and_never_twice_running():
     far = 0
     for seed in range(6):
         r, sides, streak_then = Round(seed), [], []
-        while not r.done:
+        while not r.done and r.drive < rules.SHIFT - 1:
             r.update(DT, rules.driver(r))
             for th in r.things:
                 if th.kind == "LAUDIS" and not getattr(th, "seen", False):
@@ -82,7 +82,7 @@ def test_the_far_kerb_is_only_for_a_driver_doing_well_and_never_twice_running():
         far += sum(s < 0 for s in sides)
     assert far >= 6
     idle = Round(3)                                       # someone who picks nobody up never sees them
-    while not idle.done:
+    while not idle.done and idle.drive < rules.SHIFT - 1:
         idle.update(DT, -0.3)
         assert all(th.side > 0 for th in idle.things if th.kind == "LAUDIS")
 
@@ -91,7 +91,7 @@ def test_a_sensible_driver_reaches_most_of_the_far_kerb_without_a_scratch():
     got = lost = crashes = 0
     for seed in range(20):
         r = Round(seed)
-        while not r.done:
+        while not r.done and r.drive < rules.SHIFT - 1:
             r.update(DT, rules.driver(r))
             lost += sum(i["n"] for k, x, i in r.events if k == "left_behind" and x < 0)
         got, crashes = got + r.far, crashes + r.crashes
@@ -167,16 +167,32 @@ def test_the_last_stop_pays_for_passengers_and_hubcaps():
     r = driving(); r.aboard, r.hubcaps = 6, 2
     r.drive = rules.SHIFT - 0.1
     run(r, 0.3)
-    assert r.phase == "END" and r.won and r.score == 6 * rules.DELIVER + 2 * rules.HUBCAP_POINTS
-    run(r, rules.END_CARD + 0.1)
-    assert r.done and r.result()["details"]["delivered"] == 6
+    assert r.won and r.score == 6 * rules.DELIVER + 2 * rules.HUBCAP_POINTS
+    assert r.phase == "DRIVE" and r.aboard == 0 and r.runs == 1          # and straight on to the next run
+    assert rules.SHIFT - 1 < r.left <= rules.SHIFT
+    assert r.result()["details"]["delivered"] == 6
+
+
+def test_the_shift_has_no_end_of_its_own_and_every_run_is_faster():
+    r = driving()
+    v0 = r.speed()
+    for _ in range(3):
+        r.drive = rules.SHIFT * (r.runs + 1) - 0.1
+        r.things.clear(); r.next_in = r.next_stop = 999.0
+        run(r, 0.3)
+    assert r.runs == 3 and r.phase == "DRIVE" and not r.done
+    assert r.speed() > v0 * 1.5
+    r.hubcaps, r.crashes = 0, 1                                          # only a wreck ends it
+    put(r, "ZIGULIS", r.x, z=0.3)
+    run(r, 1.0)
+    assert r.phase == "END"
 
 
 def test_a_whole_shift_is_the_same_twice_and_a_sensible_driver_finishes():
     def shift(seed):
         r = Round(seed)
         log = []
-        while not r.done:
+        while not r.done and r.drive < 100:
             r.update(DT, rules.driver(r))
             log += [e[0] for e in r.events]
         return r, log
@@ -190,7 +206,7 @@ def test_a_driver_who_does_nothing_still_gets_half_a_minute():
     times = []
     for seed in range(12):
         r = Round(seed)
-        while not r.done:
+        while not r.done and r.drive < rules.SHIFT - 1:
             r.update(DT, 0.0, hands=False)
         times.append(r.drive)
     assert sorted(times)[len(times) // 2] >= 30.0, times

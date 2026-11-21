@@ -21,7 +21,11 @@ WATER_TOP, WATER_BOTTOM = 170, 590
 LANES = (235, 345, 455)            # where things swim, top to bottom
 BASKET = (150, 640)                # where the basket stands on our bank
 
-ROUND = 60.0                       # seconds of catching
+ROUND = 60.0                       # seconds of one hour on the canal. Hours follow each other for as long as
+                                   # the norm is met: there is no last hour
+NORM, NORM_STEP = 12, 14           # ducks to catch in the first hour, and how many more every hour after
+NORM_POINTS = 5                    # ducks the warden adds to the basket for a norm met
+FASTER = 0.2                       # everything swims this much faster every hour
 COUNTDOWN = 3.0                    # seconds of "get ready"
 VERDICT = 6.0                      # seconds the judge duck holds the floor
 
@@ -90,7 +94,9 @@ class Round:
         self.rng = random.Random(seed)
         self.phase = "GATAVS"      # GATAVS -> SPELE -> BEIGAS, then self.done
         self.t = 0.0               # seconds inside the current phase
-        self.left = ROUND          # seconds of catching left
+        self.left = ROUND          # seconds of this hour left
+        self.hour = 0              # hours behind us with the norm met
+        self.hour_caught = 0       # ducks caught this hour
         self.done = False
 
         self.score = 0             # ducks in the basket
@@ -142,9 +148,18 @@ class Round:
         y = LANES[self.rng.randrange(3) if lane is None else lane] + self.rng.uniform(-18, 18)
         if x is None:
             x = -120 if side > 0 else W + 120
-        s = Swimmer(kind, x, y, side * self.rng.uniform(lo, hi))
+        s = Swimmer(kind, x, y, side * self.rng.uniform(lo, hi) * self.pace)
         self.swimmers.append(s)
         return s
+
+    @property
+    def norm(self):
+        """Ducks to catch this hour."""
+        return NORM + NORM_STEP * self.hour
+
+    @property
+    def pace(self):
+        return 1.0 + FASTER * min(6, self.hour)
 
     def _pick_kind(self):
         n = self.rng.uniform(0, sum(w for _, w in MIX))
@@ -194,6 +209,7 @@ class Round:
         best.gone = True
         if kind in REAL:
             self.caught += 1
+            self.hour_caught += 1
             self.score += points
             me = owner(hand)
             self.by[me] += points
@@ -327,7 +343,7 @@ class Round:
             return
 
         # ---- SPELE
-        self.left = max(0.0, ROUND - self.t)
+        self.left = max(0.0, ROUND * (self.hour + 1) - self.t)
         if not self.rush and self.left <= RUSH:
             self.rush = True
             self._banner("STEIGA", 2.0)
@@ -392,7 +408,18 @@ class Round:
 
         self._move(dt)
 
-        if self.left <= 0:
+        if self.left <= 0 and self.hour_caught >= self.norm:
+            # The norm is met: the warden adds a few ducks of his own and the next hour
+            # starts, with more to catch and everything swimming faster.
+            self.hour += 1
+            self.hour_caught = 0
+            self.rush = False
+            self.score += NORM_POINTS
+            self.by[0] += NORM_POINTS
+            self._banner("NORMA", 2.2)
+            self.sounds.append("maize")
+            self.left = ROUND
+        elif self.left <= 0:
             self.phase, self.t = "BEIGAS", 0.0
             self.bread = None
             self.granny_x = None
@@ -444,7 +471,7 @@ class Round:
 
     def result(self):
         return {"score": self.score,
-                "details": {"caught": self.caught, "fines": self.fines,
+                "details": {"caught": self.caught, "hours": self.hour, "fines": self.fines,
                             "fooled": self.fooled, "escaped": self.escaped,
                             "pairs": self.pairs, "streak": self.best_streak, "cheers": self.cheers,
                             "claps": self.claps, "together": self.together, "by": list(self.by)}}

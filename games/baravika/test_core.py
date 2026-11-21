@@ -141,9 +141,9 @@ def test_giant_needs_both_hands_and_patience():
     assert r.score == POINTS["milzis"]
 
 
-def test_round_ends_on_time_and_on_full_basket():
+def test_a_day_without_the_norm_ends_the_trip_and_a_full_basket_goes_to_the_cellar():
     r = fresh()
-    step(r, int(ROUND_S * 60) + 2)
+    step(r, int(ROUND_S * 60) + 2)                        # nobody picked anything
     assert r.phase == "end"
     step(r, 6 * 60)
     assert r.finished and r.result()["details"]["omite"] == r.score + 10
@@ -151,14 +151,29 @@ def test_round_ends_on_time_and_on_full_basket():
     r.basket = BASKET_CAP - 1
     put(r, "baravika")
     squat(r)
-    assert r.phase == "end" and r.score == POINTS["baravika"] + 20
+    assert r.phase == "play" and r.score == POINTS["baravika"] + 20 and r.basket == 0
+
+
+def test_the_norm_met_brings_another_day_faster_and_with_more_to_pick():
+    from . import core
+    r = fresh()
+    r.day_picked = r.need
+    r.t = ROUND_S - 0.01
+    step(r, 2)
+    assert r.phase == "play" and r.day == 1 and r.day_picked == 0
+    assert r.need == core.NEED + core.NEED_STEP and r.pace > 1.0
+    assert r.score == core.DAY_BONUS and ROUND_S - 1 < r.day_left <= ROUND_S
+    r.day_picked = r.need - 1                             # one short on the second evening
+    r.t = r.day_start + ROUND_S - 0.01
+    step(r, 2)
+    assert r.phase == "end" and r.result()["details"]["dienas"] == 1
 
 
 def test_full_round_runs_and_draws():
     for seed in range(20):
         r = Rules(seed=seed)
         n = 0
-        while not r.finished and n < 60 * 120:
+        while not r.finished and n < 60 * 600:
             r.update(DT, {"lane": (n // 90) % 3 - 1, "squat": 1.0 if n % 120 < 20 else 0.0,
                           "hands_low": 1.0 if n % 240 < 100 else 0.0})
             if n % 30 == 0:

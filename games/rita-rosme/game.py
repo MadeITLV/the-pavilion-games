@@ -165,10 +165,18 @@ class RitaRosme(Game):
                 self.ctx.sound("power", 0.8)
                 fx.banner(t("ex.BRIVA"), pal.amber, 2.0, 1.4, y=60)
                 self.ctx.music(hurry=True)
+            elif key == "remark":
+                fx.banner(t("radio.remark"), pal.carmine, 1.6, 1.2, y=60)
+                self.ctx.sound("miss", 0.8)
+                fx.shake(0.15)
+            elif key == "round":
+                fx.banner(t("radio.round"), pal.amber, 1.4, 2.2, y=44)
+                self.ctx.sound("fanfare", 0.7)
+                fx.confetti()
+                self.ctx.music()
             elif key == "end":
                 self.line = (t("radio.end"), 9.0)
-                self.ctx.sound("fanfare")
-                fx.confetti()
+                self.ctx.sound("lose")
         if r.phase == "FREEZE" and r.t >= rules.FREEZE_GRACE:     # held breath: a soft tick each half second, rising
             beats = int((r.t - rules.FREEZE_GRACE) / 0.5) + 1
             if beats > self.held_beats:
@@ -279,6 +287,9 @@ class RitaRosme(Game):
                    plate=shadow)
         else:
             g.text(t("hud.score", n=r.score), 4, 2, pal.plaster, shadow=shadow, layer="hd", plate=shadow)
+            if r.remarks:
+                g.text(t("hud.remarks", n=r.remarks, of=rules.REMARKS), 4, 13, pal.carmine, shadow=shadow, layer="hd",
+                       plate=shadow)
             if self.ctx.record:
                 g.text(t("hud.record", n=self.ctx.record), W - 4, 2, pal.amber, align="right", shadow=shadow,
                        layer="hd", plate=shadow)

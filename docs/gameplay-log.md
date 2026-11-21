@@ -20,6 +20,42 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 21: no round ends by the clock
+
+R: games should run until the player fails and get harder with time. Every game kept
+its minute as a milestone that pays, and then goes on, harder. Nothing ends a round
+now except failing.
+
+| Game | The milestone, every time round | What gets harder | What ends it |
+| --- | --- | --- | --- |
+| Tirgus cirtiens | a market day of 60 s, closing sale | more goods at once, shorter gaps, more kettlebells | the crates |
+| Pēdējais tramvajs | a depot every 4 stops | speed up to 230, no carrot back at stops, talons for a carrot double | the carrots |
+| Jumta balodis | the rooster at 540 m (once) | speed, narrower gaps | a hit without hat or luck |
+| Kanāla pīles | an hour of 60 s with a norm (12, then +14 an hour) | everything swims 20% faster an hour | a norm not met |
+| Baravika | a day of 60 s with a norm (6, then +6 a day) | the forest goes by 18% faster a day | a norm not met |
+| Uz kortočkām | the market closes every 90 s | less time between events | the stripes |
+| Goda sardze | a watch of 8 posts | longer holds, less time to take a pose, a stricter limit on moving | the stars |
+| Lāstekas | a winter of 60 s, thaw, spring | faster and more icicles | the hats |
+| Rīta rosme | a programme of 7 exercises and the free one | norms 40% higher each programme | three remarks (under half a norm) |
+| Dīvāns | a house of 5 floors | faster, deeper obstacles, closer together | the cushions |
+| Mikriņš | the last stop every 60 s | speed, denser traffic | the hubcaps |
+
+Three games had no way to fail and got one. Pīles and Baravika got a norm that rises,
+shown under the clock, because both are about gathering. Rīta rosme got remarks from
+the radio, three and you are sent home; the first exercise of the morning is forgiven.
+
+Median round by bot (beginner / average / master), seconds: Tirgus 26 / 43 / 106,
+Tramvajs 80 / 208 / over 600, Pīles 180 / 240 / 300, Baravika 120 / 180 / 240,
+Sardze 100 / 161 / over 600, Lāstekas 43 / 71 / 145, Rosme 90 / 238 / 397, Dīvāns
+60 / 158 / 556, Mikriņš 76 / 181 / 279. The masters are bots that never tire and
+never misjudge, so "over 600" is a ceiling no person reaches; the numbers to watch are
+the first two columns. Tirgus is the short one for a beginner (the first 20 seconds
+cost nothing now, up from 14).
+
+Also here: the snow heap in Lāstekas is 46 wide (was 70), so one step or a lean gets a
+head out from under it in a small room. Rīta rosme no longer sets `min_rise` for the
+jump and takes the engine's new default.
+
 ## Round 20: what R found while playing
 
 - **Salute (Goda sardze).** The engine gives the wrist, and at a salute the wrist is a

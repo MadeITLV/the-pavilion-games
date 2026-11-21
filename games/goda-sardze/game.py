@@ -191,7 +191,7 @@ class GodaSardze(Game):
                     self.ctx.sound("hurt", 0.5)
                 side.note = (text, 1.6, pal.carmine)
             elif key in ("change", "out"):
-                side.note = (text, 9.0, pal.amber if key == "change" else pal.carmine)
+                side.note = (text, 3.0 if key == "change" else 9.0, pal.amber if key == "change" else pal.carmine)
                 if key == "change" and self.fx:
                     self.fx.confetti()
             elif key == "bonus":
@@ -511,9 +511,9 @@ class GodaSardze(Game):
                 g.text(t("hud.record", n=self.ctx.record), W - 4, 15, pal.daugava, align="right")
         if r.post:
             if two:
-                g.text(t("hud.post", i=r.post, n=rules.POSTS), CX, 50, pal.daugava, align="center")
+                g.text(t("hud.post", i=r.post_in_watch, n=rules.POSTS), CX, 50, pal.daugava, align="center")
             else:
-                g.text(t("hud.post", i=r.post, n=rules.POSTS), 4, 20, pal.daugava)
+                g.text(t("hud.post", i=r.post_in_watch, n=rules.POSTS), 4, 20, pal.daugava)
 
         calling = next((s.round for s in self.sides if s.round.phase == "CALL"), None)
         if calling:                                     # the command stays up while anyone still has to take it

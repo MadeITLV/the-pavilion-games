@@ -2,11 +2,12 @@
 
 [hud]
 laiks = "LAIKS {s}"
+norma = "NORMA {n}/{of}"
 groza = "GROZĀ: {n}"
 rekords = "REKORDS {n}"
 tavs = "TAVS REKORDS {n}"
 gatavs = "GATAVO ROKAS!"
-beigas = "LAIKS BEIDZIES! PĪLES TIEK ATLAISTAS."
+beigas = "NORMA NAV IZPILDĪTA! PĪLES TIEK ATLAISTAS."
 
 [practice]
 TVER = "CEL ROKU UN ĀTRI GRĀB LEJĀ!"
@@ -18,6 +19,7 @@ GULBI_NEAIZTIEC = "GULBI NEAIZTIEC!"
 ZELTA_PILE = "ZELTA PĪLE!"
 MAIZE = "VECMĀMIŅA MET MAIZI!"
 STEIGA = "PĒDĒJĀS PĪLES!"
+NORMA = "NORMA IZPILDĪTA! NĀKAMĀ STUNDA"
 PUBLIKA = "MAIZE NO PUBLIKAS!"
 SASIT = "SASIT PLAUKSTAS!"
 

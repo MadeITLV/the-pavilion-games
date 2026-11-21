@@ -25,7 +25,7 @@ HARE_HALF = 4.0         # forgiving half-width of the hare's hitbox
 JUMP_V = 230.0          # take-off speed, units/s
 GRAVITY = 780.0         # gives about 0.6 s in the air and a 34 unit peak
 HANG_CLEAR = 26.0       # bottom edge of hanging things, above the ground
-V0, V_STEP, V_MAX = 95.0, 13.0, 185.0
+V0, V_STEP, V_MAX = 95.0, 13.0, 230.0
 SEGMENT = 18.0          # seconds of obstacles between two stops
 SPRINT_S = 3.5          # before every stop the street is clear: run on the spot to catch the tram
 SPRINT_REACH = 55.0     # a full sprint pulls the tram this much closer
@@ -33,7 +33,8 @@ SPRINT_POINTS = 80      # and pays this much
 SPRINT_FULL = 0.6       # share of the sprint at full pace that fills the bar
 FIRST_SEGMENT = 14.0    # the first stop comes sooner, so everyone sees one
 WARM_UP = 3             # this many first obstacles trip the hare but cost no carrot
-FINAL_STOP = 4          # this stop is the depot: the tram gives up and the hare rides home
+FINAL_STOP = 4          # every stop with this number is a depot: the tram waits, pays, and sets off again.
+                        # There is no last depot. The night ends when the carrots do
 DEPOT_POINTS = 500
 CARROT_POINTS = 100     # per carrot left at the depot
 CHEER_GAP = 10.0        # seconds between two handfuls of talons thrown for a cheering crowd
@@ -128,7 +129,9 @@ class State:
     hint: str = ''
     sounds: list = field(default_factory=list)
     over: bool = False
-    won: bool = False             # reached the depot
+    won: bool = False             # reached a depot
+    depots: int = 0
+    purse: int = 0                # talons saved toward the next carrot
     sprint_t: float = 0.0         # seconds into the sprint before a stop, 0 when not sprinting
     sprint: float = 0.0           # how full the sprint bar is, 0 to 1
     sprints: int = 0              # sprints run at least half full
@@ -152,7 +155,7 @@ def start(seed=0, record=0, best=0):
 
 def details(s):
     return {'stops': s.stops, 'boarded': s.boardings, 'streak': s.best_streak, 'talons': s.taken,
-            'depot': s.won, 'cheers': s.cheers, 'sprints': s.sprints}
+            'depot': s.won, 'depots': s.depots, 'cheers': s.cheers, 'sprints': s.sprints}
 
 
 def rank(s):
@@ -211,12 +214,19 @@ def _spawn_tokens(s, kind, gap):
         s.tokens.append([mid + 7, False])
 
 
+def tokens_needed(s):
+    """Talons for a carrot: five, and twice as many after every depot."""
+    return TOKENS_PER_CARROT * 2 ** min(3, s.depots)
+
+
 def _take_token(s, tok):
     tok[1] = True
     s.taken += 1
     s.points += TOKEN_POINTS
     s.sounds.append('talons')
-    if s.taken % TOKENS_PER_CARROT == 0:
+    s.purse += 1
+    if s.purse >= tokens_needed(s):
+        s.purse = 0
         if s.stumbles > 0:
             s.stumbles -= 1
             s.banner, s.banner_t = T['carrot'], 2.0
@@ -261,12 +271,15 @@ def _arrive_at_stop(s):
     s.points += 100
     s.decor.append(['pietura', W + 20.0, 0.0])
     s.banner, s.banner_t = '%s %d' % (T['stop'], s.stops), 3.5
-    s.stumbles = max(0, s.stumbles - 1)        # a breather at every stop: one carrot back
-    if s.stops >= FINAL_STOP:
+    if s.depots == 0:
+        s.stumbles = max(0, s.stumbles - 1)    # a breather at every stop, one carrot back: until the first depot.
+                                               # After it only talons bring a carrot back
+    if s.stops % FINAL_STOP == 0:
         s.phase, s.won = 'depot', True
+        s.depots += 1
         s.depot_bonus = DEPOT_POINTS + CARROT_POINTS * (MAX_STUMBLES - s.stumbles)
         s.points += s.depot_bonus
-        s.banner, s.banner_t = T['depot'], 9.0
+        s.banner, s.banner_t = T['depot'], 4.0
         say(s, 'c_depot', 3.5)
         s.sounds.append('durvis')
         s.sounds.append('depo')
@@ -436,8 +449,9 @@ def update(s, dt, jump=False, squat=False, pace=0.0):
             _leave_stop(s)
     elif s.phase == 'depot':
         s.tram_pull = -max(0.0, s.tram_d - 34.0)             # it waits, for once
-        if s.phase_t > 5.0:
-            s.over = True
+        if s.phase_t > 4.2:
+            s.tram_d = 60.0                                  # and is off again, faster than before
+            _leave_stop(s)
     elif s.phase == 'gone':
         s.tram_pull += 160.0 * dt
         if s.phase_t > 3.0:
@@ -493,7 +507,7 @@ def draw(s):
     for i in range(MAX_STUMBLES - s.stumbles):
         c.append(('sprite', 'burkans', 6 + i * 11, 15, 'tl'))
     if s.phase not in ('depot', 'gone'):
-        c.append(('text', '%s %d/%d' % (T['tokens'], s.taken % TOKENS_PER_CARROT, TOKENS_PER_CARROT),
+        c.append(('text', '%s %d/%d' % (T['tokens'], s.purse, tokens_needed(s)),
                   6, 27, 's', 'amber', 'l'))
     if s.banner_t > 0:
         big = s.phase == 'gone'

@@ -105,7 +105,7 @@ class Divans(Game):
                 if f["cat"]:
                     fx.pop(t("say.cat"), W / 2, 148, pal.plaster, 1.0, life=1.8)
             elif key == "home":
-                self.note = (t("say.home", points=f["points"]), 9.0, pal.amber)
+                self.note = (t("say.home", points=f["points"]), 3.0, pal.amber)
                 fx.confetti()
                 self.ctx.sound("fanfare")
             elif key == "stuck":
@@ -313,7 +313,7 @@ class Divans(Game):
         if r.phase != "READY":
             g.text(t("hud.floor", n=r.floor), W / 2, 2, pal.amber, align="center", shadow=shadow, layer="hd")
             bar = 80                                                       # how far up the house we are
-            done = min(1.0, r.play / (rules.FLOORS * rules.FLOOR_S))
+            done = min(1.0, r.climb / (rules.FLOORS * rules.FLOOR_S))
             pygame.draw.rect(g.lo, pal.balsam, (W / 2 - bar / 2 - 1, 13, bar + 2, 5))
             pygame.draw.rect(g.lo, pal.amber, (W / 2 - bar / 2, 14, bar * done, 3))
             for i in range(1, rules.FLOORS):

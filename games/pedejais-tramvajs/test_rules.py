@@ -27,10 +27,11 @@ def bot(s, skill=1.0):
     return jump, squat
 
 
-def run(seed, skill=1.0, limit=600.0, idle=False):
+def run(seed, skill=1.0, limit=600.0, idle=False, depots=1):
+    """Play until the round is over, or until this many depots are behind the hare and it is off again."""
     s = rules.start(seed)
     t = 0.0
-    while not s.over and t < limit:
+    while not s.over and t < limit and not (s.depots >= depots and s.phase == 'run'):
         j, q = (False, False) if idle else bot(s, skill)
         rules.update(s, DT, j, q)
         rules.draw(s)
@@ -48,7 +49,7 @@ def test_idle_player_loses():
 def test_perfect_player_reaches_the_depot():
     for seed in range(5):
         s, t = run(seed, limit=300.0)
-        assert s.over and s.won and s.stumbles == 0, ('perfect bot stumbled', seed, s.t, s.stumbles)
+        assert not s.over and s.won and s.stumbles == 0, ('perfect bot stumbled', seed, s.t, s.stumbles)
         assert s.stops == rules.FINAL_STOP and s.boardings >= 1, (s.stops, s.boardings)
         assert s.depot_bonus == rules.DEPOT_POINTS + 3 * rules.CARROT_POINTS and t < 150
         assert rules.rank(s) == 'r_depot' and details(s)['depot']
@@ -94,7 +95,7 @@ def test_all_kinds_appear():
     kinds = set()
     for seed in range(4):
         s = rules.start(seed)
-        while not s.over:
+        while not s.over and s.depots < 1:
             rules.update(s, DT, *bot(s))
             kinds |= {o.kind for o in s.obstacles}
     assert kinds == set(KINDS), set(KINDS) - kinds
@@ -106,7 +107,7 @@ def test_talons_reward_jumps_and_give_a_carrot_back():
     assert s.taken >= 3, s.taken                     # a well-timed jump over an obstacle takes the talons above it
     assert s.points >= s.taken * rules.TOKEN_POINTS
     s = rules.start(1)
-    s.stumbles, s.taken = 2, rules.TOKENS_PER_CARROT - 1
+    s.stumbles, s.taken, s.purse = 2, rules.TOKENS_PER_CARROT - 1, rules.TOKENS_PER_CARROT - 1
     s.tokens.append([HARE_X, False])
     s.alt, s.vy = rules.TOKEN_JUMP + 5, 0.0
     rules.update(s, DT)
@@ -175,12 +176,26 @@ def test_a_jump_or_a_squat_seen_a_moment_late_still_clears():
         assert one(kind, rules.LATE + 0.08), kind
 
 
+
+def test_no_last_depot_the_night_goes_on_faster_and_without_breathers():
+    s, t = run(2, limit=400.0, depots=2)
+    assert s.depots == 2 and not s.over and s.stops == 2 * rules.FINAL_STOP
+    assert s.speed > rules.V0 + rules.V_STEP * rules.FINAL_STOP          # faster than the first line ever was
+    s.stumbles = 2
+    stops = s.stops
+    while s.stops == stops and not s.over:
+        rules.update(s, DT, *bot(s))
+    assert s.stumbles == 2                                               # no carrot back at a stop any more
+    print('two depots after %.0f s, speed %.0f' % (t, s.speed))
+
+
 if __name__ == '__main__':
     test_talons_reward_jumps_and_give_a_carrot_back()
     test_a_cheering_crowd_gets_talons_thrown()
     test_idle_player_loses()
     test_running_on_the_spot_before_a_stop_catches_the_tram()
     test_perfect_player_reaches_the_depot()
+    test_no_last_depot_the_night_goes_on_faster_and_without_breathers()
     test_warm_up_is_free_and_a_stop_gives_a_carrot_back()
     test_gaps_are_humane()
     test_all_kinds_appear()

@@ -137,6 +137,20 @@ def test_three_hits_end_the_round_and_surviving_pays_for_each_hat():
         if r.phase == "END":
             break
     assert r.won and r.score == rules.LIFE_POINTS * 3
+    assert r.phase == "PLAY" and r.winter == 1 and not r.thaw       # spring pays, and the next winter begins
+    assert rules.ROUND - 2 < r.left <= rules.ROUND and r._level() > 0.3
+
+
+def test_every_winter_is_harder_and_only_the_hats_end_the_round():
+    r = playing()
+    levels = []
+    for w in range(4):
+        r.t = rules.ROUND * (w + 1) - 0.01
+        r.icicles.clear(); r.next_snow = 999
+        r.update(DT, [{}])
+        levels.append(r._level())
+    assert r.winter == 4 and r.phase == "PLAY" and not r.done
+    assert levels == sorted(levels) and levels[-1] > levels[0] + 0.3
 
 
 def test_the_thaw_brings_more_down_and_pays_double():

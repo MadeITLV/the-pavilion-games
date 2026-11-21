@@ -101,7 +101,7 @@ class Lastekas(Game):
                 col = {"go": pal.amber, "thaw": pal.amber, "snow": pal.carmine, "sun": pal.amber}[key]
                 self.note = (t("say." + key), 2.2 if key != "go" else 1.2, col)
             elif key == "spring":
-                self.note = (t("say.spring"), 9.0, pal.amber)
+                self.note = (t("say.spring"), 3.0, pal.amber)
                 fx.confetti()
                 self.ctx.sound("fanfare")
             elif key == "lost":
@@ -233,7 +233,7 @@ class Lastekas(Game):
 
     def _lump(self, g, cx, bottom, h):
         """The photographed snow heap, its middle-bottom at (cx, bottom), h lo units high (squashed, never narrower)."""
-        img = self._fit(g, "sniegs.png", 72, h * 26 / 24)                # the snow fills 70 x 24 of its 72 x 26
+        img = self._fit(g, "sniegs.png", rules.SNOW_W + 2, h * 26 / 24)   # the snow fills 70 x 24 of its 72 x 26
         g.hd.blit(img, img.get_rect(midbottom=(round(cx * g.scale), round(bottom * g.scale))))
 
     def _icicles(self, g):

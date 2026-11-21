@@ -129,12 +129,12 @@ class Baravika(Game):
                     fx.shake(0.06)
                     self.sound("crunch", 0.35)
             # the last seconds count down out loud, the music speeds up
-            left = ROUND_S - r.t
-            if left <= 15 and not self.hurry:
-                self.hurry = True
+            left = r.day_left
+            if (left <= 15) != self.hurry:               # the last seconds of every day
+                self.hurry = left <= 15
                 music = getattr(self.ctx, "music", None)
                 if music:
-                    music(hurry=True)
+                    music(hurry=self.hurry)
             sec = int(left + 0.999)
             if 0 < sec <= 5 and sec != self.last_sec:
                 self.sound("count", 0.6, pitch=0 if sec > 1 else 5)

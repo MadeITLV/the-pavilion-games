@@ -23,7 +23,10 @@ HOR, FOOT = 58, 158          # horizon and foot line, virtual pixels
 LANE_W = 78
 
 # ---- tuning: every number here is a starting value ----
-ROUND_S = 75.0
+ROUND_S = 60.0               # one day in the forest. Days follow each other while the norm is met
+NEED, NEED_STEP = 6, 6       # good mushrooms to pick on the first day, and how many more every day after
+DAY_BONUS = 20
+DAY_FASTER = 0.18            # the forest goes by this much faster every day
 SPEED = 0.2                  # forest scroll, z units per second
 SPAWN_Z = 1.2
 ROW_GAP_S = 2.2
@@ -105,9 +108,12 @@ class Rules:
         self.omite = None
         self.good_until_omite = self.rng.randint(*OMITE_EVERY)
         self.moose = None
-        self.moose_times = sorted([self.rng.uniform(15, 28), self.rng.uniform(48, 62)])
-        self.giant_time = self.rng.uniform(32, 44)
+        self.moose_times = sorted([self.rng.uniform(15, 26), self.rng.uniform(40, 52)])
+        self.giant_time = self.rng.uniform(28, 40)
         self.giant_done = False
+        self.day = 0                 # days behind us with the norm met
+        self.day_start = 0.0
+        self.day_picked = 0          # good mushrooms picked today
         self.haul = None             # {"item", "grab_depth", "progress"}
         self.freeze = 0.0
 
@@ -138,13 +144,13 @@ class Rules:
         return {"score": self.score, "details": {
             "baravikas": self.counts["baravika"], "gailenes": self.counts["gailenes"],
             "musmires": self.counts["musmire"], "tarpainas": self.counts["tarpaina"],
-            "milzis": self.has_giant, "atrasts": list(self.found),
+            "milzis": self.has_giant, "dienas": self.day, "atrasts": list(self.found),
             "omite": self.score + 10, "printed": format_score(self.score)}}
 
     # ---- the people watching ----
     @property
     def cheer_ready(self):
-        return self.phase == "play" and self.cheer_cd <= 0 and self.t < ROUND_S - 12
+        return self.phase == "play" and self.cheer_cd <= 0 and self.day_left > 12
 
     def cheer(self):
         """The crowd behind the player cheered: a warm rain, and the next row
@@ -157,6 +163,35 @@ class Rules:
         self.say("lietus", y=52, color="verdigris", life=2.0)
         self.sfx("klik")
         return True
+
+    @property
+    def day_left(self):
+        return max(0.0, self.day_start + ROUND_S - self.t)
+
+    @property
+    def need(self):
+        """Good mushrooms to pick today."""
+        return NEED + NEED_STEP * self.day
+
+    @property
+    def pace(self):
+        return 1.0 + DAY_FASTER * min(6, self.day)
+
+    def _next_day(self):
+        """Dusk with the norm met: the basket goes to the cellar and tomorrow the walk is faster.
+        There is no last day. The trip ends on the evening the norm is not met."""
+        self.day += 1
+        self.day_start = self.t
+        self.day_picked = 0
+        self.score += DAY_BONUS
+        self.sealed += self.basket_points
+        self.basket = self.basket_points = 0
+        self.giant_done = False
+        self.giant_time = self.t + self.rng.uniform(25, 40)
+        self.moose_times = sorted([self.t + self.rng.uniform(12, 24), self.t + self.rng.uniform(40, 52)])
+        self.say("jauna_diena", y=60, color="amber", life=2.4)
+        self.sfx("fanfara")
+        self.event("day", W / 2, 60)
 
     # ---- spawning ----
     def spawn_row(self):
@@ -226,14 +261,14 @@ class Rules:
                 self.event("giant_lost", *project(giant["lane"], giant["z"])[:2])
                 frozen = False
         if not frozen:
-            adv = SPEED * dt
+            adv = SPEED * self.pace * dt
             self.scroll += adv
             for i in self.items:
                 i["z"] -= adv
             self.next_row -= dt
-            if self.next_row <= 0 and self.t < ROUND_S - 5:
+            if self.next_row <= 0:
                 self.spawn_row()
-                self.next_row = ROW_GAP_S
+                self.next_row = ROW_GAP_S / self.pace
         for i in self.items:
             i["age"] += dt
         self._update_moose(dt, frozen)
@@ -259,9 +294,13 @@ class Rules:
             self.say("grozs_pilns", y=60, color="amber", life=3.0)
             self.sfx("fanfara")
             self.event("full", W / 2 + self.eff_lane * LANE_W, H - 20)
-            self._end()
-        elif self.t >= ROUND_S:
-            self._end()
+            self.sealed += self.basket_points           # a full basket goes straight to the cellar
+            self.basket = self.basket_points = 0
+        if self.day_left <= 0:
+            if self.day_picked >= self.need:
+                self._next_day()
+            else:
+                self._end()
 
     def _end(self):
         self.event("end")
@@ -296,6 +335,7 @@ class Rules:
             self.say("omite_eh", x=min(max(self.omite["x"], 30), W - 30), y=96, color="concrete", life=1.2)
             self.event("omite_beaten", self.omite["x"], FOOT - 30)
         if k in GOOD:
+            self.day_picked += 1
             self.score += POINTS[k]
             self.basket_points += POINTS[k]
             self.basket += ITEMS[k]
@@ -508,12 +548,14 @@ class Rules:
                       "color": P["carmine"], "alpha": 40 + int(20 * math.sin(self.t * 9))})
 
         # HUD
-        left = max(0, int(math.ceil(ROUND_S - self.t)))
+        left = max(0, int(math.ceil(self.day_left)))
         c.append(_rect(0, 0, W, 13, "balsam", layer="hd"))
         c.append(_text(f"{self.T('hud_grozs')} {min(self.basket, BASKET_CAP)}/{BASKET_CAP}", 4, 2, 8, "plaster"))
         c.append(dict(_text(format_score(self.score).upper(), W / 2, 2, 8, "amber", "center"), id="score"))
         c.append(dict(_text(f"{self.T('hud_laiks')} {left}", W - 4, 2, 8,
                             "brick" if 0 < left <= 5 else "plaster", "right"), id="time"))
+        c.append(_text(f"{self.T('hud_norma')} {self.day_picked}/{self.need}", W / 2, 15, 6,
+                       "verdigris" if self.day_picked >= self.need else "plaster", "center"))
         if self.record:
             c.append(_text(f"{self.T('hud_rekords')} {format_score(self.record).upper()}",
                            W - 4, 15, 6, "concrete", "right"))
@@ -521,7 +563,7 @@ class Rules:
             c.append(_text(f"{self.T('hud_tavs')} {format_score(self.best).upper()}",
                            4, 15, 6, "concrete"))
         if self.watchers and self.cheer_ready and int(self.t * 2) % 4:
-            c.append(_text(self.T("crowd_hint"), W / 2, 15, 6, "plaster", "center"))
+            c.append(_text(self.T("crowd_hint"), W / 2, 23, 6, "plaster", "center"))
         if self.haul:
             c.append(_rect(W / 2 - 41, 30, 82, 8, "balsam", layer="hd"))
             c.append(_rect(W / 2 - 40, 31, 80 * self.haul["progress"], 6, "amber", layer="hd"))

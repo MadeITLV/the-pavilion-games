@@ -299,7 +299,7 @@ class UzKortockam(Game):
         if key == "SLEDZAS":
             self.ctx.sound("fanfare")
             self.ctx.fx.confetti()
-        if key in last or self.banner[0] not in ("say.KAJAS_PADEVAS", "say.SLEDZAS"):
+        if key in last or self.banner[0] != "say.KAJAS_PADEVAS":      # closing time is not the end any more
             self._banner("say." + key, long, pal.verdigris if good else pal.carmine)
 
     # -------------------------------------------------------- particles ----

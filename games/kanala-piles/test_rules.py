@@ -85,6 +85,20 @@ def test_round_ends_and_reports():
     assert r.done and r.result()["score"] == 0 and r.verdict_key() == "SPRIEDUMS_0"
 
 
+def test_a_met_norm_starts_the_next_hour_faster_and_a_missed_one_ends_the_round():
+    r = playing()
+    r.hour_caught, score = rules.NORM, r.score
+    r.t = rules.ROUND - 0.01
+    r.update(1 / 30)
+    assert r.phase == "SPELE" and r.hour == 1 and r.hour_caught == 0 and not r.rush
+    assert r.score == score + rules.NORM_POINTS and r.norm == rules.NORM + rules.NORM_STEP
+    assert r.pace > 1.0 and rules.ROUND - 1 < r.left <= rules.ROUND
+    r.hour_caught = r.norm - 1                      # one short
+    r.t = 2 * rules.ROUND - 0.01
+    r.update(1 / 30)
+    assert r.phase == "BEIGAS" and r.result()["details"]["hours"] == 1
+
+
 def test_verdict_grammar():
     r = Round()
     for n, key in ((1, "SPRIEDUMS_1"), (2, "SPRIEDUMS_N"), (11, "SPRIEDUMS_N"), (21, "SPRIEDUMS_1")):

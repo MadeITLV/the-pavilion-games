@@ -3,6 +3,7 @@
 [b]
 hud_grozs = "GROZS"
 hud_laiks = "LAIKS"
+hud_norma = "ŠODIEN"
 hud_rekords = "REKORDS"
 hud_tavs = "TAVS REKORDS"
 
@@ -23,6 +24,7 @@ lenam = "PAR ĀTRU!"
 milzis = "MILZU BARAVIKA!"
 milzis_prom = "PALIKA MEŽĀ."
 grozs_pilns = "GROZS PILNS!"
+jauna_diena = "NORMA IR! RĪT ĀTRĀK"
 pagraba = "{n} BURKAS PAGRABĀ!"
 lietus = "SĒŅU LIETUS NO PUBLIKAS!"
 crowd_hint = "SKATĪTĀJI: ROKAS AUGŠĀ!"

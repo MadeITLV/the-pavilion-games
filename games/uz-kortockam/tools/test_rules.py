@@ -72,8 +72,12 @@ def test_a_cheering_crowd_tosses_seeds():
     r.update(DT, 1.0)
     assert r.seeds == n + rules.CHEER_SEEDS and "PUBLIKA" in r.messages
 
-def test_the_market_closes_and_whoever_is_still_down_has_won():
+def test_the_market_closes_pays_whoever_is_still_down_and_the_night_market_goes_on():
     r = Round(3); run(r, rules.CLOSING + 5, policy=perfect)
-    assert r.over and r.won and int(r.t) == int(rules.CLOSING)
-    assert r.score == r.seeds * int(rules.CLOSING) + rules.CLOSING_BONUS * r.stripes
+    assert not r.over and r.won and r.closings == 1 and r.t > rules.CLOSING
+    assert r.score == r.seeds * int(r.t) + rules.CLOSING_BONUS * r.stripes
     assert r.result()["rank"] == "r4" and r.result()["won"]
+    run(r, rules.CLOSING, policy=perfect)
+    assert r.closings == 2 and r.bonus == 2 * rules.CLOSING_BONUS * r.stripes and not r.over
+    run(r, 30, policy=lambda r: (0.0, 0.0, set()))            # standing up is still what ends it
+    assert r.over

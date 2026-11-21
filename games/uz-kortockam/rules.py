@@ -21,7 +21,9 @@ SEED_COOLDOWN = 0.35   # seconds between two cracked seeds
 LEAN_NEEDED = 0.40     # how far to lean for the tram
 LEAN_HOLD = 1.0        # seconds of lean needed while the tram passes
 STAGE_2, STAGE_3 = 30.0, 60.0
-CLOSING = 90.0         # the market closes: whoever is still down has won. Nobody squats longer than this
+CLOSING = 90.0         # the market closes every this many seconds: whoever is still down is paid for it,
+                       # and the night market opens, with less time between one thing and the next.
+                       # Nothing but the stripes ends the round
 CLOSING_BONUS = 150    # points for every stripe still on the tracksuit at closing time
 
 WARN = {"TRAMVAJS": 1.5, "VECMAMINA": 1.5, "BALOZI": 0.0}
@@ -55,7 +57,8 @@ class Round:
         self.t = 0.0               # seconds held
         self.seeds = 0
         self.stripes = STRIPES
-        self.won = False           # held until the market closed
+        self.won = False           # held until the market closed, at least once
+        self.closings = 0          # times the market has closed with the player still down
         self.bonus = 0
         self.up_timer = 0.0
         self.seed_cd = 0.0
@@ -86,7 +89,7 @@ class Round:
 
     def result(self):
         return {"score": self.score, "seeds": self.seeds,
-                "seconds": int(self.t), "rank": rank_for(self.t), "won": self.won}
+                "seconds": int(self.t), "rank": rank_for(self.t), "won": self.won, "closings": self.closings}
 
     # ---- the people watching ----------------------------------------------
     @property
@@ -129,13 +132,12 @@ class Round:
         self._events(dt, depth, lean, events)
         if self.over:
             return
-        if self.t >= CLOSING:                # closing time: stand up, you have earned it
-            self.t = CLOSING
-            self.phase, self.won, self.event = "BEIGAS", True, None
-            self.bonus = CLOSING_BONUS * self.stripes
+        if self.t >= CLOSING * (self.closings + 1):      # closing time, and still down: paid, and on it goes
+            self.closings += 1
+            self.won = True
+            self.bonus += CLOSING_BONUS * self.stripes
             self.messages.append("SLEDZAS")
             self.sounds.append("UZVARA")
-            return
 
         # Seeds: hand to mouth, only while down and with no pigeons on the bag.
         pigeons = self.event and self.event["kind"] == "BALOZI"
@@ -232,7 +234,7 @@ class Round:
     def _end_event(self):
         self.event = None
         lo, hi = GAP[self.stage]
-        self.next_event = self.rng.uniform(lo, hi)
+        self.next_event = self.rng.uniform(lo, hi) * max(0.4, 1.0 - 0.25 * self.closings)
 
     def _lose_stripe(self, why):
         self.stripes -= 1
