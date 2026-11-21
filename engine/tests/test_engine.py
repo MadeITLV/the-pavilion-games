@@ -865,6 +865,21 @@ def test_move_demos_and_join_hints():
     app.close()
 
 
+def test_join_never_asks_for_feet():
+    """R's room is too small to show feet: a body seen from head to knees counts as
+    framed, and the shell's hint asks for knees, never feet."""
+    from rbg import ui
+    from rbg.app import T as T_, framed
+    b = ui.Demo("point").body()
+    assert framed(b)
+    for n in ("l_ankle", "r_ankle"):
+        b.joints.pop(n, None)
+    assert framed(b)
+    b.joints.pop("l_knee")
+    assert not framed(b)
+    assert "KĀJ" not in T_["see_feet"] and "CEĻ" in T_["see_feet"]
+
+
 def test_dwell_survives_a_trembling_hand():
     """A hand that wobbles over a tile's edge or drops out for a moment still picks it."""
     from rbg.app import Dwell, Tile

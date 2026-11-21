@@ -3,6 +3,14 @@
 What changed on the shell screens (everything between games) and why. Newest first.
 Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
 
+## Round 12: no feet needed
+
+R's room is too small for the camera to see feet. The "why can't I join" hint
+now checks head to knees (`framed()` in app.py: nose, shoulders, elbows,
+wrists, hips, knees) and says "ATKĀP, LAI KAMERA REDZ TEVI LĪDZ CEĻIEM!"
+instead of asking to see the legs. The player lock itself (which still wanted
+ankles) belongs to the engine thread and is being relaxed there.
+
 ## Round 11: single player only
 
 R decided to stay with single-player games. The shell no longer invites a
