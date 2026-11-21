@@ -1,0 +1,36 @@
+# Rīta rosme: one action per exercise the radio can call.
+# Numbers are starting values, to be tuned on the real camera.
+
+[actions.AUGSA]          # both hands above the head; the game counts each time they go up
+move = "hands_up"
+on = 0.6
+
+[actions.SASIT]
+move = "clap"
+
+[actions.SVERIES]        # the game reads the signed value: -1 left, 1 right
+move = "lean"
+on = 0.40
+
+[actions.LEC]
+move = "jump"
+min_rise = 0.10
+
+[actions.TUPIES]         # the game counts each time the squat goes down
+move = "squat"
+on = 0.45
+
+[actions.SKRIEN]         # fires once per step
+move = "run"
+
+[actions.SPER]
+move = "kick"
+
+[actions.VICINI]
+move = "flap"
+
+[actions.STARKIS]        # one foot off the floor, read as a level
+move = "one_leg"
+
+[actions.MIERA]          # level 1 while the whole body holds still
+move = "still"
