@@ -3,6 +3,25 @@
 Newest first. Each entry says what changed and why. The contract itself is in
 `engine/README.md`.
 
+## 2026-11-21: a webcam's guesses about size and distance, put right
+
+A webcam has no depth, so the camera source takes every torso to be half a metre long
+and scales the body to fit. Two things followed from that, both now handled in the engine
+(the camera source itself is untouched):
+
+- **A child measured as tall as an adult**, so `player.child` was never true on a webcam
+  and children got the adult starting difficulty. A head barely grows after the age of
+  five (ear to ear is about 14.5 cm on anyone), so the lock now reads the real height
+  from the width of the head against the body while the player joins: `lock.height`,
+  passed on as `player.height`. With depth nothing changes. The figures are from body
+  measurement tables, not yet from a real child in front of the camera.
+- **Bending forward read as stepping back** (the torso looks shorter), so `step` fired
+  on a squat. `PlayerFrame.distance` now divides the guess by how much wider than at
+  joining the shoulders seem, since a body that only bent did not grow. `offset_z` and
+  the `step` move use it. `PlayerFrame.flat` says whether a frame has depth at all.
+
+Tests: `uv run pytest engine/tests` (57 tests).
+
 ## 2026-11-21: moves measured against a rough camera, and every move without depth
 
 Until now detectors were only ever run against the keyboard puppet, which is perfect.
