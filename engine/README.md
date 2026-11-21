@@ -273,6 +273,7 @@ you see with the keyboard is what the camera path will do.
 | Enter / Esc | confirm / back in the shell; Esc leaves a game | |
 | F1 | tuning overlay: skeleton and every bound action | |
 | F2 | camera debugging view: colour and depth picture, skeletons, frame rate, errors | |
+| F3 | see-through figures of the people in view: menu screens only, games too, off | |
 
 ## 8. Camera input (first runs on real hardware under way)
 

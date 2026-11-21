@@ -25,6 +25,9 @@ def parse(argv=None):
     p.add_argument("--check", action="store_true", help="load and validate every game, then exit")
     p.add_argument("--debug", action="store_true",
                    help="open with the camera debugging view on (F2 toggles it)")
+    p.add_argument("--ghosts", default="menu", choices=["menu", "always", "off"],
+                   help="see-through figures of the people in view: in the menu screens, "
+                        "in games too, or never (F3 switches)")
     p.add_argument("--realsense-report", action="store_true",
                    help="test the RealSense step by step and save realsense-report.txt")
     p.add_argument("--versions", action="store_true", help="print Python, pygame and SDL versions")

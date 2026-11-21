@@ -27,6 +27,10 @@ The keyboard and mouse move a puppet that stands in for your body.
 3. Play. The keys: Space jump, Down squat (hold), Left/Right sidestep, Q/E lean, A/D kick, F/R flap, G glide (hold), mouse = right hand, fast mouse drag = chop, click or X = lunge, M hand to mouth, V wave (hold), B hands low (hold), P step out of view.
 4. Esc goes back. F1 shows the skeleton and what the engine detects.
 
+Everyone the camera (or the keyboard puppet) sees is drawn as a see-through figure over the menu
+screens: the registered player amber, someone joining green, bystanders grey. **F3** switches
+between menu screens only, games too, and off. `--ghosts always` or `--ghosts off` sets it at start.
+
 One game on its own, no menu: `uv run engine/run.py --game tirgus-cirtiens`
 
 ## With the camera (first real tests, expect tuning)
