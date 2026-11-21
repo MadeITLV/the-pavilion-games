@@ -3,6 +3,17 @@
 What changed on the shell screens (everything between games) and why. Newest first.
 Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
 
+## Round 2: pause, name entry, result
+
+- **Pause** shows an empty spot on the floor with a blinking outline of where
+  to stand, "ATGRIEZIES LAUKUMĀ", and a ring that empties over the 10 s before
+  the round is dropped, with the seconds in it.
+- **Name entry: "IETEIKT".** Spelling a name letter by letter with a hand
+  takes a minute; one tile offers a ready Riga name (ZAĶIS, ŠPROTE, BRĒTLIŅA,
+  KAIJA ...), skipping names already taken. Point again for the next one.
+- **Result screen times out**: after 30 s with nobody pointing at anything it
+  goes back to the game menu (walking away already ends the visit after 10 s).
+
 ## Round 1: show, don't tell
 
 The screens told people what to do in small text. At 2 to 3 m, and for someone

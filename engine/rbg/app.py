@@ -75,6 +75,11 @@ T = {
     "skip_in": "IZLAIŽU...",
     "now_you": "TAGAD TU!",
 }
+# Names offered on the name screen: Riga creatures and things, at most 8 letters
+NICKNAMES = ["ZAĶIS", "BALODIS", "PĪLĪTE", "SĒNĪTE", "KAIJA", "LĀCIS", "VĀVERE", "EZĪTIS",
+             "BITE", "DZENIS", "STĀRĶIS", "LAPSA", "KAĶIS", "ŠPROTE", "BRĒTLIŅA", "KĻAVA",
+             "OZOLS", "MAIZĪTE", "GAILIS", "RUPUCIS", "SPĀRE", "GULBIS", "ALNIS", "BEBRS"]
+T["suggest"] = "IETEIKT"
 for _k, _v in T.items():
     assert not font.unsupported(_v.replace("{name}", "").replace("{s}", "").replace("{n}", "")), _k
 
@@ -773,16 +778,39 @@ class App:
             return
         self.sound.music_volume(0.3 if paused else 1.0)
         if paused:
-            left = max(0, int(RELEASE - self.lock.away + 0.99))
-            pygame.draw.rect(g.hd, (20, 14, 22, 190), g.hd.get_rect())
-            g.text(T["pause"], LO_W / 2, 56, pal.amber, scale=3, align="center", layer="hd")
-            g.text(T["return"], LO_W / 2, 100, pal.plaster, align="center", layer="hd")
-            g.text(str(left), LO_W / 2, 118, pal.plaster, scale=2, align="center", layer="hd")
+            self.draw_pause()
         if res is not None:
             if not isinstance(res, Result):
                 self.fail("update must return None or rbg.Result")
                 return
             self.finish(res)
+
+    def draw_pause(self):
+        """The player is out of view: freeze, show where to stand and how long is left."""
+        g, k = self.g, self.g.scale
+        away = self.lock.away
+        left = max(0, int(RELEASE - away + 0.99))
+        pygame.draw.rect(g.hd, (20, 14, 22, 190), g.hd.get_rect())
+        g.text(T["pause"], LO_W / 2, 14, pal.amber, scale=3, align="center", layer="hd")
+        # an empty place on the floor, with a figure outline blinking where they stood
+        cx, floor = LO_W / 2, 150
+        pygame.draw.ellipse(g.hd, (*pal.amber, 120), (round((cx - 34) * k), round((floor - 5) * k),
+                                                      68 * k, 10 * k), max(1, k // 2))
+        if int(self.now * 2) % 2:
+            if getattr(self, "_standing", None) is None:
+                self._standing = ui.Demo("jump").body()          # a puppet at rest
+            pts = ui.figure_points(self._standing, cx, floor, 70)[1]
+            for a, c in ui.BONES:
+                if a in pts and c in pts:
+                    pygame.draw.line(g.hd, (*pal.plaster, 140), (round(pts[a][0] * k), round(pts[a][1] * k)),
+                                     (round(pts[c][0] * k), round(pts[c][1] * k)), max(1, k // 2))
+            if "nose" in pts:
+                pygame.draw.circle(g.hd, (*pal.plaster, 140), (round(pts["nose"][0] * k),
+                                   round(pts["nose"][1] * k)), 4 * k, max(1, k // 2))
+        g.text(T["return"], LO_W / 2, 50, pal.plaster, align="center", layer="hd")
+        c = (round((LO_W - 40) * k), round(110 * k))
+        ui.ring(g.hd, c, 16 * k, max(0.0, 1.0 - away / RELEASE), pal.amber, max(2, k), back=(*pal.balsam, 220))
+        g.text(str(left), LO_W - 40, 99, pal.plaster, scale=2, align="center", layer="hd")
 
     def save_round(self, res):
         spec, p = self.spec, self.player
@@ -841,6 +869,13 @@ class App:
             g.text(T["no_scores"], 252, 70, pal.concrete, align="center")
         pick = self.dwell.update(dt, self.ptr_inp.pointer(), False)
         self.draw_tiles()
+        if self.dwell.hover is None:
+            self.sv["idle"] = self.sv.get("idle", 0.0) + dt
+        else:
+            self.sv["idle"] = 0.0
+        if self.sv["idle"] > 30.0 and not self.direct:   # nobody choosing: back to the games
+            self.go("menu")
+            return
         if pick == "again":
             self.start_game(spec)
         elif pick == "other":
@@ -860,10 +895,23 @@ class App:
         x0 = (LO_W - cols * w) // 2
         for i, ch in enumerate(letters):
             tiles.append(Tile(("ch", ch), (x0 + (i % cols) * w, 62 + (i // cols) * h, w - 2, h - 2), ch))
-        tiles.append(Tile("erase", (30, 134, 70, 20), T["erase"]))
-        tiles.append(Tile("done", (125, 134, 70, 20), T["done"]))
-        tiles.append(Tile("cancel", (220, 134, 70, 20), T["cancel"]))
+        tiles.append(Tile("erase", (8, 134, 70, 20), T["erase"]))
+        tiles.append(Tile("suggest", (86, 134, 70, 20), T["suggest"]))
+        tiles.append(Tile("done", (164, 134, 70, 20), T["done"]))
+        tiles.append(Tile("cancel", (242, 134, 70, 20), T["cancel"]))
         self.dwell = Dwell(tiles, hold=LETTER_DWELL)
+
+    def suggest_name(self):
+        n = self.sv.get("suggested", -1) + 1
+        self.sv["suggested"] = n
+        start = self.__dict__.setdefault("_suggest_at", random.randrange(len(NICKNAMES)))
+        for i in range(len(NICKNAMES)):
+            nick = NICKNAMES[(start + n + i) % len(NICKNAMES)]
+            if self.store.profile_by_name(nick) is None:
+                self.sv["suggested"] = n + i
+                return nick
+        nick = NICKNAMES[(start + n) % len(NICKNAMES)][:NAME_MAX - 2]
+        return nick + str(random.randrange(10, 99))
 
     def do_name(self, dt):
         g = self.g
@@ -880,6 +928,9 @@ class App:
             self.sound.play("blip")
         elif pick == "erase":
             name = name[:-1]
+        elif pick == "suggest":                  # spelling with a hand is slow: offer a name
+            name = self.suggest_name()
+            self.sound.play("blip")
         self.sv["name"] = name
         cursor = "_" if int(self.state_t * 2) % 2 and len(name) < NAME_MAX else ""
         g.text(name + cursor, LO_W / 2, 30, pal.plaster, scale=2, align="center", shadow=pal.balsam)
