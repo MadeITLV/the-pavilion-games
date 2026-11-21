@@ -23,6 +23,8 @@ def parse(argv=None):
     p.add_argument("--practice", action="store_true", help="with --game: show the practice screen first")
     p.add_argument("--mute", action="store_true")
     p.add_argument("--check", action="store_true", help="load and validate every game, then exit")
+    p.add_argument("--debug", action="store_true",
+                   help="open with the camera debugging view on (F2 toggles it)")
     p.add_argument("--versions", action="store_true", help="print Python, pygame and SDL versions")
     p.add_argument("--body", type=float, default=1.0, help="keyboard puppet size, 1.0 = 1.75 m tall")
     p.add_argument("--model", default="yolo11n-pose.pt", help="pose model for realsense/webcam input")
@@ -71,6 +73,8 @@ def make_source(args):
 
 def main(argv=None):
     args = parse(argv)
+    import faulthandler
+    faulthandler.enable()        # if a native library crashes, say where
     if args.versions:
         import platform
         import pygame

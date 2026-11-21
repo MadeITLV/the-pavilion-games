@@ -20,18 +20,35 @@ The keyboard and mouse move a puppet that stands in for your body.
 
 One game on its own, no menu: `python3 engine/run.py --game tirgus-cirtiens`
 
-## With the camera (first real test, expect tuning)
+## With the camera (first real tests, expect tuning)
 
 ```
 python3 -m pip install -r engine/requirements-camera.txt
-python3 engine/run.py --input webcam
+python3 engine/run.py --input webcam --debug
 ```
 
 `webcam` uses the D435 as an ordinary camera (or the Mac's own) and needs nothing else. Start here.
 Stand 2 to 3 m back with your whole body in view, raise both hands for 1.5 seconds to join.
 
-For real depth: `python3 -m pip install pyrealsense2-macosx`, then `python3 engine/run.py --input realsense`.
-If the camera is not found, try `sudo python3 engine/run.py --input realsense`.
+**Camera permission on macOS.** The first run asks to use the camera. If it does not ask, or you said no:
+System Settings > Privacy & Security > Camera, switch on your terminal app, quit that app fully and reopen it.
+
+For real depth:
+
+```
+python3 -m pip install pyrealsense2-macosx
+sudo "$(which python3)" engine/run.py --input realsense --debug
+```
+
+macOS only lets the RealSense library reach the camera as administrator, hence `sudo`. The
+`"$(which python3)"` part keeps your virtual environment. Without `sudo` the engine now says so
+instead of crashing. Use a USB 3 port and cable.
+
+**Debugging view.** `--debug` opens it, **F2** switches it on and off at any time. It shows the
+colour picture, the depth picture (RealSense only), every skeleton the pose model found with its
+ID, the frame rate, and for each body its distance, whether it stands in the play zone and whether
+its hands are up. The registered player is drawn in amber. If the camera could not be opened the
+view comes up by itself and says why; the full message is also in the terminal.
 
 Add `--fullscreen` for the big screen and `--record session.jsonl` to save a session
 (skeleton numbers only, no pictures) so thresholds can be tuned afterwards.

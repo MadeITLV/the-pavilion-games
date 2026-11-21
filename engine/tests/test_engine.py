@@ -293,6 +293,52 @@ def test_camera_maths_with_a_simulated_camera():
     assert abs(b3.joints["r_wrist"][2] - 2.5) < 0.1, b3.joints["r_wrist"]
 
 
+def test_realsense_check_survives_a_crash():
+    """The RealSense is first opened in a child process, so a crash inside the
+    library becomes a message with the way out, not a dead program."""
+    from rbg.sources import camera
+    assert camera.probe_realsense("pass") is None
+    msg = camera.probe_realsense("import os, signal; os.kill(os.getpid(), signal.SIGSEGV)")
+    assert "crashed" in msg and "signal 11" in msg, msg
+    msg = camera.probe_realsense("import sys; sys.exit(3)")
+    assert "no RealSense camera found" in msg, msg
+    msg = camera.probe_realsense("raise RuntimeError('failed to set power state')")
+    assert "failed to set power state" in msg, msg
+    msg = camera.probe_realsense("import time; time.sleep(5)", timeout=1)
+    assert "did not answer" in msg, msg
+    was = camera.MAC
+    try:
+        camera.MAC = True
+        msg = camera.probe_realsense("import os, signal; os.kill(os.getpid(), signal.SIGSEGV)")
+        if os.geteuid() != 0:
+            assert "sudo" in msg and "--input webcam" in msg, msg
+    finally:
+        camera.MAC = was
+
+
+def test_webcam_that_will_not_open_says_what_to_do():
+    from rbg.sources import camera
+
+    class Cap:
+        def __init__(self, i): pass
+        def isOpened(self): return False
+        def release(self): pass
+
+    src = object.__new__(camera.CameraSource)
+    src.cv2 = types.SimpleNamespace(VideoCapture=Cap)
+    src.camera = 0
+    was = camera.MAC
+    try:
+        camera.MAC = True
+        try:
+            src._open_webcam()
+            raise AssertionError("should have stopped")
+        except camera.CameraError as e:
+            assert "Privacy & Security > Camera" in str(e), str(e)
+    finally:
+        camera.MAC = was
+
+
 def make_app(direct=None, data=None):
     import run
     argv = ["--mute", "--data", data or tempfile.mkdtemp(), "--games", os.path.join(ROOT, "games"),
@@ -317,6 +363,146 @@ def run_app(app, seconds, events=()):
     events = list(events)
     for i in range(round(seconds * 60)):
         app.step(1 / 60, events if i == 0 else ())
+
+
+def test_camera_debugging_view():
+    """F2 shows what the camera sees. It opens by itself when the camera failed,
+    and the window still comes up to say why."""
+    import run
+    from rbg.app import App
+    from rbg import font
+
+    class FakeCam(KeyboardSource):
+        name = "camera"
+        info = None
+
+        def debug_info(self):
+            return self.info
+
+    def app_with(info, *extra):
+        src = FakeCam(); src.info = info
+        args = run.parse(["--mute", "--data", tempfile.mkdtemp(), "--games",
+                          os.path.join(ROOT, "games"), *extra])
+        return App(args, src), src
+
+    pygame.mouse.get_focused = lambda: False
+    for v in App.CAM_T.values():
+        assert not font.unsupported(v), v
+    # a camera that failed to open
+    err = ("the RealSense library crashed while opening the camera (signal 11).\n"
+           "  macOS only lets librealsense reach the camera as administrator.")
+    app, src = app_with({"kind": "realsense", "error": err, "fps": 0.0})
+    assert app.camview
+    run_app(app, 0.2)
+    app.close()
+    # a working camera: colour, depth, two people, one of them joining
+    w, h = 320, 240
+    colour = bytes([40, 90, 140]) * (w * h)
+    depth = bytes([200, 60, 20]) * (w * h)
+    dets = [(1, {"nose": (0.5, 0.2), "l_shoulder": (0.55, 0.35), "r_shoulder": (0.45, 0.35),
+                 "l_hip": (0.54, 0.6), "r_hip": (0.46, 0.6)}),
+            (2, {"nose": (0.8, 0.3), "l_shoulder": (0.84, 0.42), "r_shoulder": (0.76, 0.42)})]
+    app, src = app_with({"kind": "realsense", "stream": "640x480 30/s", "device": "mps",
+                         "fps": 24.6, "error": None, "image": (colour, (w, h)),
+                         "depth": (depth, (w, h)), "dets": dets})
+    assert not app.camview
+    run_app(app, 0.3, [key(pygame.K_F2)])
+    assert app.camview and src.want_preview
+    k = app.g.scale
+    assert app.g.hd.get_at((40 * k, 60 * k))[:3] == (40, 90, 140)        # the colour picture
+    assert app.g.hd.get_at((200 * k, 60 * k))[:3] == (200, 60, 20)       # the depth picture
+    run_app(app, 2.0, [key(pygame.K_u)])
+    out = os.environ.get("RBG_SHOTS")
+    if out:
+        pygame.image.save(app.window, os.path.join(out, "camview.png"))
+    run_app(app, 0.2, [key(pygame.K_F2)])
+    assert not app.camview and not src.want_preview
+    app.close()
+    # the keyboard stand-in has no pictures but the view still works
+    app, src = app_with(None, "--debug")
+    assert app.camview
+    run_app(app, 0.5)
+    app.close()
+
+
+def test_camera_source_end_to_end_with_a_fake_camera():
+    """The real CameraSource class, with OpenCV's camera and the pose model
+    replaced by fakes: open on the main thread, frames out, pictures for the
+    debugging view, and a clean message when the camera will not open."""
+    try:
+        import numpy as np, cv2
+    except ImportError:
+        print("     (numpy or opencv missing, skipped)")
+        return
+    import threading, time
+    from rbg.sources import camera
+    from rbg.frames import JOINTS
+    fx = 0.73 * 640
+    p = Puppet(1.0, x=0.0, z=2.5); p.mouse_hand = None
+    truth = p.body()
+    pts = np.array([[320 - truth.joints[n][0] / truth.joints[n][2] * fx,
+                     240 - truth.joints[n][1] / truth.joints[n][2] * fx] for n in JOINTS], np.float32)
+    opened_on = []
+
+    class T:                                    # the little bit of a torch tensor that is used
+        def __init__(self, a): self.a = np.asarray(a)
+        def cpu(self): return self
+        def numpy(self): return self.a
+        def int(self): return T(self.a.astype(int))
+        def tolist(self): return self.a.tolist()
+        def __len__(self): return len(self.a)
+
+    class Res:
+        keypoints = types.SimpleNamespace(xy=T([pts]), conf=T(np.ones((1, 17), np.float32)))
+        boxes = types.SimpleNamespace(id=T([4]))
+
+    class Model:
+        def __init__(self, name): pass
+        def predict(self, img, **kw): return [Res()]
+        def track(self, img, **kw): return [Res()]
+
+    class Cap:
+        works = True
+        def __init__(self, i): opened_on.append(threading.current_thread() is threading.main_thread())
+        def isOpened(self): return self.works
+        def read(self): time.sleep(0.01); return True, np.full((480, 640, 3), 90, np.uint8)
+        def get(self, prop): return 640 if prop == cv2.CAP_PROP_FRAME_WIDTH else 480
+        def release(self): pass
+
+    real_cap, had = cv2.VideoCapture, sys.modules.get("ultralytics")
+    cv2.VideoCapture = Cap
+    sys.modules["ultralytics"] = types.SimpleNamespace(YOLO=Model)
+    try:
+        src = camera.CameraSource(depth=False, device="cpu")
+        assert src.error is None and opened_on == [True], (src.error, opened_on)
+        src.want_preview = True
+        frames, end = [], time.time() + 5
+        while time.time() < end and (len(frames) < 5 or src.preview is None):
+            frames += src.poll(0); time.sleep(0.02)
+        assert len(frames) >= 5
+        b = frames[-1].bodies[0]
+        assert b.track_id == 4 and b.complete and abs(b.hip[2] - 2.5) < 0.3, b.hip
+        info = src.debug_info()
+        assert info["kind"] == "webcam" and info["stream"] == "640x480" and info["fps"] > 1
+        assert len(info["image"][0]) == 320 * 240 * 3 and info["depth"] is None
+        assert info["dets"][0][0] == 4 and len(info["dets"][0][1]) == 17
+        src.close()
+        # depth picture for the view
+        dep = np.full((480, 640), 2.5, np.float32); dep[:50] = 0
+        pv = src._make_preview(np.zeros((480, 640, 3), np.uint8), dep, Res())
+        assert len(pv["depth"][0]) == 320 * 240 * 3 and pv["depth"][0][:3] == bytes(3)
+        # a camera that will not open: no crash, no exit, an error for the view
+        Cap.works = False
+        src = camera.CameraSource(depth=False, device="cpu")
+        assert src.error and "cannot open camera 0" in src.error
+        assert src.poll(0) == [] and src.debug_info()["error"] == src.error
+        src.close()
+    finally:
+        cv2.VideoCapture = real_cap
+        if had is None:
+            sys.modules.pop("ultralytics", None)
+        else:
+            sys.modules["ultralytics"] = had
 
 
 def test_direct_game_round():
