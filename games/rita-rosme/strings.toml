@@ -16,6 +16,10 @@ good = "TEICAMI!"
 free = "KUSTIES, KĀ GRIBI!"
 end = "PALDIES! LABU DIENU"
 lazy = "NESLINKO!"
+stop = "STOP!"
+freeze = "RADIO SPRAKŠĶ. STĀVI MIERĀ!"
+froze = "DISCIPLĪNA! +{n}"
+moved = "KUSTĒJIES!"
 
 [ex]
 AUGSA = "ROKAS AUGŠĀ UN LEJĀ!"

@@ -21,6 +21,13 @@ home = "IENESTS! +{points}"
 stuck = "DĪVĀNS IESPRŪDA {n}. STĀVĀ"
 cheer = "KAIMIŅI PALĪDZ!"
 
+[neighbour]
+n0 = "KLUSĀK TUR!"
+n1 = "KAS TUR DAUZĀS?"
+n2 = "MAN BĒRNS GUĻ!"
+n3 = "ATKAL PĀRVĀCAS..."
+n4 = "UZMANĪGI AR SIENĀM!"
+
 [crowd]
 hint = "SKATĪTĀJI: UZMUNDRINIET!"
 

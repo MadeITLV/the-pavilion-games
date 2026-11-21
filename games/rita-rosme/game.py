@@ -23,7 +23,7 @@ FIRES = ("LEC", "SASIT", "SPER", "VICINI", "SKRIEN")      # moves that fire by t
 EDGES = ("TUPIES", "AUGSA")                               # moves counted each time they turn on
 LISTEN = {"SVERIES": "SVERIES", "STARKIS": "STARKIS", "MIERA": "MIERA"}
 
-SOUND = {"rep": ("tick", 0.5), "norm": ("coin", 0.9)}
+SOUND = {"rep": ("tick", 0.5), "norm": ("coin", 0.9), "froze": ("coin", 0.9), "moved": ("miss", 0.5)}
 
 
 def demo_pose(key, beat):
@@ -103,6 +103,8 @@ class RitaRosme(Game):
         self.clock += dt
         self.inps = list(inp.players[:self.n])
         only = r.key if r.phase in ("CALL", "WORK") and r.key in rules.EXERCISES else None
+        if r.phase == "FREEZE":
+            only = "MIERA"                              # the radio crackled: nothing but standing still
         did = []
         for i, p in enumerate(self.inps):
             p.stage(cx=STAND[self.n][i], floor_y=FLOOR, height=HEIGHT)
@@ -130,6 +132,10 @@ class RitaRosme(Game):
                 self.ctx.combo_sound(self.reps[i], 0.45)  # so a set climbs like a count
                 fx.dust(x, FLOOR, 4, width=24)
                 fx.bump("score")
+            elif kind == "froze":
+                fx.big(x, FLOOR - HEIGHT - 14, t("radio.froze", n=info["points"]), tint)
+            elif kind == "moved":
+                fx.bad(x, FLOOR - HEIGHT - 6, t("radio.moved"))
             elif kind == "norm":
                 fx.big(x, FLOOR - HEIGHT - 14, t("radio.good"), tint)
                 self.ctx.sound("clap", 0.6)
@@ -138,9 +144,17 @@ class RitaRosme(Game):
                 self.line = (t("radio.next"), rules.CALL)
                 self.ctx.sound("bell", 0.7)
                 self.reps = [0] * len(self.reps)         # a new exercise starts its scale again
+            elif key == "freeze":
+                self.line = (t("radio.freeze"), rules.FREEZE_S)
+                self.ctx.music_stop(80)
+                self.ctx.sound("whoosh", 0.9)
+                fx.flash(pal.plaster, 0.2, 90)
+                fx.banner(t("radio.stop"), pal.carmine, 2.0, rules.FREEZE_S - 0.3, y=60)
             elif key == "go":
                 self.line = ("", 0.0)
                 self.ctx.sound("go", 0.8)
+                if fields.get("again"):
+                    self.ctx.music()
             elif key == "free":
                 self.line = (t("radio.free"), rules.FREE)
                 self.ctx.sound("power", 0.8)
@@ -202,14 +216,14 @@ class RitaRosme(Game):
         pygame.draw.rect(lo, pal.balsam, (rx - 3, ry - 2, 44, 28))
         pygame.draw.rect(lo, pal.dark(pal.daugava, 0.3), (rx - 2, ry - 1, 42, 26))
         pygame.draw.rect(lo, pal.plaster, (rx - 6, ry + 25, 50, 3))
-        beat = int(self.clock * 4) % 2
+        beat = int(self.clock * 4) % 2 if r.phase != "FREEZE" else 0     # the radio stops bouncing when it crackles
         pygame.draw.rect(lo, pal.dark(pal.brick, 0.25), (rx + 6, ry + 11 - beat, 26, 14 + beat))
         pygame.draw.rect(lo, pal.plaster, (rx + 8, ry + 14 - beat, 10, 8))
         for i in range(3):
             pygame.draw.rect(lo, pal.balsam, (rx + 9, ry + 15 - beat + i * 2, 8, 1))
         pygame.draw.circle(lo, pal.amber, (rx + 25, ry + 18 - beat), 3)
         pygame.draw.line(lo, pal.concrete, (rx + 30, ry + 11 - beat), (rx + 38, ry + 1), 1)
-        if r.phase not in ("READY", "END"):
+        if r.phase not in ("READY", "END", "FREEZE"):
             for i in range(2):                                             # notes drifting off
                 f = (self.clock * 0.7 + i * 0.5) % 1.0
                 nx, ny = rx + 40 + f * 22, ry + 4 - f * 18 + math.sin(f * 9) * 3
@@ -264,9 +278,9 @@ class RitaRosme(Game):
         if r.yard > 0.08:
             g.text(t("hud.yard", m=f"{r.mult:.1f}"), W / 2, 2, pal.verdigris, align="center", shadow=shadow,
                    layer="hd")
-        if r.phase in ("CALL", "WORK"):
+        if r.phase in ("CALL", "WORK", "FREEZE"):
             calling = r.phase == "CALL"
-            name = t("ex." + r.key)
+            name = t("ex." + r.key) if r.phase != "FREEZE" else ""
             wide = g.text_width(name, 2) > W - 12
             g.text(name, W / 2, 13, pal.amber if calling else pal.plaster, scale=1 if wide else 2, align="center",
                    shadow=shadow, layer="hd")

@@ -115,3 +115,32 @@ def test_a_round_is_about_a_minute_and_the_same_seed_gives_the_same_programme():
         t += DT
     assert 55 < t < 75
     assert Round(3).order == Round(3).order
+
+
+def test_the_radio_crackles_once_and_standing_still_pays():
+    def round_with(still):
+        r = Round(3, players=2)
+        seen, events = [], []
+        while not r.done:
+            was = r.phase
+            r.update(1 / 30, [{"fired": set(), "still": still[0]}, {"fired": set(), "still": still[1]}])
+            if r.phase == "FREEZE" and was != "FREEZE":
+                seen.append((r.slot, r.key))
+            events += [(k, i) for k, i, _ in r.events if k in ("froze", "moved")]
+        return r, seen, events
+    r, seen, events = round_with((1.0, 0.0))
+    assert len(seen) == 1 and seen[0][1] in rules.HARD and seen[0][0] >= 1
+    assert events == [("moved", 1), ("froze", 0)], events
+    assert r.scores[0] - r.scores[1] >= rules.FREEZE_BONUS and r.result()["details"]["froze"] == [1, 0]
+
+
+def test_the_exercise_carries_on_after_the_crackle():
+    r = Round(3)
+    while r.phase != "FREEZE":
+        r.update(1 / 30, [{"fired": set(), "still": 1.0}])
+    key, left = r.key, r.left
+    r.update(1.0, [{"fired": {key}, "still": 0.0}])            # a repetition during the crackle counts for nothing
+    assert r.reps[0] == 0 and abs(r.left - left) < 1e-6
+    while r.phase == "FREEZE":
+        r.update(1 / 30, [{"fired": set(), "still": 1.0}])
+    assert r.phase == "WORK" and r.key == key and abs(r.left - left) < 0.05
