@@ -20,6 +20,22 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 11: every move plays on a plain webcam
+
+The webcam is now the main input and the depth camera is paused. An audit of all ten
+games found one move that needed depth: the lunge that grabs in Kanāla pīles.
+
+- The engine's `lunge` now also fires on a hand brought down fast that then stops, like
+  a hand going into the water. It is read from the flat picture, so any webcam sees it.
+  The thrust toward the camera still works where there is depth.
+- Not a grab: a sideways sweep, a slow hand, both arms flapping down, an arm dropped to
+  the side, a tracker jump.
+- The practice screen and its demonstration figure now show the downward grab, and the
+  prompt reads CEL ROKU UN ĀTRI GRĀB LEJĀ!
+- The other moves (kick included) only compare positions in the picture and were fine.
+- To check on a real webcam: `down_speed` (2.0 arm lengths per second) and `down_drop`
+  (0.25) in `controls.toml`, and whether moving between ducks ever grabs by accident.
+
 ## Round 10: Rīta rosme, a game for a whole group
 
 Research note: the exhibits people queue for are the ones a group can do at once with no

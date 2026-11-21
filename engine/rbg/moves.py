@@ -239,29 +239,59 @@ class Kick(Move):
 
 
 class Lunge(Move):
+    """A grab. Two ways to make one, and either fires:
+    - a hand thrust toward the camera (needs a depth camera), or
+    - a hand brought down fast that then stops, like a hand going into water. That one
+      is seen from the side-on picture alone, so it works on any webcam."""
     default_on = 0.6
-    params = {"min_reach": 0.55, "min_speed": 1.5}
+    params = {"min_reach": 0.55, "min_speed": 1.5,
+              "down_speed": 2.0,      # arm lengths per second downward that start a grab
+              "down_drop": 0.25,      # it must come down at least this far, in arm lengths
+              "hang": -0.75,          # landing lower than this is an arm dropped to the side
+              "wide": 0.6,            # both hands this far out to the sides: see below
+              "glitch": 14.0}         # faster than any arm: the tracker jumped, not the hand
 
     def reset(self):
         self.hs = _HandSpeed()
         self.armed = {"left": True, "right": True}
         self.fast = {"left": 0.0, "right": 0.0}
+        self.top = {}               # side -> (height where the dive began, its top speed)
 
     def update(self, f, dt):
         best, ev = 0.0, []
+        now = {side: self.hs.step(f, side, dt) for side in ("left", "right")}
+        ds = self.p["down_speed"]
+        # both arms spread wide and coming down together is a flap, not a grab
+        flap = all(-v[1] >= ds * 0.5 and abs(h[0]) > self.p["wide"] for v, h, _ in now.values())
         for side in ("left", "right"):
-            v, h, _ = self.hs.step(f, side, dt)
+            v, h, p = now[side]
             reach = h[2]
             best = max(best, reach)
+            fired = False
             # remember a recent burst toward the camera for a moment
             self.fast[side] = max(v[2], self.fast[side] - 12.0 * dt)
             if (self.armed[side] and reach > self.p["min_reach"]
                     and self.fast[side] > self.p["min_speed"]):
                 self.armed[side] = False
+                fired = True
                 x, y = f.pointer_xy(side)
                 ev.append(_fire(self.fast[side] / (self.p["min_speed"] * 3), side, x=x, y=y))
             elif not self.armed[side] and reach < self.p["min_reach"] * 0.6:
                 self.armed[side] = True
+            # the dive: down fast, then it lands
+            down = -v[1]
+            if flap or math.hypot(v[0], v[1]) > self.p["glitch"]:
+                self.top.pop(side, None)
+            elif side not in self.top:
+                if down >= ds and down > abs(v[0]):
+                    self.top[side] = (p[1], down)
+            elif down < ds * 0.4:
+                top, peak = self.top.pop(side)
+                if top - h[1] >= self.p["down_drop"] and h[1] > self.p["hang"] and not fired:
+                    x, y = f.pointer_xy(side)
+                    ev.append(_fire(peak / (ds * 3), side, x=x, y=y))
+            else:
+                self.top[side] = (self.top[side][0], max(self.top[side][1], down))
         lv = clamp(best / 0.9)
         return lv, lv, ev
 
