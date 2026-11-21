@@ -139,6 +139,8 @@ class PlayerInput:
         self.crowd = Crowd()            # the app swaps in the live one
         self.present = False            # True while this player's body is in view
         self.body = None                # the body, eased to the screen's 60 a second, or None
+        self._recent, self._listen = {}, None
+        self.exertion, self._ex_prev = 0.0, {}     # 0..1: how hard the last quarter minute was
         self._stage = (LO_W / 2, LO_H - 10.0, 100.0, True)
         self._last_t = None
         self._active = "right"
@@ -147,6 +149,8 @@ class PlayerInput:
         for a in self.actions.values():
             a.reset()
         self.events, self.t, self._last_t = [], 0.0, None
+        self._recent, self._listen = {}, None
+        self.exertion, self._ex_prev = 0.0, {}
 
     # ---- engine side ---------------------------------------------------
     def tick(self, dt, frames):
@@ -169,10 +173,21 @@ class PlayerInput:
                 a.feed(f, cdt, self.t)
             for p in self.pointers.values():
                 p.feed(f, cdt)
+            if cdt > 0:
+                from .moves import _motion, _LIMBS
+                mean, _ = _motion(f, self._ex_prev, cdt, _LIMBS)
+                self.exertion += (clamp(mean / 0.5) - self.exertion) * clamp(cdt / 15.0)
+            else:
+                self._ex_prev.clear()
         self.events = []
-        for a in self.actions.values():
+        for name, a in self.actions.items():
             a.tick(dt, self.t)
+            if self._listen is not None and name not in self._listen:
+                a.fired, a.down, a.up = [], False, False       # not asked for now: stays quiet
+                continue
             self.events.extend(a.fired)
+            if a.fired:
+                self._recent[name] = a.fired[-1]
         for p in self.pointers.values():
             p.tick(dt)
         self._ease_body(dt)
@@ -251,6 +266,29 @@ class PlayerInput:
     def fired(self, name):
         f = self._a(name).fired
         return f[0] if f else None
+
+    def recent(self, name, seconds=0.2, take=True):
+        """The Event if the move fired within the last `seconds`, else None. Use it
+        where timing matters, so a jump a moment before the obstacle still counts:
+        the body is slower than a button and the camera adds its own delay.
+        take=True hands each fire out once."""
+        e = self._recent.get(name)
+        if name not in self.actions:
+            self._a(name)
+        if e is None or self.t - e.t > seconds:
+            return None
+        if take:
+            del self._recent[name]
+        return e
+
+    def listen(self, *names):
+        """Only these actions fire, turn on and off from now on; the rest stay quiet
+        (their levels are still read). Call with no names to hear everything again.
+        Asking only for the move that matters now is the surest cure for one
+        move setting off another."""
+        for n in names:
+            self._a(n)
+        self._listen = set(names) if names else None
 
     def pointer(self, side=None):
         if side is None:

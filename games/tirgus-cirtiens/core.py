@@ -26,6 +26,7 @@ TUNING = dict(
     order_bias=0.45,      # chance that a thrown good is one the order still needs
     order_pause=1.4,      # seconds between a finished order and the next one
     sale_seconds=8.0,     # the closing sale: the last seconds of a full round
+    two_gap=0.7,          # two players: the gap between throws shrinks to this share
     sale_gap=0.55,        # seconds between throws during the sale
     sale_factor=2,        # prices are multiplied by this during the sale
     cheer_gap=12.0,       # seconds between two bananas thrown for a cheering crowd
@@ -119,9 +120,10 @@ class Popup:
 
 
 class Rules:
-    def __init__(self, t, rng=None, record=None, tuning=None):
+    def __init__(self, t, rng=None, record=None, tuning=None, players=1):
         """t(key, **fields) returns a string from the text table."""
         self.t = t
+        self.players = players          # 2: four hands at one counter, and the tante throws faster
         self.rng = rng or random.Random(0)
         self.record = record
         self.k = dict(TUNING, **(tuning or {}))
@@ -256,6 +258,8 @@ class Rules:
         self.event("throw", 60, 80)
         lo, hi = 1.7, 1.0
         self.next_spawn = (lo + (hi - lo) * d) * self.rng.uniform(0.85, 1.15)
+        if self.players == 2:
+            self.next_spawn *= self.k["two_gap"]
         if self.sale:
             self.next_spawn = self.k["sale_gap"] * self.rng.uniform(0.85, 1.15)
 

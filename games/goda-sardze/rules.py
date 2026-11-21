@@ -32,6 +32,7 @@ END_CARD = 3.2           # seconds the last line stays up
 REACH_POINTS, SPEED_POINTS = 40, 60
 HOLD_POINTS, STREAK_STEP, STONE_POINTS = 100, 25, 50
 CHANGE_POINTS, STAR_POINTS = 200, 100
+PAIR_POINTS = 50         # two guards: each gets this when both hold the same post
 CROWD_POINTS = 60        # for a hold the real people in front of the screen tried to break
 
 POSES = ("MIERA", "ROKAS_AUGSA", "ROKAS_SANOS", "TUPIENS", "SVERIES_L", "SVERIES_R", "SALUTS", "STARKIS")
@@ -72,7 +73,7 @@ def rank_for(score):
 
 
 class Round:
-    def __init__(self, seed=0, rng=None, flow=None):
+    def __init__(self, seed=0, rng=None, flow=None, order=None):
         self.rng = rng or random.Random(seed)
         self.flow = flow
         self.heckled = False       # the real crowd cheered during this hold
@@ -107,7 +108,9 @@ class Round:
         self.crowd = []            # distractions of this hold: dicts kind, at, line, side, on
         self.flash = 0.0           # > 0 while a camera flash is fading
         self.laugh = 0.0           # > 0 while the crowd laughs at a failed post
-        self.order = self._order()
+        self.order = list(order) if order else self._order()
+        self.paced = False         # True: somebody else (a Pair) gives the next command
+        self.last_ok = False       # the last post was held to the end
 
     # ---- helpers ----------------------------------------------------------
     def _order(self):
@@ -138,6 +141,10 @@ class Round:
     @property
     def hold_progress(self):
         return 0.0 if self.hold_len <= 0 else 1.0 - self.hold_left / self.hold_len
+
+    @property
+    def ready_for_call(self):
+        return self.phase == "REST" and self.t >= REST
 
     def result(self):
         return {"score": self.score, "rank": rank_for(self.score),
@@ -186,6 +193,7 @@ class Round:
 
     def _lose(self, why):
         self.fail = why
+        self.last_ok = False
         self.stars -= 1
         self.streak = 0
         self.laugh = 1.4
@@ -214,6 +222,7 @@ class Round:
 
     def _finish_hold(self):
         self.held += 1
+        self.last_ok = True
         self.streak += 1
         self.best_streak = max(self.best_streak, self.streak)
         gain = HOLD_POINTS + STREAK_STEP * (self.streak - 1)
@@ -282,8 +291,58 @@ class Round:
             elif self.hold_left <= 0:
                 self._finish_hold()
         elif self.phase == "REST":
-            if self.t >= REST:
+            if self.t >= REST and not self.paced:
                 self._call()
         elif self.phase == "END":
             if self.t >= END_CARD:
                 self.done = True
+
+
+class Pair:
+    """Two guards, one on each side of the monument, as the real ones stand.
+    Both get the same commands at the same moment. Each has their own stars
+    and score; a post that both hold pays both a bonus. A guard who runs out
+    of stars is dismissed and the other one finishes the watch alone."""
+
+    def __init__(self, seed=0, rng=None):
+        rng = rng or random.Random(seed)
+        a = Round(rng=rng)
+        b = Round(rng=rng, order=a.order)
+        a.paced = b.paced = True
+        self.rounds = [a, b]
+        self.together = 0          # posts both guards held
+        self._paid = 0
+
+    @property
+    def done(self):
+        return all(r.done for r in self.rounds)
+
+    @property
+    def lead(self):
+        """The round that still has commands coming, for the officer and the crowd."""
+        return next((r for r in self.rounds if r.phase != "END"), self.rounds[0])
+
+    def update(self, dt, bodies, cheer=False):
+        """bodies: [(pose, motion), (pose, motion)]."""
+        a, b = self.rounds
+        for r, (pose, motion) in zip(self.rounds, bodies):
+            r.update(dt, pose, motion, cheer)
+        settled = all(r.phase in ("REST", "END") for r in self.rounds)
+        if settled and a.post == b.post and a.post > self._paid:
+            self._paid = a.post
+            if a.last_ok and b.last_ok:
+                self.together += 1
+                for r in self.rounds:
+                    r.score += PAIR_POINTS
+                    r.messages.append(("pair", {"n": PAIR_POINTS}))
+        live = [r for r in self.rounds if r.phase != "END"]
+        if live and all(r.ready_for_call for r in live):
+            for r in live:
+                r._call()
+
+    def result(self):
+        by = [r.score for r in self.rounds]
+        return {"score": sum(by), "by": by,
+                "details": {"together": self.together, "held": [r.held for r in self.rounds],
+                            "stars": [r.stars for r in self.rounds],
+                            "changed": [r.won for r in self.rounds]}}

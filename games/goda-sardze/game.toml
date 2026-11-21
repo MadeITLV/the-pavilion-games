@@ -1,7 +1,7 @@
 id = "goda-sardze"
 title = "Goda sardze"
 cover = "../../covers/goda-sardze.png"
-players = [1]
+players = [1, 2]
 rules = 1
 on_lost = "pause"
 practice = []            # the first command is the lesson: the pose to take is drawn on the screen

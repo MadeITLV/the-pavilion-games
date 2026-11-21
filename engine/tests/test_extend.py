@@ -631,3 +631,43 @@ def test_player_figure_follows_the_body_and_can_be_touched():
     assert inp.body is None and inp.mirror() == {} and inp.touch(100, 100, 500) is None
     g.begin(); g.figure(inp)
     assert g.hd.get_bounding_rect().w == 0
+
+
+def test_forgiving_timing_listening_and_exertion():
+    r = Rig(); r.join(); r.step(0.5)
+    inp = r.inp
+    assert inp.recent("JUMP") is None
+    r.tap(pygame.K_SPACE); r.step(0.12)
+    assert inp.fired("JUMP") is None                     # the tick it fired on has passed
+    assert inp.recent("JUMP", 0.02) is None              # too long ago for a tight window
+    e = inp.recent("JUMP", 0.3, take=False)
+    assert e is not None and e.action == "JUMP"
+    assert inp.recent("JUMP", 0.3) is e and inp.recent("JUMP", 0.3) is None      # handed out once
+    r.step(1.0)
+    try:
+        inp.recent("NOPE"); assert False
+    except KeyError:
+        pass
+    # listening for one thing: the others stay quiet but are still measured
+    r.log.clear(); r.downs.clear()
+    inp.listen("SQUAT")
+    r.tap(pygame.K_SPACE); r.step(1.0); r.tap(pygame.K_a); r.step(0.8)
+    assert not r.log and inp.recent("JUMP", 5.0) is None, r.log
+    r.p.key(pygame.K_DOWN, True); r.step(0.6)
+    assert "SQUAT" in r.downs and inp.level("SQUAT") > 0.9 and inp.level("STAND") < 0.1
+    r.p.key(pygame.K_DOWN, False); r.step(0.8)
+    assert not r.fired("STAND")
+    inp.listen()
+    r.tap(pygame.K_SPACE); r.step(1.0)
+    assert len(r.fired("JUMP")) == 1
+    # exertion: rises with a lot of movement, falls back with rest
+    calm = inp.exertion
+    assert calm < 0.2
+    r.p.key(pygame.K_t, True)
+    for _ in range(12):
+        r.tap(pygame.K_c); r.step(1.0)
+    busy = inp.exertion
+    r.p.key(pygame.K_t, False); r.step(20.0)
+    assert busy > calm + 0.15 and inp.exertion < busy * 0.5, (calm, busy, inp.exertion)
+    inp.reset()
+    assert inp.exertion == 0.0 and inp._listen is None
