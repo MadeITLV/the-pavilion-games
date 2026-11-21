@@ -1100,6 +1100,8 @@ class App:
                     res = self.game.update(dt, self.inp)
             self.game.draw(g)
             fx.draw(g)
+            if not paused:
+                self.draw_coach(dt)
         except Exception as e:
             self.fail(f"{type(e).__name__}: {e}")
             return
@@ -1111,6 +1113,43 @@ class App:
                 self.fail("update must return None or rbg.Result")
                 return
             self.finish(res)
+
+    COACH_AFTER = 3          # misses in a row before the move is shown again
+    COACH_TIME = 4.5
+
+    def draw_coach(self, dt):
+        """After several misses in a row, a small figure in the corner shows the
+        game's moves again for a few seconds, then gets out of the way."""
+        flow = getattr(self, "flow", None)
+        if flow is None or not self.spec.practice:
+            return
+        miss = -flow.streak if flow.streak < 0 else 0
+        due = self.sv.setdefault("coach_at", self.COACH_AFTER)
+        if miss < self.COACH_AFTER:
+            self.sv["coach_at"] = self.COACH_AFTER
+        elif miss >= due:
+            self.sv["coach_at"] = due + self.COACH_AFTER       # again after as many more
+            self.sv["coach_t"] = self.COACH_TIME
+        left = self.sv.get("coach_t", 0.0)
+        if left <= 0:
+            return
+        self.sv["coach_t"] = left - dt
+        kinds = [k for k in (self.move_kind(self.spec, a) for a in self.spec.practice) if k in ui.SCRIPTS]
+        if not kinds:
+            return
+        i = int((self.COACH_TIME - left) / (self.COACH_TIME / len(kinds))) % len(kinds)
+        g, k = self.g, self.g.scale
+        box = self.__dict__.get("_coach_box")
+        if box is None:
+            box = self._coach_box = pygame.Surface((56, 66), pygame.SRCALPHA, 32)
+        box.fill((*pal.balsam, 200))
+        pygame.draw.rect(box, pal.verdigris, box.get_rect(), 1)
+        ui.draw_figure(box, self.demo(kinds[i], slot=40 + i).body(), 28, 60, 48, pal.verdigris,
+                       outline=pal.balsam, hands=pal.plaster)
+        fade = min(1.0, left / 0.4, (self.COACH_TIME - left) / 0.25 + 0.01)
+        big = pygame.transform.scale(box, (56 * k, 66 * k))
+        big.set_alpha(round(255 * max(0.0, min(1.0, fade))))
+        g.hd.blit(big, (4 * k, (LO_H - 70) * k))
 
     def draw_pause(self):
         """The player is out of view: freeze, show where to stand and how long is left."""
