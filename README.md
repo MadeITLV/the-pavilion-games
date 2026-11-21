@@ -23,6 +23,7 @@ The full key list and the camera setup are in [engine/START.md](engine/START.md)
 ```
 engine/     shared engine and launcher. engine/README.md is the plug-in contract
 games/      one folder per game, loaded by the engine as a plug-in
+tools/      photo-to-sprite tool and the pass that digitizes the games' sprites
 covers/     poster for each game, shown in the menu (covers/make_covers.py redraws them)
 ```
 

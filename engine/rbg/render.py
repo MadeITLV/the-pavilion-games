@@ -45,7 +45,7 @@ class G:
         if (w_px, h_px) == img.get_size():
             out = img
         else:
-            out = pygame.transform.smoothscale(img, (w_px, h_px))
+            out = pygame.transform.scale(img, (w_px, h_px))     # hard pixels, never smoothed
         if flip:
             out = pygame.transform.flip(out, True, False)
         if len(self._scaled) > 800:
