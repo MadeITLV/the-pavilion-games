@@ -20,6 +20,25 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 18: Mikriņš, the far kerb
+
+The bots showed the problem: a beginner made 912, a master 995. The best line was
+"park at the right kerb", and once you were there the street had nothing more to ask.
+
+**People across the street.** A driver with two pickups in a row starts seeing people
+at the left kerb, beyond the tram rails. They pay 20 more a head. Getting there means
+crossing every lane and coming back for the next stop, so the whole street is in play
+and the one move (the wheel) has more to do. Never two far stops running, never a tram
+alongside them, and one miss sends them away until the next two in a row: the game
+gets wider only for somebody who is ready. Bots now: 780 / 960 / 1040, with the top
+tenth of masters at 1265 against 1140 before. The first time, the screen says VIŅPUS
+IELAS MAKSĀ VAIRĀK!
+
+Checked in a closed loop through the webcam noise profile with a quarter second of
+reaction time: no more crashes than before the change.
+
+**Goda sardze** draws the guard's shins itself when the camera sees no ankles.
+
 ## Round 17: one player, and nothing below the knees
 
 The room is small: the camera sees a player down to the knees and no further, and

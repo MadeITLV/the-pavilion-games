@@ -18,6 +18,9 @@ steering wheel, read from the flat picture, so a plain webcam is enough.
 - The crash box is a little narrower than the minibus looks, so a scrape is forgiven.
 - People wave at the right kerb. Pass along the kerb and they are in: 20 a head. Every
   pickup in a row without leaving anybody behind pays 5 more, up to 40.
+- After two pickups in a row (and 14 seconds in) some people wait at the far kerb, across
+  the rails. They pay 20 more a head, and the whole street is in between. Miss somebody
+  and they stop coming until the next two in a row, so a new driver never sees them.
 - A pothole shakes one passenger out.
 - A slow car or a tram costs a hubcap. There are three, and with none left the next crash
   ends the shift. The first crash in the first 20 seconds is only a warning.
