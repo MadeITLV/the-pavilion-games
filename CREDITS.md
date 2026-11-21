@@ -20,7 +20,6 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 - `tools/digitize_tramvajs.py`: Pēdējais tramvajs' night blocks, kiosk, skyline, cobbles, crate, bricks and moose.
 - `tools/digitize_homes.py`: Dīvāns' sofa, cushion, cat, boxes, pram, bicycle, lamp shade, door and landing
   window, and Rīta rosme's panel house (a Lasnamäe block rebuilt around the game's windows), courtyard and radio.
-- `tools/digitize_homes.py`: Dīvāns' sofa, cushions, cat, obstacles, doors and windows; Rīta rosme's panel block, courtyard and radio.
 - `tools/digitize_mikrins.py`: Mikriņš' street (the white minibus, the old sedans, the tram, the potholes,
   the "H" stop sign, the house fronts and the spires on the horizon).
 - `games/tirgus-cirtiens/make_assets.py`: Tirgus cirtiens' goods.
