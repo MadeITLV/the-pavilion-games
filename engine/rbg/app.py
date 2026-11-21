@@ -181,7 +181,8 @@ class App:
         ww, wh = self.window.get_size()
         self.g = G(max(1, min(ww // LO_W, wh // LO_H)))
         self.g.crt = getattr(args, "crt", "soft")
-        self.sound = Sound(enabled=not args.mute, music=not getattr(args, "no_music", False))
+        self.sound = Sound(enabled=not args.mute, music=not getattr(args, "no_music", False),
+                           cache_dir=os.path.join(args.data, "cache", "sound"))
         self.store = Store(args.data)
         every, self.errors = discover(args.games)
         for e in self.errors:
@@ -278,6 +279,7 @@ class App:
         self.journal.write("stop")
         self.journal.close()
         self.store.close()          # scores first: closing a camera library can crash
+        self.sound.close()
         self.source.close()
         pygame.quit()
 

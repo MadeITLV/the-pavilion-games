@@ -2,6 +2,32 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 5: frame rate back (webcam regression)
+
+The webcam's frame rate dropped after the polish rounds. Profiling a round at
+1080p and 1440p showed three costs, worst first:
+
+- **Sound synthesis in the game's process.** Built-in sounds were made on
+  first use and music loops in threads, all plain Python holding the
+  interpreter lock for seconds: frames, and the pose model sharing the
+  process, waited. Now `Sound` bakes everything (every built-in, combo
+  notes, jingles, every game's loop and its hurry loop) in a separate
+  process into `data/cache/sound/<version>/` and the game only loads wav
+  files. Pitch variants are a cheap resample of the baked sound. The first
+  start bakes in about 5 seconds behind the attract screen; later starts load
+  in a tenth of a second. With dummy audio (tests) or no cache folder it falls
+  back to making sounds itself, as before.
+- **The CRT overlay** was a full-screen per-pixel-alpha blit, 3.5 ms at
+  1440p. Now the scanlines are multiply-fills over a quarter of the rows and
+  the vignette is four thin edge strips: 0.2 ms at 720p, 0.7 ms at 1080p.
+- **Screen flash** allocated a full-resolution alpha surface every frame
+  (4.5 ms at 1440p). It now tints the 320x180 world layer with one kept
+  surface; sprites stay crisp on top of the flash.
+
+Whole step at 1080p, keyboard puppet, sound muted to isolate drawing:
+4.8 to 10.4 ms depending on the game (Tirgus cirtiens is the heaviest, from
+its many large HD sprites).
+
 ## Round 4: characters that move (Baravika, Kanāla pīles, Pēdējais tramvajs)
 
 The people and the things you touch now breathe, wind up, follow through and
