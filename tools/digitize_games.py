@@ -3,10 +3,13 @@
 inside its own make_assets.py).
 
   python3 tools/digitize_games.py [game ...] [--drawn ROOT]
+  python3 tools/digitize_games.py --scenery [game ...]
 
 Each game's make_assets.py draws its sprites. This pass then
   * replaces the objects and animals listed in PHOTOS with digitized photographs,
   * brings every other sprite onto the same chunky pixel grid and colour depth,
+  * writes the photographed scenery layers in SCENERY (drifting clouds; --scenery
+    makes only these, for all three games that have one, Tirgus cirtiens included),
 so drawn people and photographed things sit together. Run a game's
 make_assets.py first, then this. --drawn names a checkout whose games/*/assets
 hold the freshly drawn sprites, if they are not the ones being overwritten.
@@ -36,7 +39,7 @@ HEIGHT = {
     "pedejais-tramvajs": dict(),
     "uz-kortockam": dict(seed=5, cat=12, skapis=74, skates=7, babushka=62, tiklins=24, paklajs=12),
 }
-SKIP = {"backdrop", "fons_majas", "fons_tali", "iela"}      # full-screen lo backdrops stay as drawn
+SKIP = {"backdrop", "fons_majas", "fons_tali", "iela", "makoni"}      # full-screen lo backdrops stay as drawn
 
 # game -> sprite -> photo and how it sits on the sprite's canvas.
 #   fit: part of the canvas (w, h fractions) the subject is scaled into; anchor center/bottom
@@ -71,6 +74,38 @@ PHOTOS = {
     },
     "jumta-balodis": {},
 }
+
+
+# Lo-resolution scenery layers made from photographed sky: clouds only, in a few
+# palette tones, tiling sideways so the game can drift them (ps.sky_layer).
+# game -> (file under the game's assets, photo, size in lo pixels, tones, extra options)
+_P = dict(daugava=(36, 54, 79), tram=(63, 111, 168), concrete=(142, 140, 132), plaster=(239, 230, 207))
+
+
+def _mix(a, b, f):
+    return tuple(round(x + (y - x) * f) for x, y in zip(a, b))
+
+
+CLOUDS = "validation/787157682055e26b"
+SCENERY = {
+    "tirgus-cirtiens": ("lo/makoni.png", CLOUDS, (400, 60),
+                        [_mix(_P["concrete"], (255, 250, 235), 0.35), _mix(_P["concrete"], (255, 250, 235), 0.65),
+                         _P["plaster"], (255, 255, 255)], dict(box=(0, 1, 0, 0.6), cut=(0.45, 0.85))),
+    "jumta-balodis": ("makoni.png", CLOUDS, (480, 80),
+                      [_mix(_P["tram"], _P["plaster"], 0.45), _mix(_P["tram"], _P["plaster"], 0.7), _P["plaster"],
+                       _mix(_P["plaster"], (255, 250, 235), 0.5)], dict(cut=(0.45, 0.85))),
+    "uz-kortockam": ("makoni.png", CLOUDS, (480, 60),
+                     [_mix(_P["daugava"], _P["concrete"], 0.18), _mix(_P["daugava"], _P["concrete"], 0.36),
+                      _mix(_P["daugava"], _P["plaster"], 0.45)], dict(box=(0, 1, 0.3, 1), cut=(0.45, 0.9))),
+}
+
+
+def scenery(game):
+    if game not in SCENERY:
+        return
+    name, ref, size, tones, opts = SCENERY[game]
+    ps.sky_layer(ps.photo(ref), size, tones, **opts).save(os.path.join(ROOT, "games", game, "assets", name), optimize=True)
+    print(f"{game}/{name}: photo scenery")
 
 
 def cell_for(img_h, h):
@@ -152,6 +187,7 @@ def run(game, drawn_root):
                 out.alpha_composite(extra)
         fitted(out, im.size).save(os.path.join(dst, name + ".png"))
         print(f"{game}/{name}: {'photo' if spec else 'drawn'}, pixel {cell}")
+    scenery(game)
 
 
 def crop(im, box, pad=0.06):
@@ -169,5 +205,10 @@ if __name__ == "__main__":
         i = args.index("--drawn")
         drawn_root = args[i + 1]
         del args[i:i + 2]
+    if "--scenery" in args:          # only the photographed scenery layers (no cut-outs, no rembg)
+        args.remove("--scenery")
+        for game in args or list(SCENERY):
+            scenery(game)
+        sys.exit()
     for game in args or list(PHOTOS):
         run(game, drawn_root)

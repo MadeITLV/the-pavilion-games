@@ -29,6 +29,7 @@ class JumtaBalodis(Game):
         self.wind_t = 0.0
         self.sparkle_t = 0.0
         self.landed = False
+        self.sky = None               # the sky's colour, easing from one district's to the next
 
     # ------------------------------------------------------------------ rules
     def update(self, dt, inp):
@@ -42,6 +43,7 @@ class JumtaBalodis(Game):
                  glide=inp.level("PLANE"),
                  squat=inp.down("TUPIES"))
         self._react(dt, flap, was_started, presents)
+        self._ease_sky(dt)
         if r.finished:
             title = next(self.ctx.t(key) for m, key in RANKS if r.metres >= m)
             return Result(r.score, detail=r.details(), title=title)
@@ -162,6 +164,16 @@ class JumtaBalodis(Game):
             fx.burst(x + (k.random() - 0.5) * 22, y + (k.random() - 0.5) * 16, pal.amber, n=1,
                      speed=8, life=0.45, size=1, gravity=-15)
 
+    def _ease_sky(self, dt):
+        """A new district turns the sky over a few seconds instead of in one frame."""
+        pal = self.ctx.pal
+        want = {"agenskalns": pal.tram, "tilts": pal.lite(pal.tram, 0.18),
+                "vecriga": pal.dark(pal.tram, 0.12)}[self.r.zone]
+        if self.sky is None:
+            self.sky = want
+        k = min(1.0, dt * 0.8)
+        self.sky = tuple(c + (w - c) * k for c, w in zip(self.sky, want))
+
     def _zone_banner(self):
         r, ctx, fx, pal = self.r, self.ctx, self.ctx.fx, self.ctx.pal
         fx.banner(ctx.t("zone." + r.zone), pal.amber, scale=2.0, life=2.5, y=36)
@@ -254,11 +266,19 @@ class JumtaBalodis(Game):
     # far skyline, sky and clouds
     def _backdrop(self, g):
         r, pal, lo = self.r, g.pal, g.lo
-        zone = r.zone
-        sky = {"agenskalns": pal.tram, "tilts": pal.lite(pal.tram, 0.18), "vecriga": pal.dark(pal.tram, 0.12)}[zone]
+        if self.sky is None:
+            self._ease_sky(1.0)
+        sky = tuple(round(c) for c in self.sky)
         lo.fill(sky)
         pygame.draw.rect(lo, pal.lite(sky, 0.18), (0, 96, W, 30))
         pygame.draw.rect(lo, pal.lite(sky, 0.36), (0, 126, W, 54))
+        # far clouds cut out of a photographed sky, drifting slower than the drawn near ones
+        clouds = self.ctx.image("makoni.png")
+        clouds.set_alpha(96)                     # thin: they take the sky's colour and never hide the play
+        cw = clouds.get_width()
+        off = -int(r.dist * 0.03 + r.t * 1.5) % cw
+        lo.blit(clouds, (off - cw, 2))
+        lo.blit(clouds, (off, 2))
         off = r.dist * 0.08
         for i in range(int(off // 90) - 1, int(off // 90) + 5):          # clouds
             hh = _h(i)
@@ -266,6 +286,8 @@ class JumtaBalodis(Game):
             pygame.draw.rect(lo, pal.plaster, (x, y, 30, 5))
             pygame.draw.rect(lo, pal.plaster, (x + 8, y - 4, 14, 4))
         far = pal.dark(sky, 0.3)
+        smoke = pal.lite(sky, 0.45)
+        wind = 0.7 + 0.3 * math.sin(r.t * 0.23)                          # a gusty day: smoke leans and lifts
         off = r.dist * 0.3
         for i in range(int(off // 26) - 1, int(off // 26) + 14):         # distant houses
             hh = _h(i + 1000)
@@ -276,12 +298,29 @@ class JumtaBalodis(Game):
                 continue
             top = 132 - hh % (34 if z == "vecriga" else 16)
             pygame.draw.rect(lo, far, (x, top, 26, H - top))
+            roof = top
             if z == "vecriga" and hh % 5 == 0:                           # a spire
                 pygame.draw.polygon(lo, far, [(x + 8, top), (x + 13, top - 34), (x + 18, top)])
             elif hh % 2:                                                 # pitched roof
                 pygame.draw.polygon(lo, far, [(x, top), (x + 13, top - 8), (x + 26, top)])
+                roof = top - 4
             if hh % 3 == 0:
                 pygame.draw.rect(lo, pal.amber, (x + 6 + hh % 12, top + 6, 3, 3))
+            if hh % 7 == 2:                                              # a TV aerial on the ridge
+                ax = x + 13
+                pygame.draw.line(lo, far, (ax, roof), (ax, roof - 9))
+                for k, ww in ((2, 4), (5, 3), (8, 2)):
+                    pygame.draw.line(lo, far, (ax - ww, roof - k), (ax + ww, roof - k))
+            elif hh % 4 == 1:                                            # a chimney that is lit
+                cx = x + 4 + hh % 14
+                pygame.draw.rect(lo, far, (cx, roof - 5, 3, 6))
+                for k in range(4):                                       # its smoke, puff by puff
+                    a = (r.t * 0.4 + k / 4 + (hh % 97) / 97) % 1.0
+                    sx = cx + 1 - a * 14 * wind + math.sin(a * 5 + hh) * 1.5
+                    sy = roof - 6 - a * 11 * (1.2 - wind * 0.5)
+                    sz = 1 + int(a * 2.6)
+                    if a < 0.8 or k % 2:
+                        lo.fill(smoke, (int(sx - sz / 2), int(sy - sz / 2), sz, sz))
 
     # rooftops, courtyards and the bridge
     def _ground(self, g):
