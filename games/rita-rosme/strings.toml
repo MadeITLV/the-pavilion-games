@@ -1,0 +1,41 @@
+# Rīta rosme: every on-screen string. Latvian, needs a native read.
+
+board = "ROSME"
+
+[hud]
+score = "PUNKTI {n}"
+record = "REKORDS {n}"
+yard = "PAGALMS X{m}"
+norm = "NORMA {n}"
+secs = "{n} S"
+
+[radio]
+ready = "LABRĪT! SĀKAM RĪTA ROSMI"
+next = "NĀKAMAIS VINGRINĀJUMS"
+good = "TEICAMI!"
+free = "KUSTIES, KĀ GRIBI!"
+end = "PALDIES! LABU DIENU"
+lazy = "NESLINKO!"
+
+[ex]
+AUGSA = "ROKAS AUGŠĀ UN LEJĀ!"
+SASIT = "SIT PLAUKSTAS!"
+SVERIES = "LIECIES PA KREISI, PA LABI!"
+LEC = "LĒKĀ!"
+TUPIES = "PIETUPIENI!"
+SKRIEN = "SKRIEN UZ VIETAS!"
+SPER = "SPER AR KĀJU!"
+VICINI = "VICINI ROKAS!"
+STARKIS = "STĀVI UZ VIENAS KĀJAS!"
+MIERA = "STĀVI MIERĀ UN ELPO"
+BRIVA = "BRĪVĀ PROGRAMMA!"
+
+[crowd]
+hint = "SKATĪTĀJI: VINGROJIET LĪDZI!"
+
+[rank]
+r0 = "MIEGAMICE"
+r1 = "IESILDĪTS"
+r2 = "VINGROTĀJS"
+r3 = "FIZKULTŪRIETIS"
+r4 = "PAGALMA ČEMPIONS"

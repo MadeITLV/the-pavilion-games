@@ -20,6 +20,26 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 10: Rīta rosme, a game for a whole group
+
+Research note: the exhibits people queue for are the ones a group can do at once with no
+explanation (radio gymnastics, "Simon says", fitness-game warm-ups). Until now every game
+asked for one or two moves, and nothing used all of them.
+
+- New game `games/rita-rosme/`: a radio on a windowsill calls morning exercises in a
+  panel-house courtyard. Seven exercises of 6 s each (warm-up, hard and gentle in turn,
+  one rest), then a 7 s free programme where anything counts. 64 s, never ends early.
+- It uses ten moves: hands up, clap, lean, jump, squat, run, kick, flap, one leg, still.
+  The notice board shows a stick figure doing the one that is called.
+- A repetition pays 10, the norm pays 30 more. The norm follows the difficulty dial.
+- The people watching are the courtyard: their energy brings neighbours to the windows
+  and multiplies every repetition up to double.
+- One or two players, each with their own count.
+- Bot table (no crowd): first-timer 330, middling 628, master 968. Ranks at 300/600/900/1200,
+  so the top rank needs the courtyard to join in.
+- To check on a real camera: whether each move's detector fires once per repetition at a
+  natural pace (squat and hands-up are counted on the way in), and the crowd energy scale.
+
 ## Round 9: bots over all eight games, and four fixes from their numbers
 
 `uv run tools/balance.py -n 100` after this round (median round length in seconds and median score):

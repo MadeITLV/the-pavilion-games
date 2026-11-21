@@ -786,6 +786,38 @@ def lastekas():
     return finish(c, 'lastekas', hd)
 
 
+def rita_rosme():
+    c = Cv('concrete')
+    c.s(0, 0, SW, 8, 'amber')                                      # a morning sky
+    c.s(0, 8, SW, 50, 'concrete')                                  # the panel house
+    for y in (8, 26, 44):
+        c.s(0, y, SW, 1, 'balsam')
+    for x in range(0, SW, 24):
+        c.s(x, 8, 1, 50, 'balsam')
+    for y in (12, 30):
+        for x in (5, 29, 53, 77):                                  # windows, some awake
+            lit = (x + y) % 3 == 0
+            c.s(x, y, 14, 11, 'balsam'); c.s(x + 1, y + 1, 12, 9, 'amber' if lit else 'daugava')
+            c.s(x + 7, y + 1, 1, 9, 'plaster')
+    c.s(0, 58, SW, 10, 'verdigris'); c.s(0, 57, SW, 1, 'balsam')   # the yard
+    c.s(6, 48, 16, 9, 'balsam'); c.s(7, 49, 14, 7, 'brick')        # the radio on a sill
+    c.s(9, 51, 5, 3, 'plaster'); c.s(16, 51, 3, 3, 'amber')
+    frame(c, ["RĪTA", "ROSME"], 'brick', 'balsam', 'brick', 'plaster', "VINGRO AR PAGALMU", 'amber',
+          'balsam', 'carmine', 'plaster')
+
+    def hd(L, d):
+        d.ellipse([70, 246, 370, 264], fill=dark('verdigris', 0.5))
+        person(d, 'guard', 130, 200, 3.6, 'carmine', 'balsam', shoes='balsam')
+        person(d, 'guard', 318, 200, 3.6, 'daugava', 'balsam', shoes='balsam')
+        person(d, 'guard', 224, 196, 4.4, 'amber', 'daugava', shoes='balsam', cap=dark('brick', 0.2))
+        for sx, sy in [(52, 190), (60, 168), (76, 180)]:           # notes out of the radio
+            d.ellipse([sx - 5, sy, sx + 3, sy + 7], fill=INK)
+            d.line([(sx + 2, sy + 3), (sx + 2, sy - 12)], fill=INK, width=3)
+        for sx, sy, r in [(250, 112, 20), (150, 130, 9), (346, 134, 9)]:
+            sparkle(d, sx, sy, r, WHITE)
+    return finish(c, 'rita-rosme', hd)
+
+
 if __name__ == "__main__":
     bigs = [f() for f in (tramvajs, balodis, tirgus, piles, kortockam, baravika)]
     sheet = Image.new('RGB', (3 * 480 + 4 * 24, 2 * 640 + 3 * 24), P['balsam'])
@@ -794,3 +826,4 @@ if __name__ == "__main__":
     sheet.save(os.path.join(OUT, 'sheet.png'))
     sardze()                               # the seventh poster; the sheet shows the first six
     lastekas()
+    rita_rosme()
