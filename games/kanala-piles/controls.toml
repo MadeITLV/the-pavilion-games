@@ -1,4 +1,5 @@
-# Kanāla pīles has one move: lunge a hand toward the camera to grab.
+# Kanāla pīles has one move, the grab: bring a hand down fast onto a duck (any webcam),
+# or thrust it toward the camera (depth camera only). Both are the engine's lunge.
 # The two hands on screen are the engine's hand pointers and need no binding.
 
 [actions.TVER]
