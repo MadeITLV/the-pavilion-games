@@ -138,7 +138,24 @@ class App:
         size = (0, 0) if args.fullscreen else args.window
         pygame.init()
         pygame.display.set_caption("Rīgas spēļu zāle")
-        self.window = pygame.display.set_mode(size, flags)
+        self.window = None
+        if args.fullscreen:
+            # a very big display: draw at a size the processor can fill 60 times a
+            # second and let the graphics card enlarge it in whole steps
+            from .render import pick_render_scale
+            try:
+                desktop = pygame.display.get_desktop_sizes()[0]
+                scale, times = pick_render_scale(desktop, getattr(args, "render_scale", None) or 6)
+                if times > 1:
+                    self.window = pygame.display.set_mode((LO_W * scale, LO_H * scale),
+                                                          pygame.FULLSCREEN | pygame.SCALED)
+                    print(f"display {desktop[0]}x{desktop[1]}: drawing at {LO_W * scale}x{LO_H * scale}, "
+                          f"shown {times} times enlarged")
+            except (pygame.error, IndexError, AttributeError) as e:
+                print("scaled full screen not available, drawing at full size:", e, file=sys.stderr)
+                self.window = None
+        if self.window is None:
+            self.window = pygame.display.set_mode(size, flags)
         ww, wh = self.window.get_size()
         self.g = G(max(1, min(ww // LO_W, wh // LO_H)))
         self.g.crt = getattr(args, "crt", "soft")
@@ -1305,8 +1322,17 @@ class App:
             s, p = self.ghost_points(b)
             p = self._ease_ghost(b.track_id, p)
             surf = self._ghost
-            surf.fill((0, 0, 0, 0))
             limb = max(3, round(0.11 * s))
+            # only the part of the screen the figure covers is cleared, scaled and blended
+            pad = limb + max(3, round(0.12 * s)) + 2
+            xs, ys = [q[0] for q in p.values()], [q[1] for q in p.values()]
+            box = pygame.Rect(int(min(xs)) - pad, int(min(ys)) - pad,
+                              int(max(xs) - min(xs)) + 2 * pad + 1, int(max(ys) - min(ys)) + 2 * pad + 1)
+            box = box.clip(surf.get_rect())
+            if box.w <= 0 or box.h <= 0:
+                continue
+            surf.set_clip(box)
+            surf.fill((0, 0, 0, 0))
             for a, c in self.BONES:
                 if a in p and c in p:
                     pygame.draw.line(surf, col, p[a], p[c], limb)
@@ -1318,9 +1344,10 @@ class App:
             for n in ("l_wrist", "r_wrist"):
                 if n in p:
                     pygame.draw.circle(surf, col, p[n], max(2, round(0.06 * s)))
-            big = pygame.transform.scale(surf, (LO_W * k, LO_H * k))
+            surf.set_clip(None)
+            big = pygame.transform.scale(surf.subsurface(box), (box.w * k, box.h * k))
             big.set_alpha(self.GHOST_ALPHA)
-            g.hd.blit(big, (0, 0))
+            g.hd.blit(big, (box.x * k, box.y * k))
 
     def draw_overlay(self):
         g = self.g
