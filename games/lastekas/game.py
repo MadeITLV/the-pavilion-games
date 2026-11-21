@@ -19,9 +19,9 @@ STAND = {1: (160,), 2: (110, 210)}  # where each player's figure stands
 SKIN = (232, 190, 160)
 ICE = (176, 214, 236)
 ICE_LIGHT = (232, 244, 250)
-ICE_DARK = (112, 160, 200)
-GOLD = (244, 208, 96)
 SNOW = (240, 244, 248)
+ICE_LEN = 34                        # lo units an icicle sprite is tall (tools/digitize_lastekas.py)
+ICICLES = 3                         # lasteka0..2.png, each also _zelts in the sun
 
 SOUND = {"snap": ("crunch", 0.7), "smash": ("chop", 0.9), "hit": ("hurt", 1.0), "buried": ("thud", 1.0),
          "land": ("tick", 0.35), "shake": ("tick", 0.2), "snow_warn": ("whoosh", 0.7),
@@ -42,7 +42,7 @@ class Lastekas(Game):
         self.care_x = 30.0                             # where the caretaker is on the roof
         self.hats = []                                 # [x, y, vx, vy, spin]: hats knocked off
         self.drips = []                                # [x, y, vy]: water off the tips
-        self.windows = [(x, y, (x * 7 + y * 3) % 5 == 0) for y in (62, 104) for x in range(22, W - 20, 46)]
+        self.scaled = {}                               # (asset, w, h) -> surface scaled once for the hd layer
 
     def format_score(self, n):
         return str(n)
@@ -156,16 +156,8 @@ class Lastekas(Game):
     def _street(self, g):
         lo, pal = g.lo, g.pal
         sunny = self.round.sun > 0 or (self.round.phase == "END" and self.round.won)
-        wall = pal.lite(pal.amber, 0.55) if sunny else pal.dark(pal.plaster, 0.12)
-        lo.fill(wall)
-        for x in range(0, W, 46):                                        # pilasters
-            pygame.draw.rect(lo, pal.dark(wall, 0.08), (x, EAVE, 6, FLOOR - EAVE))
-        for x, y, lit in self.windows:
-            pygame.draw.rect(lo, pal.dark(pal.concrete, 0.35), (x - 1, y - 1, 24, 32))
-            pygame.draw.rect(lo, pal.amber if lit else pal.daugava, (x, y, 22, 30))
-            pygame.draw.rect(lo, pal.plaster, (x + 10, y, 2, 30))
-            pygame.draw.rect(lo, pal.plaster, (x, y + 12, 22, 2))
-            pygame.draw.rect(lo, SNOW, (x - 2, y + 30, 26, 2))             # snow on the sill
+        # the house's front: a digitized photo, some windows lit; warm when the sun comes out
+        lo.blit(self.ctx.image("fasade_saule.png" if sunny else "fasade.png"), (0, EAVE - 20))
         pygame.draw.rect(lo, pal.daugava if not sunny else pal.lite(pal.tram, 0.3), (0, 0, W, EAVE - 14))   # sky
         self._caretaker(g)                                                 # he stands behind the roof edge
         pygame.draw.rect(lo, pal.dark(pal.brick, 0.35), (0, EAVE - 14, W, 8))                              # roof edge
@@ -225,30 +217,41 @@ class Lastekas(Game):
                     pygame.draw.polygon(lo, pal.carmine, [(ax - 4, EAVE + 4), (ax + 4, EAVE + 4), (ax, EAVE + 11)])
             if f > 0.75:                                                  # the heap on its way down
                 y = EAVE + (FLOOR - EAVE - 16) * ((f - 0.75) / 0.25) ** 2
-                pygame.draw.ellipse(lo, SNOW, (x + 4, y - 14, w - 8, 22))
-                pygame.draw.ellipse(lo, pal.lite(pal.tram, 0.75), (x + 10, y - 2, w - 24, 8))
-        else:
+                self._lump(g, x + w / 2, y + 8, 22)
+        else:                                                             # it lies there, settling
             f = min(1.0, s["t"] / rules.SNOW_LIE)
-            h = int(16 * (1 - f * 0.6))
-            pygame.draw.ellipse(lo, SNOW, (x, FLOOR - h, w, h * 2))
-            pygame.draw.rect(lo, pal.concrete, (x, FLOOR, w, h + 2))
-            pygame.draw.rect(lo, SNOW, (x, FLOOR - 2, w, 3))
+            self._lump(g, x + w / 2, FLOOR + 1, int(16 * (1 - f * 0.6)) + 1)
+
+    def _fit(self, g, name, w, h):
+        """An asset scaled to w x h lo units on the hd layer, made once and kept."""
+        k = g.scale
+        key = (name, round(w * k), round(h * k))
+        s = self.scaled.get(key)
+        if s is None:
+            s = self.scaled[key] = pygame.transform.scale(self.ctx.image(name), key[1:])
+        return s
+
+    def _lump(self, g, cx, bottom, h):
+        """The photographed snow heap, its middle-bottom at (cx, bottom), h lo units high (squashed, never narrower)."""
+        img = self._fit(g, "sniegs.png", 72, h * 26 / 24)                # the snow fills 70 x 24 of its 72 x 26
+        g.hd.blit(img, img.get_rect(midbottom=(round(cx * g.scale), round(bottom * g.scale))))
 
     def _icicles(self, g):
         """Icicles go on the hd layer, in front of the player's figure."""
         r, k, hd = self.round, g.scale, g.hd
-        gold = r.sun > 0
+        gold = "_zelts" if r.sun > 0 else ""
         for c in r.icicles:
             wob = math.sin(self.clock * 46 + c.x) * 1.4 if c.state == "shake" else 0.0
             x, top = c.x + wob, EAVE + c.y
-            half = 2.0 + c.len * 0.11
-            body = GOLD if gold else ICE
-            pts = [((x - half) * k, top * k), ((x + half) * k, top * k), (x * k, (top + c.len) * k)]
-            pygame.draw.polygon(hd, ICE_DARK, [((x - half - 0.6) * k, top * k), ((x + half + 0.6) * k, top * k),
-                                               (x * k, (top + c.len + 1.2) * k)])
-            pygame.draw.polygon(hd, body, pts)
-            pygame.draw.polygon(hd, ICE_LIGHT, [((x - half * 0.5) * k, top * k), ((x - half * 0.05) * k, top * k),
-                                                ((x - half * 0.12) * k, (top + c.len * 0.6) * k)])
+            # a photographed icicle, ICE_LEN long, of which the bottom c.len shows: its tip
+            # (the bottom middle pixel) is exactly where the rules have it, EAVE + y + len
+            name = f"lasteka{int(c.x * 7) % ICICLES}{gold}.png"
+            src = self.ctx.image(name)
+            img = self._fit(g, name, src.get_width() / 4, ICE_LEN)
+            iw, ih = img.get_size()
+            ty, tip = round(top * k), round((top + c.len) * k)
+            show = max(1, min(ih, tip - ty))
+            hd.blit(img, (round(x * k - iw / 2), tip - show), pygame.Rect(0, ih - show, iw, show))
             if c.state == "shake" and int(self.clock * 12) % 2 == 0:
                 g.text("!", x, top + c.len + 2, g.pal.carmine, align="center", shadow=g.pal.plaster, layer="hd")
         for x, y, _ in self.drips:
@@ -261,20 +264,15 @@ class Lastekas(Game):
         if not nose:
             return
         tint = pal.lite(pal.tram) if i else pal.amber
-        for n in range(r.lives[i]):
+        for n in range(r.lives[i]):                                        # knitted hats, photographed
             y = nose[1] - 9 - n * 5
-            pygame.draw.rect(g.hd, pal.balsam, pygame.Rect((nose[0] - 8) * k, (y - 1) * k, 16 * k, 6 * k))
-            pygame.draw.rect(g.hd, pal.dark(pal.brick, 0.2) if n % 2 == 0 else pal.dark(pal.verdigris, 0.3),
-                             pygame.Rect((nose[0] - 7) * k, y * k, 14 * k, 4 * k))
-            pygame.draw.rect(g.hd, tint, pygame.Rect((nose[0] - 7) * k, (y + 3) * k, 14 * k, 1 * k))
+            g.sprite(self.ctx.image(f"cepure{n % 2}.png"), nose[0], y + 5.5, h=8, anchor="midbottom")
+            pygame.draw.rect(g.hd, tint, pygame.Rect((nose[0] - 5) * k, (y + 3.5) * k, 10 * k, 1 * k))
 
     def _hud(self, g):
-        r, pal, t, k = self.round, g.pal, self.ctx.t, g.scale
+        r, pal, t = self.round, g.pal, self.ctx.t
         for x, y, _, _, spin in self.hats:                               # hats in flight
-            img = pygame.Surface((14 * k, 5 * k), pygame.SRCALPHA)
-            img.fill(pal.dark(pal.brick, 0.2))
-            img = pygame.transform.rotate(img, spin)
-            g.hd.blit(img, img.get_rect(center=(x * k, y * k)))
+            g.sprite(self.ctx.image("cepure0.png"), x, y, h=8, angle=spin)
         ink, shadow = pal.plaster, pal.balsam
         if self.n == 2:
             g.text(f"1: {r.scores[0]}", 4, 2, pal.amber, shadow=shadow, layer="hd")

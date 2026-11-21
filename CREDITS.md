@@ -15,6 +15,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 - `tools/digitize_market.py`: Tirgus cirtiens' market pavilions, counter, awning valance, floor and scale.
 - `tools/digitize_sardze.py`: Goda sardze's square (lindens, stone monument, granite steps, carnations, cobbles)
   and the child's balloon and the tourist's camera.
+- `tools/digitize_lastekas.py`: Lāstekas' facade (a palace front under a grey sky), icicles, snow heap and knitted hats.
 - `games/tirgus-cirtiens/make_assets.py`: Tirgus cirtiens' goods.
 
 | Open Images id | Title | Author | Source |
@@ -47,6 +48,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
 | `652ae6572f100bea` | Red Balloons | Kendall | https://www.flickr.com/photos/kendallsentertaininglife/3551551191 |
 | `66971d46b0209da9` | Yellow & Green Retractable Awning | European Rolling Shutters | https://www.flickr.com/photos/ersshading/16992654531 |
+| `66f893feb1a13409` | Snow reptile | islandjoe | https://www.flickr.com/photos/islandjoe/3226240019 |
 | `68e5366037a672d9` | Jew's Ear | OakleyOriginals | https://www.flickr.com/photos/oakleyoriginals/3569013292 |
 | `73a1ffb704222608` | Cut Flowers | Shaun Battick | https://www.flickr.com/photos/sbat65/6444908947 |
 | `787157682055e26b` | Clouds | TannerWilliamTackett:) | https://www.flickr.com/photos/30439330@N07/4596870049 |
@@ -54,7 +56,9 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `8ab1fd8fa38b5ade` | Glacier National Park | Kevin McCarthy | https://www.flickr.com/photos/kevin1024/4883997617 |
 | `910757a9e87e9bc9` | IMGP2169 | Mike Levad | https://www.flickr.com/photos/47995839@N00/3886815995 |
 | `9679db4e52bc6bd2` | Seaweed Texture | L.C. Nøttaasen | https://www.flickr.com/photos/magnera/3407048154 |
+| `991af141ad5e7af3` | Odessa Beanie complete | Glen MacLarty | https://www.flickr.com/photos/glenmaclarty/424667956 |
 | `9afab31afacbba12` | wardrobe revamp | Sean MacEntee | https://www.flickr.com/photos/smemon/4951453299 |
+| `a3623d61abcc8fb9` | Eiszapfen | Michael Lehmann | https://www.flickr.com/photos/phoenstudio/8559899990 |
 | `a79445d4edb4125d` | Minnemynt fra Kroningen 1906 - 2 kroner (Advers) | Municipal Archives of Trondheim | https://www.flickr.com/photos/trondheim_byarkiv/9208397006 |
 | `acbef071c62c9698` | mushroom | garycycles | https://www.flickr.com/photos/garycycles3/4985425227 |
 | `aef1a42597adc655` | 2012-09-20 14-16-35 - 0001_resize | Peter Long | https://www.flickr.com/photos/peterlong/8007531835 |
@@ -66,8 +70,10 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `cd8b201d73fe64dd` | Colegio Pies Descalzos | Corona Mejora Tu Vida CORONA | https://www.flickr.com/photos/disenoyarquitectura/4707723782 |
 | `cf7514ac8da0b6fd` | Split Oak Basket | Bob | https://www.flickr.com/photos/mullica/9599145637 |
 | `d5e88c84f58b9a82` | Water off a duck's back | Paul Albertella | https://www.flickr.com/photos/paulspace/86203474 |
+| `d8db7f5a7bbba0d8` | icicle with falling drop | Stephen Morris | https://www.flickr.com/photos/nonlin/5366519545 |
 | `dc70d4ba179015ea` | Mallard - Male (Anas platyrhynchos) | Hafiz Issadeen | https://www.flickr.com/photos/yimhafiz/3672460350 |
 | `ddf9a97f035f3de3` | IMG_3186.JPG | Scott Chacon | https://www.flickr.com/photos/chacon/223801914 |
+| `de1eabb2a3305ef5` | Schloss Nymphenburg up close | Ben Garrett | https://www.flickr.com/photos/bengarrett77/12432068634 |
 | `e0c0a275bf9cdbff` | Carrots on Epicurean Cutting Board | Didriks | https://www.flickr.com/photos/dinnerseries/15819905341 |
 | `e4358aa6077c0a31` | spelt bread | poppet with a camera | https://www.flickr.com/photos/infobunny/6823374137 |
 | `e762e179faed5749` | 1000 Lire San Marino | Nicholas Frisardi | https://www.flickr.com/photos/123711915@N05/14126297652/ |
