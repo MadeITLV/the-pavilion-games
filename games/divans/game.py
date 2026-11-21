@@ -162,21 +162,52 @@ class Divans(Game):
         pygame.draw.rect(lo, pal.concrete, (0, FLOOR, W, H - FLOOR))
         pygame.draw.rect(lo, pal.dark(pal.concrete, 0.3), (0, FLOOR, W, 2))
         off = self.scroll
+        for i in range(-1, 4):                                                               # landing windows between the doors
+            n = int(off // 140) + i
+            x = n * 140 - off + 130
+            if -40 < x < W + 10 and n >= 0:
+                pygame.draw.rect(lo, pal.dark(pal.plaster, 0.35), (x - 2, 52, 34, 40))       # the frame
+                pygame.draw.rect(lo, pal.lite(pal.tram, 0.5), (x, 54, 30, 36))              # daylight
+                pygame.draw.rect(lo, pal.lite(pal.tram, 0.75), (x, 54, 30, 10))
+                pygame.draw.rect(lo, pal.dark(pal.plaster, 0.35), (x + 14, 54, 2, 36))      # the cross bar
+                pygame.draw.rect(lo, pal.dark(pal.plaster, 0.35), (x, 70, 30, 2))
+                pygame.draw.rect(lo, pal.plaster, (x - 4, 92, 38, 3))                       # the sill
+                if n % 3 == 1:                                                              # someone's geranium
+                    pygame.draw.rect(lo, pal.brick, (x + 4, 85, 7, 7))
+                    for dx, dy in ((5, 81), (8, 79), (10, 82), (6, 78)):
+                        lo.fill(pal.dark(pal.verdigris, 0.2), (x + dx, dy + 2, 2, 3))
+                        lo.fill(pal.carmine, (x + dx, dy, 2, 2))
         for i in range(-1, 4):                                                               # doors going by
             n = int(off // 140) + i
             x = n * 140 - off + 60
             if -40 < x < W + 10 and n >= 0:
                 pygame.draw.rect(lo, pal.dark(pal.brick, 0.45), (x - 1, 90, 32, FLOOR - 90))
                 pygame.draw.rect(lo, pal.dark(pal.brick, 0.2), (x + 1, 92, 28, FLOOR - 92))
+                pygame.draw.rect(lo, pal.dark(pal.brick, 0.32), (x + 4, 106, 22, 18), 1)     # padded panel
+                pygame.draw.rect(lo, pal.dark(pal.brick, 0.32), (x + 4, 128, 22, 26), 1)
+                lo.fill(pal.balsam, (x + 14, 102, 2, 2))                                     # the peephole
                 pygame.draw.rect(lo, pal.amber, (x + 24, 130, 3, 3))
-                g.text(str(1 + n % 20 + 3 * (n // 3)), x + 15, 96, pal.plaster, align="center")
+                pygame.draw.rect(lo, pal.dark(pal.brick, 0.6), (x - 2, FLOOR - 1, 34, 2))    # a doormat
+                g.text(str(1 + n % 20 + 3 * (n // 3)), x + 15, 92, pal.plaster, align="center")
+                pygame.draw.rect(lo, pal.dark(PAINT, 0.15), (x + 34, 118 + n % 4 * 5, 6, 3))   # scuffs in the paint
+        lamp = 0.85 + 0.15 * (math.sin(self.clock * 31) > 0.97)                              # the bulb buzzes now and then
+        for i in range(-1, 4):                                                               # bare bulbs under the slab
+            n = int(off // 140) + i
+            x = n * 140 - off + 95
+            if -30 < x < W + 30:
+                glow = pal.lite(pal.plaster, 0.25 * lamp)
+                pygame.draw.circle(lo, glow, (round(x), CEIL + 12), 16)
+                pygame.draw.line(lo, pal.balsam, (round(x), CEIL), (round(x), CEIL + 8), 1)
+                pygame.draw.circle(lo, pal.lite(pal.amber, 0.5 * lamp), (round(x), CEIL + 11), 3)
         for i in range(-1, 12):                                                              # floor tiles
             x = (i * 32) - off % 32
             pygame.draw.rect(lo, pal.dark(pal.concrete, 0.15), (x, FLOOR + 2, 1, H - FLOOR))
         for i in range(-1, 8):                                                               # the railing in front
             x = (i * 48) - (off * 1.25) % 48
             pygame.draw.rect(lo, pal.balsam, (x, H - 12, 2, 12))
+            pygame.draw.rect(lo, pal.balsam, (x + 24, H - 12, 1, 12))
         pygame.draw.rect(lo, pal.dark(pal.brick, 0.3), (0, H - 13, W, 3))
+        pygame.draw.rect(lo, pal.lite(pal.brick, 0.15), (0, H - 13, W, 1))                    # worn shiny by hands
 
     def _sofa(self, g):
         r, k, hd, pal = self.round, g.scale, g.hd, g.pal

@@ -2,6 +2,16 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 7c: full screen by default, on the external display, fast
+
+The engine now starts in full screen (`--windowed` for a window). With an
+external monitor plugged in it opens on the biggest display; `--display N`
+chooses another. On any display larger than 1280x720 it draws at 1280x720,
+which is the sprites' own density, and the graphics card enlarges the picture
+to the screen. Before, a 1080p-sized display was drawn at full size on the
+processor: 7.6-8.2 ms a frame here against 3.6-4.2 ms now, which leaves the
+camera's pose model the rest.
+
 ## Round 7b: the square and the roofs make their own noises
 
 Four new built-in sounds: `coo`, `shutter`, `chatter` and `giggle`. In Goda

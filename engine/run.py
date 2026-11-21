@@ -20,11 +20,17 @@ def parse(argv=None):
                         "dropped frames, delay), to try a game against a rough picture")
     p.add_argument("--games", default=os.path.join(ROOT, "games"), help="folder that holds the games")
     p.add_argument("--data", default=os.path.join(ROOT, "data"), help="folder for scores and profiles")
-    p.add_argument("--window", default="1280x720", help="window size, e.g. 1280x720")
-    p.add_argument("--fullscreen", action="store_true")
+    p.add_argument("--window", default=None,
+                   help="play in a window of this size, e.g. 1280x720, instead of full screen")
+    p.add_argument("--windowed", action="store_true", help="play in a 1280x720 window, not full screen")
+    p.add_argument("--fullscreen", action="store_true", default=None,
+                   help="full screen (the default, except with --window/--windowed or no display)")
+    p.add_argument("--display", type=int, default=None,
+                   help="full screen on this display: 0 is the first; default the biggest one, "
+                        "so an external monitor wins over a laptop's own screen")
     p.add_argument("--render-scale", type=int, default=None,
                    help="full screen: draw at no more than 320xN by 180xN and let the graphics card "
-                        "enlarge it (default 6; try 3 or 4 if the frame rate is low)")
+                        "enlarge it to the screen (default 4; try 3 if the frame rate is low)")
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--practice", action="store_true", help="with --game: show the practice screen first")
     p.add_argument("--players", type=int, default=1, choices=[1, 2],
@@ -55,11 +61,14 @@ def parse(argv=None):
     p.add_argument("--camera", type=int, default=0, help="webcam index for --input webcam")
     p.add_argument("--device", default=None, help="torch device for the pose model: cpu, mps, cuda")
     a = p.parse_args(argv)
+    explicit_window = a.window is not None or a.windowed
     try:
-        w, h = a.window.lower().split("x")
+        w, h = (a.window or "1280x720").lower().split("x")
         a.window = (int(w), int(h))
     except ValueError:
         p.error("--window must look like 1280x720")
+    if a.fullscreen is None:          # full screen unless a window was asked for, or there is no screen
+        a.fullscreen = not explicit_window and os.environ.get("SDL_VIDEODRIVER") != "dummy"
     if a.replay:
         a.input = "replay"
     if a.kiosk:
