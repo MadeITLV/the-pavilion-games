@@ -238,6 +238,26 @@ def test_bot_plays_every_game_without_a_crash():
         assert rnd.ticks > 600 or res is not None, s.id
         still, _ = bot.play(s, seed=2, seconds=8.0, still=True)     # nobody moving must not crash
         assert not still.events or s.id, s.id
+    # a taped round plays back to the very same score, in every game
+    import random as _random
+    from rbg import demo
+    from rbg.headless import Round
+    was, demo.MIN_SECONDS = demo.MIN_SECONDS, 0.0
+    try:
+        for s in specs:
+            src = KeyboardSource()
+            rnd = Round(s, seed=5, draw=False, tape=True)
+            res = rnd.run(src, 200.0, on_tick=bot.Bot(s, src, _random.Random(3)))
+            if res is None:
+                continue
+            path = rnd.tape.save(tempfile.mkdtemp(), res)
+            pb = demo.Playback(s, *demo.load(path))
+            while not pb.done:
+                pb.step()
+            assert pb.result is not None and pb.result.score == res.score, \
+                f"{s.id}: the same seed and moves gave {pb.result} instead of {res}"
+    finally:
+        demo.MIN_SECONDS = was
     # the same seed and the same moves give the same round
     a, ra = bot.play(specs[0], seed=3, seconds=15.0, draw=False)
     b, rb = bot.play(specs[0], seed=3, seconds=15.0, draw=False)
@@ -259,3 +279,274 @@ def test_moves_during_hit_stop_are_kept():
     run_app(app, 0.3)
     assert app.game.done == before + 1
     app.close()
+
+
+def _shell_with_player_one():
+    app = make_app()
+    pygame.mouse.get_focused = lambda: False
+    app.source.puppet.mouse_hand = None
+    run_app(app, 0.3)
+    run_app(app, 2.0, [key(pygame.K_u)])
+    run_app(app, 0.3, [key(pygame.K_u, False)])
+    for _ in range(40):
+        if app.state == "menu":
+            break
+        run_app(app, 0.25)
+    assert app.state == "menu" and app.player is not None, app.state
+    return app
+
+
+def test_second_player_joins_plays_and_leaves():
+    from rbg.lock import ACTIVE, LOST, IDLE
+    app = _shell_with_player_one()
+    assert not app.two and app.p2_open
+    run_app(app, 1.0, [key(pygame.K_o)])                 # someone walks up, beside the play area
+    assert app.crowd.count == 1 and app.lock2.state == IDLE
+    run_app(app, 1.0, [key(pygame.K_l)])                 # hands up out there is a cheer, not a join
+    assert app.lock2.state == IDLE
+    run_app(app, 1.2, [key(pygame.K_i)])                 # they step onto the play area, hands still up
+    run_app(app, 1.5)
+    assert app.lock2.state == ACTIVE and app.two, app.lock2.state
+    assert app.player2.slot == 1 and app.player2.guest and app.lock2.track_id != app.lock.track_id
+    run_app(app, 0.7, [key(pygame.K_l, False)])
+    assert app.crowd.count == 0 and app.lock.state == ACTIVE     # a player is not the crowd
+    spec = app.specs[0]
+    assert app.can_two(spec)
+    app.start_game(spec)
+    assert app.state == "play" and app.mode == "2p"
+    game = app.game
+    assert len(game.ctx.players) == 2 and game.ctx.mode == "2p" and len(app.inp.players) == 2
+    assert not app.p2_open
+    while game.wait > 0 or game.call != "LEC":
+        if game.wait <= 0:
+            game.next_call()
+        run_app(app, 0.1)
+    run_app(app, 0.4, [key(pygame.K_F4), key(pygame.K_SPACE)])   # the keys move player two: they jump
+    assert game.scores[1] > 0 and game.scores[0] == 0, game.scores
+    assert app.inp.players[1].present and app.inp.present
+    run_app(app, 0.2, [key(pygame.K_SPACE, False), key(pygame.K_F4)])
+    # player two walks off: the round waits, then ends with what was scored
+    run_app(app, 1.0, [key(pygame.K_o)])
+    assert app.lock2.state == LOST and app.state == "play" and app.lost_lock() is app.lock2
+    left = game.left
+    run_app(app, 2.0)
+    assert game.left == left                                     # paused
+    run_app(app, 9.0)
+    assert app.state == "result" and app.mode == "2p" and app.player2 is None, app.state
+    row = app.store.db.execute("SELECT * FROM rounds").fetchone()
+    detail = json.loads(row["detail"])
+    assert row["mode"] == "2p" and row["name"] is None and detail["scores"][1] > 0
+    assert detail["players"] == [app.player.name, app.player.name]      # two guests
+    app.start_game(spec)
+    assert app.mode == "1p" and len(app.game.ctx.players) == 1 and len(app.inp.players) == 1
+    app.close()
+
+
+def test_two_named_players_share_a_board_and_first_leaving_frees_both():
+    from rbg.lock import ACTIVE, IDLE
+    app = _shell_with_player_one()
+    app.player.name, app.player.guest = "ANNA", False
+    app.player.profile_id = app.store.create_profile("ANNA", app.lock.measures)
+    run_app(app, 0.2, [key(pygame.K_o)])
+    run_app(app, 3.2, [key(pygame.K_i), key(pygame.K_l)])
+    run_app(app, 0.5, [key(pygame.K_l, False)])
+    assert app.two
+    app.start_game(app.specs[0])
+    assert app.mode == "2p"
+    run_app(app, 31.5)
+    assert app.state == "result", app.state
+    rows = app.store.board("paraugs", 1, "2p")
+    assert len(rows) == 1 and rows[0]["name"] == "ANNA+" + app.player2.name
+    assert app.store.board("paraugs", 1, "1p") == []
+    # player one walks out for good: nobody is left registered
+    app.source.puppet.present = False
+    run_app(app, 11.0)
+    assert app.state == "attract" and app.lock.state == IDLE and app.lock2.state == IDLE
+    assert app.player is None and app.player2 is None
+    app.close()
+
+
+def test_direct_game_for_two():
+    import run
+    argv = ["--mute", "--data", tempfile.mkdtemp(), "--games", os.path.join(ROOT, "games"),
+            "--seed", "1", "--game", "paraugs", "--players", "2"]
+    from rbg.app import App
+    app = App(run.parse(argv), KeyboardSource())
+    pygame.mouse.get_focused = lambda: False
+    run_app(app, 1.5)
+    assert app.state == "wait" and app.player is not None      # one body is not enough
+    run_app(app, 2.5, [key(pygame.K_o), key(pygame.K_i)])      # a second body in the zone is
+    assert app.state == "play" and app.mode == "2p", (app.state, app.lock2.state)
+    app.close()
+
+
+def test_best_round_is_taped_and_plays_back_the_same():
+    from rbg import demo
+    from rbg.loader import GameSpec
+    data = tempfile.mkdtemp()
+    app = make_app("paraugs", data=data)
+    pygame.mouse.get_focused = lambda: False
+    run_app(app, 1.0)
+    for i in range(40):                       # jump at every call, crouch now and then
+        run_app(app, 0.1, [key(pygame.K_SPACE)]); run_app(app, 0.3, [key(pygame.K_SPACE, False)])
+        if i % 3 == 0:
+            run_app(app, 0.5, [key(pygame.K_DOWN)]); run_app(app, 0.4, [key(pygame.K_DOWN, False)])
+        if app.state != "play":
+            break
+    while app.state == "play":
+        run_app(app, 0.5)
+    score = app.sv["res"].score
+    assert score > 0
+    path = demo.tape_path(data, "paraugs")
+    assert os.path.exists(path)
+    head, ticks = demo.load(path)
+    assert head["score"] == score and head["seed"] == 1 and len(ticks) > 1500
+    spec = GameSpec(os.path.join(ROOT, "games", "paraugs")); spec.load()
+    pb = demo.Playback(spec, head, ticks)
+    while not pb.done:
+        pb.step()
+    assert pb.result is not None and pb.result.score == score        # the very same round
+    # a worse round does not replace it; an equal or better one does
+    worse = demo.Tape(spec, 1, "1p", app.round_players, [app.lock.base], app.flow, None)
+    for _ in range(600):
+        worse.tick(1 / 60, [[]])
+    from rbg import Result
+    assert worse.save(data, Result(score - 1)) is None
+    assert worse.save(data, Result(score + 1)) == path
+    short = demo.Tape(spec, 1, "1p", app.round_players, [app.lock.base], app.flow, None)
+    short.tick(1 / 60, [[]])
+    assert short.save(data, Result(10 ** 6)) is None                 # too short to show
+    app.close()
+
+    # the reel shows it, inside its own layers
+    with open(path, "wb") as f:
+        pass
+    assert not demo.DemoReel([spec], data).paths() or demo.load(path) is None
+    os.remove(path)
+    reel = demo.DemoReel([spec], data, scale=1, pause=0.1)
+    assert not reel.available() and reel.frame() is None
+    reel.update(0.1)
+    good = demo.Tape(spec, 1, "1p", [app.player], [app.lock.base], app.flow, 55)
+    good.head, good.ticks = dict(head), ticks
+    good.head.pop("score")
+    assert good.save(data, Result(score)) == path
+    assert reel.available()
+    seen = set()
+    for _ in range(60 * 34):
+        reel.update(1 / 60)
+        if reel.play is not None:
+            seen.add(round(reel.progress, 1))
+            assert reel.spec is spec and reel.score_text == spec.format_score(score)
+            assert reel.name is None                                  # a guest's round
+    assert reel.frame().get_size() == (320, 180) and len(seen) > 8
+    assert reel.body() is None or "nose" in reel.body().joints
+    # a tape whose game now refuses it is skipped, not fatal
+    bad = dict(head, rules=99)
+    import gzip
+    with gzip.open(path, "wt", encoding="utf-8") as f:
+        f.write(json.dumps(bad) + "\n")
+    reel2 = demo.DemoReel([spec], data, scale=1)
+    reel2.update(0.1); reel2.update(0.1)
+    assert reel2.play is None and not reel2.available()
+
+
+def test_forgetting_a_profile_deletes_their_tape():
+    from rbg import demo, Result, Player
+    from rbg.flow import Flow
+    from rbg.loader import GameSpec
+    data = tempfile.mkdtemp()
+    s = Store(data)
+    m = dict(height=1.7, shoulder_w=0.4, torso=0.5, leg=0.85, arm=0.6)
+    pid = s.create_profile("ANNA", m)
+    spec = GameSpec(os.path.join(ROOT, "games", "paraugs"))
+    p = Player("ANNA", 0, None, False, pid)
+    p.flow = Flow()
+    t = demo.Tape(spec, 1, "1p", [p], [None], Flow(), None)
+    for _ in range(600):
+        t.tick(1 / 60, [[]])
+    path = t.save(data, Result(5))
+    assert path and os.path.exists(path)
+    s.forget(pid + 1)
+    assert os.path.exists(path)
+    s.forget(pid)
+    assert not os.path.exists(path)
+    s.close()
+
+
+def test_kiosk_lets_an_idle_player_go_and_keeps_a_journal():
+    import run
+    from rbg import journal
+    from rbg.app import App
+    data = tempfile.mkdtemp()
+    argv = ["--mute", "--data", data, "--games", os.path.join(ROOT, "games"), "--seed", "1", "--kiosk"]
+    args = run.parse(argv)
+    assert args.fullscreen
+    app = App(args, KeyboardSource())
+    pygame.mouse.get_focused = lambda: False
+    app.source.puppet.mouse_hand = None
+    run_app(app, 0.3)
+    run_app(app, 2.0, [key(pygame.K_u)])
+    run_app(app, 3.0, [key(pygame.K_u, False)])
+    assert app.state == "menu", app.state
+    run_app(app, 60.0)
+    assert app.state == "menu" and app.running
+    run_app(app, 20.0)
+    assert app.state == "attract" and app.player is None        # let go after standing idle
+    run_app(app, 0.2, [key(pygame.K_ESCAPE)])
+    assert app.running                                           # Esc does not close a kiosk
+    q = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_q, mod=pygame.KMOD_CTRL, unicode="")
+    run_app(app, 0.1, [q])
+    assert not app.running
+    app.close()
+    kinds = [ln["e"] for ln in journal.read(data)]
+    assert kinds[0] == "start" and kinds[-1] == "stop", kinds
+    for k in ("registered", "idle_out", "released"):
+        assert k in kinds, kinds
+
+    # the restart loop: a crash is logged and the shell comes back
+    calls = []
+
+    class Boom:
+        def __init__(self, a, s):
+            calls.append(1)
+            self.journal = journal.Journal(data)
+            self.store = type("S", (), {"close": lambda self: None})()
+
+        def run(self):
+            if len(calls) < 3:
+                raise RuntimeError("boom")
+
+    assert run.run_kiosk(Boom, args, None, pause_s=0.0) == 0 and len(calls) == 3
+    assert open(os.path.join(data, "crash.log")).read().count("RuntimeError: boom") == 2
+    calls.clear()
+
+    class Always(Boom):
+        def run(self):
+            raise RuntimeError("always")
+
+    assert run.run_kiosk(Always, args, None, max_restarts=2, pause_s=0.0) == 1 and len(calls) == 3
+
+
+def test_stats_tool_reads_the_journal():
+    import importlib.util
+    from rbg import journal
+    data = tempfile.mkdtemp()
+    app = make_app("paraugs", data=data)
+    pygame.mouse.get_focused = lambda: False
+    run_app(app, 33.0)
+    assert app.state == "result"
+    app.start_game(app.direct)
+    run_app(app, 2.0)
+    app.source.puppet.present = False                  # walks off mid-round
+    run_app(app, 12.0)
+    app.close()
+    spec = importlib.util.spec_from_file_location("stats_tool", os.path.join(ENGINE, "tools", "stats.py"))
+    tool = importlib.util.module_from_spec(spec); spec.loader.exec_module(tool)
+    s = tool.summarize(journal.read(data))
+    g = s["games"]["paraugs"]
+    assert g["started"] == 2 and g["ended"] == 2 and g["early"] == 1, g
+    assert len(s["visits"]) == 1 and s["per_visit"] == [2]
+    lines = []
+    tool.report(s, lines.append)
+    assert any("paraugs" in ln and "50%" in ln for ln in lines), lines
+    assert tool.main(["--data", data]) == 0 and tool.main(["--data", tempfile.mkdtemp()]) == 0

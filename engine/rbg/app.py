@@ -10,12 +10,14 @@ import pygame
 from . import font, ui
 from .contract import Context, Player, Result
 from .crowd import Crowd
+from .demo import DemoReel, Tape
+from .journal import Journal
 from .flow import Flow, start_level
 from .frames import LO_W, LO_H
 from .inputs import PlayerInput
 from .juice import FX
 from .loader import discover, GameError
-from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, in_zone, join_pose
+from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, ZONE2_HALF_WIDTH, in_zone, join_pose
 from .palette import pal
 from .render import G
 from .sound import Sound
@@ -147,6 +149,27 @@ class App:
                 raise SystemExit(f"game {args.game!r} not found or failed to load "
                                  f"(loaded: {[s.id for s in every]})")
         self.lock = PlayerLock(0, auto=bool(self.direct))
+        # the second player: joins with the same pose once the first is in, between rounds
+        self.want_two = bool(self.direct) and getattr(args, "players", 1) == 2
+        self.lock2 = PlayerLock(1, auto=self.want_two, x_min=-ZONE2_HALF_WIDTH, x_max=ZONE2_HALF_WIDTH)
+        self.locks = [self.lock, self.lock2]
+        self.player2 = None
+        self.mode = "1p"                 # "2p" while a two-player round is on (and on its result)
+        # installation: tapes of the best rounds, a journal, and a watchdog for --kiosk
+        self.tape = None
+        self.reel = DemoReel(self.specs, args.data, scale=min(2, self.g.scale))
+        self.journal = Journal(args.data, enabled=not getattr(args, "no_journal", False))
+        self.kiosk = bool(getattr(args, "kiosk", False))
+        self.turn_rounds = getattr(args, "turn_rounds", 3)
+        self.rounds_this_visit = 0
+        self.idle_t = 0.0
+        self._idle = (None, 0.0, 0.0)
+        if self.kiosk:
+            pygame.mouse.set_visible(False)
+        self.journal.write("start", input=source.name, kiosk=self.kiosk,
+                           games=[s.id for s in self.specs])
+        self.inp2 = None
+        self.frames2 = []
         self.ptr_inp = PlayerInput({})
         self.crowd = Crowd()
         self.recorder = None
@@ -204,6 +227,8 @@ class App:
     def close(self):
         if self.recorder:
             self.recorder.close()
+        self.journal.write("stop")
+        self.journal.close()
         self.store.close()          # scores first: closing a camera library can crash
         self.source.close()
         pygame.quit()
@@ -219,6 +244,9 @@ class App:
             elif e.type == pygame.KEYDOWN:
                 if e.key == pygame.K_ESCAPE:
                     self.on_escape()
+                    continue
+                if e.key == pygame.K_q and e.mod & pygame.KMOD_CTRL:
+                    self.running = False          # the way out of --kiosk
                     continue
                 if e.key == pygame.K_F1:
                     self.overlay = not self.overlay
@@ -238,17 +266,21 @@ class App:
             self.source.handle_event(e)
         if pygame.mouse.get_focused():
             self.source.set_mouse(*self.g.window_to_lo(self.window, pygame.mouse.get_pos()))
-        frames = []
+        frames, frames2 = [], []
         self.source.hint(self.lock.state)
         for bf in self.source.poll(self.now):
             self.last_bodies = bf
             if self.recorder:
                 self.recorder.write(bf)
-            pf = self.lock.update(bf)
+            l1, l2 = self.lock, self.lock2
+            pf = l1.update(bf, taken=() if l2.state == IDLE else (l2.track_id,))
             if pf is not None:
                 frames.append(pf)
                 self.last_body = pf.body
-            self.crowd.feed(bf, () if self.lock.state in (IDLE, ENROLLING) else (self.lock.track_id,))
+            pf2 = l2.update(bf, taken=() if l1.state == IDLE else (l1.track_id,), open=self.p2_open)
+            if pf2 is not None:
+                frames2.append(pf2)
+            self.crowd.feed(bf, [l.track_id for l in self.round_locks() if l.state in (ACTIVE, LOST)])
         self.crowd.tick(dt)
         lock_events, self.lock.events = self.lock.events, []
         for ev in lock_events:
@@ -257,8 +289,17 @@ class App:
                 self.on_registered()
             elif ev == "released":
                 self.on_released()
+        lock_events, self.lock2.events = self.lock2.events, []
+        for ev in lock_events:
+            self.mark(ev, slot=1)
+            if ev == "registered":
+                self.on_registered2()
+            elif ev == "released":
+                self.on_released2()
         self.ptr_inp.tick(dt, frames)
-        self.frames = frames
+        self.frames, self.frames2 = frames, frames2
+        if self.kiosk:
+            self.watchdog(dt)
         self.g.begin()
         getattr(self, "do_" + self.state)(dt)
         if self.state not in ("play",):
@@ -276,11 +317,46 @@ class App:
         self.g.present(self.window)
 
     def mark(self, kind, **data):
-        """A note in the --record file, for the tuning tools."""
+        """Something happened: a line in the journal, and in the --record file."""
+        self.journal.write(kind, **data)
         if self.recorder:
             self.recorder.mark(kind, **data)
 
+    # ---- installation ---------------------------------------------------------
+    IDLE_OUT = 75.0          # seconds a registered player may do nothing in the menus
+    ERROR_OUT = 8.0          # seconds an error screen stays up
+    ROUND_MAX = 900.0        # seconds: no round is this long, so the game is stuck
+
+    def watchdog(self, dt):
+        """--kiosk: nothing may leave the cabinet stuck with nobody there to press a key."""
+        if self.state == "error" and self.state_t > self.ERROR_OUT and not self.direct:
+            self.go("menu")
+        if self.state == "play" and self.round_t > self.ROUND_MAX:
+            self.mark("stuck", game=self.spec.id)
+            self.game = None
+            self.go("menu")
+        p = self.ptr_inp.pointer()
+        state, x, y = self._idle
+        busy = self.state in ("attract", "wait", "play", "practice") or self.state != state \
+            or (p.tracked and abs(p.x - x) + abs(p.y - y) > 12)
+        if busy:
+            self._idle, self.idle_t = (self.state, p.x, p.y), 0.0
+            return
+        self.idle_t += dt
+        if self.idle_t > self.IDLE_OUT:
+            self.idle_t = 0.0
+            self.mark("idle_out", state=self.state)
+            self.lock.release()
+
+    @property
+    def turn_over(self):
+        """True when this player has had their rounds and somebody else is waiting.
+        The result screen may then ask them to make room."""
+        return self.rounds_this_visit >= self.turn_rounds and self.crowd.count > 0
+
     def on_escape(self):
+        if self.kiosk and (self.direct or self.state == "attract"):
+            return                          # Ctrl+Q leaves a kiosk
         if self.direct or self.state == "attract":
             self.running = False
         elif self.state in ("play", "practice", "result", "name", "forget", "error"):
@@ -292,9 +368,11 @@ class App:
     # ---- player comes and goes -----------------------------------------
     def on_registered(self):
         self.practiced = set()
+        self.rounds_this_visit = 0
         if self.direct:
             self.player = Player(T["guest"], 0, None, True, None)
-            self.start_game(self.direct, practice=self.args.practice)
+            if not self.want_two or self.two:
+                self.start_game(self.direct, practice=self.args.practice)
             return
         m = self.lock.measures
         matches = self.store.match(m, self.lock.color)
@@ -310,6 +388,72 @@ class App:
         else:
             self.go("who", rows=[r for r, _ in matches])
 
+    # ---- the second player ---------------------------------------------------
+    @property
+    def p2_open(self):
+        """True while a second person may join: the first is in and no round is on."""
+        if self.direct:
+            return self.want_two and self.lock.state == ACTIVE and self.state == "wait"
+        return self.lock.state == ACTIVE and self.state not in ("play", "practice", "attract", "name")
+
+    @property
+    def two(self):
+        """True when two registered players stand ready."""
+        return self.player2 is not None and self.lock2.state in (ACTIVE, LOST)
+
+    def can_two(self, spec):
+        """Would this game start as a two-player round right now?"""
+        return self.two and 2 in spec.players
+
+    def round_locks(self):
+        """The locks of the players in the current round (both between rounds)."""
+        if self.state in ("play", "practice") and self.mode == "1p":
+            return [self.lock]
+        return self.locks
+
+    def lost_lock(self):
+        """The lock of a player the round is waiting for, or None."""
+        return next((l for l in self.round_locks() if l.state == LOST), None)
+
+    def player_color(self, slot):
+        return pal.amber if slot == 0 else pal.lite(pal.tram, 0.35)
+
+    def on_registered2(self):
+        m, col = self.lock2.measures, self.lock2.color
+        taken = self.player.profile_id if self.player else None
+        matches = [(r, d) for r, d in self.store.match(m, col) if r["id"] != taken]
+        sure = matches and (len(matches) == 1 or (matches[0][1] < 0.6 and matches[1][1] > matches[0][1] * 1.6))
+        if sure and not self.direct:
+            row = matches[0][0]
+            self.store.seen(row["id"], m, col)
+            self.player2 = Player(row["name"], 1, None, False, row["id"])
+        else:
+            self.player2 = Player(T["guest"], 1, None, True, None)
+        self.player2.height = m["height"]
+        self.sound.play("coin")
+        self.ufx.ring(LO_W * 0.75, 80, 6, 50, self.player_color(1), 0.5, 2)
+        if self.direct and self.state == "wait" and self.player is not None:
+            self.start_game(self.direct, practice=self.args.practice)
+
+    def on_released2(self):
+        self.player2 = None
+        if self.state == "play" and self.mode == "2p":
+            # the round was for two: end it, keeping what the game wants kept
+            res = None
+            if self.game is not None:
+                try:
+                    res = self.game.abort()
+                except Exception:
+                    traceback.print_exc()
+            self.game = None
+            self.tape = None
+            if isinstance(res, Result):
+                self.finish(res, early=True)
+            elif self.direct:
+                self.lock.release()
+            else:
+                self.go("menu")
+
     def accept_profile(self, row_id, name):
         self.store.seen(row_id, self.lock.measures, self.lock.color)
         self.player = Player(name, 0, None, False, row_id)
@@ -322,9 +466,16 @@ class App:
                 traceback.print_exc()
                 res = None
             if isinstance(res, Result):
-                self.save_round(res)
+                self.save_round(res, early=True)
+            else:
+                self.mark("dropped", game=self.spec.id, t_round=round(self.round_t, 2))
         self.game = None
+        self.tape = None
         self.player = None
+        self.lock2.release()             # the second player cannot stay without the first
+        self.lock2.events.clear()
+        self.player2 = None
+        self.mode = "1p"
         if self.direct:
             self.go("wait")
         else:
@@ -666,11 +817,15 @@ class App:
     # ---- practice and play -------------------------------------------------
     def start_game(self, spec, practice=False):
         self.spec = spec
+        self.mode = "2p" if self.can_two(spec) else "1p"
         try:
             self.inp = PlayerInput(spec.actions())
+            self.inp2 = PlayerInput(spec.actions(), slot=1) if self.mode == "2p" else None
         except GameError as e:
             self.fail(str(e))
             return
+        if self.inp2 is not None:
+            self.inp.players = self.inp2.players = [self.inp, self.inp2]
         if practice and spec.practice and spec.id not in self.practiced:
             self.go("practice", i=0, done_t=None)
         else:
@@ -680,17 +835,27 @@ class App:
         spec = self.spec
         self.practiced.add(spec.id)
         seed = self.args.seed if self.args.seed is not None else random.randrange(1 << 30)
-        self.player.best = self.store.personal_best(self.player.profile_id, spec.id, spec.rules)
-        m = self.lock.measures
-        self.player.height = m["height"] if m else None
-        flow = Flow(start_level(self.store.skill(self.player.profile_id, spec.id, spec.rules),
-                                self.player.height))
-        ctx = Context(spec, [self.player], self.store.record(spec.id, spec.rules),
-                      seed, random.Random(seed), self.sound, flow=flow)
+        if self.mode == "2p" and not self.can_two(spec):       # the second player left meanwhile
+            self.mode, self.inp2 = "1p", None
+            self.inp.players = [self.inp]
+        mode = self.mode
+        players = [self.player] + ([self.player2] if mode == "2p" else [])
+        for p, lock in zip(players, self.locks):
+            p.best = self.store.personal_best(p.profile_id, spec.id, spec.rules, mode)
+            p.height = lock.measures["height"] if lock.measures else None
+            p.flow = Flow(start_level(self.store.skill(p.profile_id, spec.id, spec.rules), p.height))
+        # one player: their own dial. Two: a shared one that starts with the gentler of the two
+        flow = players[0].flow if mode == "1p" else Flow(min(p.flow.level for p in players))
+        ctx = Context(spec, players, self.store.record(spec.id, spec.rules, mode),
+                      seed, random.Random(seed), self.sound, mode=mode, flow=flow)
         self.flow = flow
-        self.inp.reset()
-        self.inp.crowd = self.crowd
-        self.mark("round", game=spec.id, seed=seed, flow=round(flow.level, 3))
+        self.round_players = players
+        self.tape = Tape(spec, seed, mode, players, [l.base for l in self.locks], flow, ctx.record)
+        for inp in self.inp.players:
+            inp.reset()
+            inp.crowd = self.crowd
+        self.held_frames2 = []
+        self.mark("round", game=spec.id, seed=seed, flow=round(flow.level, 3), mode=mode)
         self.round_seed = seed
         self.round_t = 0.0
         try:
@@ -781,18 +946,24 @@ class App:
 
     def do_play(self, dt):
         g = self.g
-        paused = self.lock.state != ACTIVE and self.spec.on_lost == "pause"
+        paused = self.spec.on_lost == "pause" and any(l.state != ACTIVE for l in self.round_locks())
         res = None
         fx = self.fx
         try:
             if not paused:
                 self.round_t += dt
+                if self.tape is not None:
+                    self.tape.tick(dt, [self.frames, self.frames2] if self.inp2 else [self.frames],
+                                   self.crowd)
                 fx.update(dt)
                 if fx.frozen:                # hit-stop: the game holds still for a beat,
                     self.held_frames += self.frames      # and no move made meanwhile is lost
+                    self.held_frames2 += self.frames2
                 else:
                     self.inp.tick(dt, self.held_frames + self.frames)
-                    self.held_frames = []
+                    if self.inp2 is not None:
+                        self.inp2.tick(dt, self.held_frames2 + self.frames2)
+                    self.held_frames, self.held_frames2 = [], []
                     res = self.game.update(dt, self.inp)
             self.game.draw(g)
             fx.draw(g)
@@ -811,7 +982,7 @@ class App:
     def draw_pause(self):
         """The player is out of view: freeze, show where to stand and how long is left."""
         g, k = self.g, self.g.scale
-        away = self.lock.away
+        away = max(l.away for l in self.round_locks())
         left = max(0, int(RELEASE - away + 0.99))
         pygame.draw.rect(g.hd, (20, 14, 22, 190), g.hd.get_rect())
         g.text(T["pause"], LO_W / 2, 14, pal.amber, scale=3, align="center", layer="hd")
@@ -835,21 +1006,40 @@ class App:
         ui.ring(g.hd, c, 16 * k, max(0.0, 1.0 - away / RELEASE), pal.amber, max(2, k), back=(*pal.balsam, 220))
         g.text(str(left), LO_W - 40, 99, pal.plaster, scale=2, align="center", layer="hd")
 
-    def save_round(self, res):
+    def save_round(self, res, early=False):
         spec, p = self.spec, self.player
         flow = getattr(self, "flow", None)
-        if flow is not None and flow.used:
-            self.store.set_skill(p.profile_id, spec.id, spec.rules, flow.level)
+        players = getattr(self, "round_players", None) or [p]
+        for q in players:                    # a player's own dial if the game used it, else the round's
+            own = q.flow if q.flow is not None and q.flow.used else flow
+            if own is not None and own.used:
+                self.store.set_skill(q.profile_id, spec.id, spec.rules, own.level)
         self.mark("result", game=spec.id, score=int(res.score), t_round=round(self.round_t, 2),
+                  mode=self.mode, guest=p.guest, child=p.child, crowd=self.crowd.count,
+                  early=early,
                   **({"flow": round(flow.level, 3)} if flow is not None and flow.used else {}))
+        name, detail = None if p.guest else p.name, res.detail
+        if self.mode == "2p":
+            # a pair is on the two-player board if at least one of them has a name
+            if any(not q.guest for q in players):
+                name = "+".join(q.name for q in players)
+            detail = dict(res.detail or {}, players=[q.name for q in players],
+                          **({"scores": [int(s) for s in res.scores]} if res.scores else {}))
         return self.store.add_round(
-            spec.id, spec.rules, "1p", int(res.score), p.profile_id,
-            None if p.guest else p.name, res.detail, res.title, self.round_t, self.round_seed)
+            spec.id, spec.rules, self.mode, int(res.score), p.profile_id,
+            name, detail, res.title, self.round_t, self.round_seed)
 
-    def finish(self, res):
+    def finish(self, res, early=False):
         spec = self.spec
-        old = self.store.record(spec.id, spec.rules)
-        rid = self.save_round(res)
+        old = self.store.record(spec.id, spec.rules, self.mode)
+        rid = self.save_round(res, early)
+        self.rounds_this_visit += 1
+        if self.tape is not None:
+            try:
+                self.tape.save(self.args.data, res)
+            except OSError as e:
+                print("demo tape not saved:", e, file=sys.stderr)
+            self.tape = None
         self.game = None
         new_record = old is None or int(res.score) > old
         self.sound.play("fanfare" if new_record else "coin")
@@ -888,7 +1078,7 @@ class App:
             g.text(T["name_hint"], 10, 106, pal.concrete)
         pygame.draw.rect(g.lo, pal.dark(pal.daugava, 0.3), (186, 28, 132, 112))
         g.text(T["records"], 252, 31, pal.amber, align="center")
-        rows = self.store.board(spec.id, spec.rules, "1p", 8)
+        rows = self.store.board(spec.id, spec.rules, self.mode, 8)
         for i, r in enumerate(rows):
             c = pal.amber if r["id"] == self.sv["rid"] else pal.plaster
             g.text(f"{i + 1}.{r['name']}", 190, 44 + i * 12, c)
@@ -1060,8 +1250,11 @@ class App:
         for b in sorted(bodies, key=lambda b: (b.track_id == locked, depth(b))):    # player on top
             if len(b.joints) < 4:
                 continue
+            l2 = self.lock2
             if b.track_id == locked:
                 col = pal.verdigris if self.lock.state == ENROLLING else pal.amber
+            elif l2.state != IDLE and b.track_id == l2.track_id:
+                col = pal.verdigris if l2.state == ENROLLING else self.player_color(1)
             else:
                 col = pal.concrete
             s, p = self.ghost_points(b)

@@ -3,6 +3,52 @@
 Newest first. Each entry says what changed and why. The contract itself is in
 `engine/README.md`.
 
+## 2026-11-21, contract version 3: two players, and a cabinet that looks after itself
+
+Additions only, again. A game with `players = [1]` is untouched.
+
+**Two players** (`lock.py`, `app.py`, `contract.py`, `inputs.py`): a second `PlayerLock`
+(`app.lock2`, `app.locks`), a second `PlayerInput` (`inp.players[1]`), `ctx.mode`,
+`Result.scores`, a separate two-player board (`mode = "2p"` in the score file).
+Why: the most fun at a cabinet is had by two people next to each other, and until now a
+friend could only watch. A second person joins with the same hands-up pose once the
+first is in and no round is on. Each lock is told which body the other holds, so the
+two can never swap. Only games that say `players = [1, 2]` start for two; in the
+others the second person counts as crowd.
+- If either player is lost the round pauses; if the second leaves for good the round
+  ends through `abort()`; if the first leaves for good both slots are freed.
+- `games/paraugs` now plays for one or two and also uses `ctx.flow` and `inp.crowd`, so
+  it is the worked example for all three.
+- For the shell screens: `app.two`, `app.p2_open`, `app.can_two(spec)`, `app.player2`,
+  `app.lost_lock()`, `app.player_color(slot)`. The join prompts and the two-player
+  result layout are drawn by the menus thread.
+- Keyboard: O brings a second puppet, I steps it onto the play area, L holds its hands
+  up (join), F4 hands it the keys. `--game X --players 2` waits for two bodies.
+
+**Demo tapes** (`engine/rbg/demo.py`): the engine tapes every round (seed plus the
+player's skeleton per tick) and keeps the best one per game in `data/demos/`.
+`DemoReel` plays the tapes back through the real game code.
+Why: an attract screen that shows a real visitor's best round teaches the game and
+invites a challenge better than a still cover. It needs no video: a game is a pure
+function of seed and moves. A test now replays a taped round of every game and fails
+if the score differs, which also guards that games stay deterministic.
+Numbers are stored exactly; rounding to millimetres was enough to change a round.
+Tapes hold no pictures, and forgetting a profile deletes its tape.
+
+**Installation mode** (`--kiosk`, `run.py`, `App.watchdog`): full screen, no pointer,
+Ctrl+Q instead of Esc, idle players let go after 75 s, error screens that close
+themselves, stuck rounds ended, and a restart loop that logs a crash to
+`data/crash.log` and starts the shell again.
+Why: a cabinet in a pavilion has nobody to press a key when something hangs.
+
+**Journal and statistics** (`engine/rbg/journal.py`, `engine/tools/stats.py`): one line
+per event in `data/log/`, and a tool that turns them into rounds per game, round and
+visit length, share of rounds left early, children, two-player rounds, crowd size and
+rounds per hour.
+Why: to see which games people choose and which they walk away from, and tune those.
+
+Tests: `uv run pytest engine/tests` (44 tests).
+
 ## 2026-11-21, contract version 2: more to do with a body, and with the people around it
 
 Everything here is an addition. No version 1 game needs a change.

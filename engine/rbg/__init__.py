@@ -6,5 +6,5 @@ from .inputs import Event
 from .flow import Flow
 from .crowd import Crowd, Bystander
 
-CONTRACT_VERSION = 2
+CONTRACT_VERSION = 3
 __all__ = ["Game", "Result", "Player", "Context", "Move", "Event", "Flow", "Crowd", "Bystander", "pal", "CONTRACT_VERSION"]

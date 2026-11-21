@@ -1,6 +1,6 @@
 id = "paraugs"
 title = "Paraugs"
-players = [1]
+players = [1, 2]
 rules = 1
 on_lost = "pause"
 hidden = true                   # example only: runs with --game, stays out of the menu

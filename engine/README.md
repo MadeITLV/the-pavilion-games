@@ -5,8 +5,8 @@ This folder is the shared engine for all six games. It is owned by the thread
 anything under `engine/`. If you need something the contract lacks, message that
 thread.
 
-Contract version: **2** (2026-11-21). Version 2 only adds things (new moves, `ctx.flow`,
-`inp.crowd`, the tools); every version 1 game runs unchanged. What changed and why is
+Contract version: **3** (2026-11-21). Versions 2 and 3 only add things (new moves,
+`ctx.flow`, `inp.crowd`, two players, the tools); every version 1 game runs unchanged. What changed and why is
 logged in `engine/CHANGES.md`.
 
 ## 1. Language and libraries
@@ -51,7 +51,7 @@ The folder is loaded as a Python package, so inside it use **relative imports**:
 id = "tirgus-cirtiens"          # same as the folder name
 title = "Tirgus cirtiens"       # Latvian, shown in the menu
 cover = "../../covers/tirgus-cirtiens.png"   # path relative to the game folder
-players = [1]                   # [1] or [1, 2]. Engine v1 runs one player only
+players = [1]                   # [1], or [1, 2] for a game that two can play at once
 rules = 1                       # raise when scoring changes; old boards are archived
 on_lost = "pause"               # "pause" (default) or "continue"
 practice = ["CIRTIENS", "SPERIENS"]   # actions the player tries once before a round; [] to skip
@@ -230,6 +230,43 @@ Two layers. Draw the 8-bit world on `g.lo` and the detailed sprites with `g.spri
 | `g.shake(dx, dy)` | offsets both layers for this frame |
 | `g.nudge(dx, dy)` | adds to this frame's offset (what `ctx.fx` uses) |
 
+### Two players
+
+Put `players = [1, 2]` in `game.toml` and the game may be started for two. A second
+person joins like the first, with both hands up, any time the first is in and no round
+is on. If two are registered when your game starts, the round is for two; otherwise
+it is the one-player round it always was. A game with `players = [1]` is never
+started for two (the second person then counts as crowd and can cheer).
+
+```python
+def start(self, ctx):
+    self.n = len(ctx.players)          # 1 or 2; ctx.mode is "1p" or "2p"
+    self.scores = [0] * self.n
+
+def update(self, dt, inp):
+    for i, p in enumerate(inp.players):          # the same code for one or two
+        if p.fired("LEC"):
+            self.scores[i] += 10
+    ...
+    return Result(sum(self.scores), scores=self.scores)
+```
+
+- `inp` is still player one; `inp.players[1]` is player two, with every method `inp` has
+  (their own actions, pointers, `frame`). `p.slot` is 0 or 1, `p.present` is True while
+  that player's body is in view.
+- `ctx.players[1]` is the second player (`.name`, `.best`, `.height`, `.child`, and
+  `.flow`, their own dial if you want a handicap; `ctx.flow` is one dial for the round).
+- `Result.score` is the pair's score and goes on a separate two-player board. Give
+  `scores=[first, second]` as well and the result screen can name a winner.
+- Draw player one in amber and player two in light blue (`g.pal.lite(g.pal.tram)`), the
+  colours of their see-through figures.
+- If either player is lost the round pauses. If player two leaves for good, `abort()` is
+  called and its Result (if any) ends the round.
+- The two bodies stand side by side, each with their own standing spot: `lane`, `step`
+  and the hand pointers are measured from where each one registered.
+- Try it: `uv run engine/run.py --game paraugs --players 2`, then O and I to bring the
+  second puppet in. `games/paraugs` is the worked example.
+
 ### Difficulty that follows the player: `ctx.flow`
 
 A dial from 0 (as gentle as your game gets) to 1 (as hard as it gets). Tell it what
@@ -363,6 +400,9 @@ uv run engine/tools/session.py play  s.jsonl --game uz-kortockam   # play a roun
   parameter in `controls.toml`. Bumps while standing still that clear it: raise it.
 - A `--record` file now also holds marks (a player registered, a round began with its
   seed, the result). `info` lists them. Playback skips them.
+- `uv run engine/tools/stats.py` reads the play journal (`data/log/`, one line per event,
+  no pictures and no skeletons) and prints which games are played, how long a round and a
+  visit last, how many rounds end early and how busy each hour is. `--days 7` for a week.
 - `rbg.headless.Round` runs one round with no window, for a game's own tests:
   `Round(spec, seed=3).run(source, seconds=120)` returns the Result.
 
@@ -392,15 +432,45 @@ you see with the keyboard is what the camera path will do.
 | H / Y (hold) | stretches the right / left hand high | reach |
 | W / S | steps toward the camera / back | step |
 | , / . (hold) | hands on a wheel, turned left / right | steer |
-| O | a bystander walks in beside the play area, or leaves | crowd |
+| O | a second person walks in beside the play area, or leaves | crowd |
 | L (hold) / J | the bystander cheers with both hands up / jumps | crowd |
+| I | the second person steps onto the play area (hold L there to join as player two), or back out | two players |
+| F4 | the keys and the mouse move the second puppet instead of the first | two players |
 | P | steps out of view / back | lost player, pause |
 | Enter / Esc | confirm / back in the shell; Esc leaves a game | |
 | F1 | tuning overlay: skeleton and every bound action | |
 | F2 | camera debugging view: colour and depth picture, skeletons, frame rate, errors | |
 | F3 | see-through figures of the people in view: menu screens only, games too, off | |
 
-## 8. Camera input (first runs on real hardware under way)
+## 8. Running as an installation
+
+```
+uv run engine/run.py --kiosk --input realsense
+```
+
+`--kiosk` is for a cabinet nobody attends:
+
+- Full screen, no mouse pointer. Esc does not quit; **Ctrl+Q** does.
+- A registered player who does nothing in the menus for 75 seconds is let go, so the
+  attract screen comes back for the next visitor. An error screen closes itself after
+  8 seconds. A round that runs 15 minutes is taken to be stuck and ended.
+- If the program crashes, the error goes to `data/crash.log` and the shell starts again
+  with the same camera. Five crashes in ten minutes and it stops.
+- `--turn-rounds 3`: after three rounds, when somebody is waiting, `app.turn_over` is
+  true and the result screen may ask the player to make room.
+
+With or without `--kiosk`:
+
+- **Demo tapes.** The best round of each game is kept in `data/demos/` (seed and skeleton
+  numbers, no pictures) and can be played back exactly, because a game is a pure function
+  of its seed and its player's moves. `app.reel` (`rbg.demo.DemoReel`) plays them one after
+  another on its own layers; the attract screen shows `app.reel.frame()`. Forgetting a
+  profile deletes that person's tape. For this to work a game must take all its
+  randomness from `ctx.rng` and all its time from `dt`; the tests check every game.
+- **The journal.** `data/log/YYYY-MM-DD.jsonl`, read with `engine/tools/stats.py`.
+  `--no-journal` turns it off.
+
+## 9. Camera input (first runs on real hardware under way)
 
 ```
 uv sync --extra realsense                # or --extra camera for webcam only
@@ -416,7 +486,7 @@ sudo .venv/bin/python engine/run.py --input realsense   # RealSense colour + dep
 - Mount the camera level at about chest height. The player stands 1.4 to 3.8 m away, within 0.9 m of the centre line.
 - `--record session.jsonl` saves what the camera saw (skeleton numbers only, no pictures); `--replay session.jsonl` plays it back.
 
-## 9. What the engine does for you
+## 10. What the engine does for you
 
 - Registration, recognition, the menu, practice, pause on a lost player, the result screen, name entry and the boards.
 - Saving the score. A game never writes files.

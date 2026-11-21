@@ -14,6 +14,7 @@ class Result:
     score: int
     detail: dict = field(default_factory=dict)
     title: str | None = None
+    scores: list | None = None          # two players: each one's own score, [first, second]
 
 
 @dataclass
@@ -24,6 +25,7 @@ class Player:
     guest: bool = True
     profile_id: int | None = None
     height: float | None = None         # metres, measured when they joined
+    flow: object = None                 # this player's own difficulty dial (rbg.Flow)
 
     @property
     def child(self):

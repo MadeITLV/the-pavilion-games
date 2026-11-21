@@ -59,13 +59,14 @@ class Round:
         res = r.run(source, seconds=120)        # a Result, or None if time ran out
     """
 
-    def __init__(self, spec, seed=1, player=None, flow=None, draw=True, scale=1):
+    def __init__(self, spec, seed=1, player=None, flow=None, draw=True, scale=1, tape=False):
         self.pygame = headless_display()
         self.spec = spec
         self.seed = seed
         self.sound = NoSound()
         self.player = player or Player("BOTS", 0, None, True, None)
-        self.flow = flow or Flow()
+        self.flow = self.player.flow = flow or Flow()
+        self.want_tape, self.tape = tape, None
         self.ctx = Context(spec, [self.player], None, seed, random.Random(seed), self.sound,
                            flow=self.flow)
         self.inp = PlayerInput(spec.actions())
@@ -104,6 +105,12 @@ class Round:
         fx = self.ctx.fx
         if not paused and self.result is None:
             self.t += dt
+            if self.want_tape:
+                if self.tape is None:
+                    from .demo import Tape
+                    self.tape = Tape(self.spec, self.seed, "1p", [self.player], [self.lock.base],
+                                     self.flow, None)
+                self.tape.tick(dt, [frames], self.crowd)
             fx.update(dt)
             if fx.frozen:
                 self._held += frames
