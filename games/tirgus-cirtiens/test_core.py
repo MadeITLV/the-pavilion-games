@@ -225,6 +225,19 @@ def test_a_cheering_crowd_gets_a_banana():
     r.start_sale()
     assert not r.cheer()                       # the closing sale is busy enough
 
+def test_two_players_get_more_thrown_at_them():
+    def thrown(players):
+        r = core.Rules(t, rng=random.Random(4), players=players)
+        while r.state == "intro":
+            r.update(1 / 60)
+        n = 0
+        for _ in range(13 * 60):                   # the gentle start: nothing dropped ends the round
+            before = len(r.items)
+            r.update(1 / 60)
+            n += max(0, len(r.items) - before)
+        return n
+    assert thrown(2) > thrown(1) * 1.2
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

@@ -31,9 +31,10 @@ SIDES = {"left": "L", "right": "R"}
 class KanalaPiles(Game):
     def start(self, ctx):
         self.ctx = ctx
-        self.round = Round(ctx.seed)
+        self.n = len(ctx.players)                      # 1, or 2: four hands, one basket
+        self.round = Round(ctx.seed, players=self.n)
         self.round.rng = ctx.rng
-        self.hands = {"L": None, "R": None}
+        self.hands = {h: None for i in range(self.n) for h in rules.hand_names(i)}
         self.fx = ctx.fx
         self.prev_score = 0
         self.last_n = None
@@ -50,19 +51,21 @@ class KanalaPiles(Game):
         r = self.round
         self.life.tick(dt)
         lunges = set()
-        for side, hand in SIDES.items():
-            p = inp.pointer(side)
-            self.hands[hand] = (p.x * U, p.y * U) if p.tracked else None
-        for ev in inp.events:
-            if ev.action == "TVER" and getattr(ev, "kind", "fire") == "fire":
-                hand = SIDES.get(ev.side)
-                if hand is None:                       # no side given: use the hand nearest the event
-                    hand = self._nearest_hand(ev)
-                if hand:
-                    lunges.add(hand)
-        clap = inp.fired("SASIT")
-        if clap:
-            r.clap(clap.x * U if clap.x is not None else rules.W / 2)
+        for i, pl in enumerate(inp.players[:self.n]):
+            names = dict(zip(("left", "right"), rules.hand_names(i)))
+            for side, hand in names.items():
+                p = pl.pointer(side)
+                self.hands[hand] = (p.x * U, p.y * U) if p.tracked else None
+            for ev in pl.events:
+                if ev.action == "TVER" and getattr(ev, "kind", "fire") == "fire":
+                    hand = names.get(ev.side)
+                    if hand is None:                   # no side given: use this player's hand nearest the event
+                        hand = self._nearest_hand(ev, names.values())
+                    if hand:
+                        lunges.add(hand)
+            clap = pl.fired("SASIT")
+            if clap:
+                r.clap(clap.x * U if clap.x is not None else rules.W / 2)
         ready = {h for h in lunges if r.grab.get(h, 1) <= 0 and self.hands.get(h)}
         phase = r.phase
         crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
@@ -74,13 +77,26 @@ class KanalaPiles(Game):
             self._sound(key)
         self._feel(dt, ready, phase)
         if r.done:
-            res = r.result()
-            return Result(res["score"], detail=res["details"])
+            return self._result()
         return None
 
-    def _nearest_hand(self, ev):
+    def _result(self, **more):
+        res = self.round.result()
+        return Result(res["score"], detail=dict(res["details"], **more),
+                      scores=res["details"]["by"] if self.n == 2 else None)
+
+    def abort(self):
+        return self._result(left_early=True)
+
+    def _tint(self, hand):
+        """Player one is amber, player two light blue, as everywhere in the engine."""
+        pal = self.ctx.pal
+        return pal.lite(pal.tram) if rules.owner(hand) else pal.amber
+
+    def _nearest_hand(self, ev, among):
         best, best_d = None, None
-        for hand, pos in self.hands.items():
+        for hand in among:
+            pos = self.hands.get(hand)
             if pos is None:
                 continue
             d = 0.0 if ev.x is None else math.hypot(pos[0] - ev.x * U, pos[1] - ev.y * U)
@@ -233,7 +249,7 @@ class KanalaPiles(Game):
             if pos and r.phase == "SPELE":
                 rect = pygame.Rect(0, 0, rules.GRAB_RX * 2 / U * 0.7, rules.GRAB_RY * 2 / U * 0.5)
                 rect.center = (pos[0] / U, pos[1] / U + 6)
-                pygame.draw.ellipse(g.lo, pal.lite(pal.tram, 0.45), rect, 1)
+                pygame.draw.ellipse(g.lo, self._tint(hand) if self.n == 2 else pal.lite(pal.tram, 0.45), rect, 1)
 
         for s in sorted(r.swimmers, key=lambda s: s.y):
             bob = math.sin(s.age * 5 + s.home_y) * 0.6
@@ -269,7 +285,11 @@ class KanalaPiles(Game):
             grabbing = r.grab[hand] > 0
             name = "roka_tver.png" if grabbing else "roka.png"
             h = 62 if grabbing else 75
-            g.sprite(img(name), pos[0] / U, pos[1] / U - h * 0.18, h=h, flip=(hand == "R"))
+            g.sprite(img(name), pos[0] / U, pos[1] / U - h * 0.18, h=h, flip=hand.startswith("R"))
+            if self.n == 2:                              # a cuff in the player's colour
+                k = g.scale
+                pygame.draw.rect(g.hd, self._tint(hand),
+                                 pygame.Rect((pos[0] / U - 7) * k, (pos[1] / U + h * 0.30) * k, 14 * k, 3 * k))
 
         for key, x, y, age, extra in r.floaters:
             text = ctx.t("float." + key, **extra)
@@ -309,6 +329,10 @@ class KanalaPiles(Game):
             if best is not None:
                 g.text(ctx.t("hud.tavs", n=best), 316, 165, pal.plaster, align="right",
                        shadow=pal.balsam, layer="hd")
+        if self.n == 2 and r.phase != "GATAVS":           # who put how many in the shared basket
+            pygame.draw.rect(g.lo, pal.balsam, (112, 1, 96, 12))
+            g.text(f"1: {r.by[0]}", 118, 3, pal.amber, shadow=pal.balsam, layer="hd")
+            g.text(f"2: {r.by[1]}", 170, 3, pal.lite(pal.tram), shadow=pal.balsam, layer="hd")
         if r.banner and r.phase != "BEIGAS":
             g.text(ctx.t("banner." + r.banner[0]), 160, 44, pal.amber, scale=2, align="center",
                    shadow=pal.balsam, layer="hd")
