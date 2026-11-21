@@ -3,6 +3,15 @@
 What changed on the shell screens (everything between games) and why. Newest first.
 Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
 
+## Round 3: targets and hints
+
+- **Today's best** on the attract carousel ("ŠODIEN: ..."), under the all-time
+  record, when it is someone else: a visitor can't beat the all-time record
+  on their first go, but today's is in reach. `Store.board` takes `since=`.
+- **Menu with nothing pointed at** shows a green figure raising its hand to
+  point, "RĀDI AR ROKU UN TURI" bigger and brighter, and "LAI BEIGTU, AIZEJ
+  PROM" (to stop, just walk away), so nobody hunts for an exit.
+
 ## Round 2: pause, name entry, result
 
 - **Pause** shows an empty spot on the floor with a blinking outline of where
