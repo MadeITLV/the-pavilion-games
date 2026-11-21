@@ -3,6 +3,14 @@
 What changed on the shell screens (everything between games) and why. Newest first.
 Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
 
+## Round 4: a reason for one more go
+
+- **Result screen says how close it was**: "LĪDZ TAVAM LABĀKAJAM: 50" (to
+  your best), "LĪDZ REKORDAM: 550" (to the record), or "TAVS LABĀKAIS!" when a
+  named player beat their own best. A near miss is the strongest pull to press
+  "VĒLREIZ". Lines that would collide with the name tile are left out.
+- **Returning players** see "3. APMEKLĒJUMS" (3rd visit) under their greeting.
+
 ## Round 3: targets and hints
 
 - **Today's best** on the attract carousel ("ŠODIEN: ..."), under the all-time
