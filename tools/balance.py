@@ -127,9 +127,9 @@ def balodis(level, seed):
         ahead = [q for q in g.gates if q.x + q.w > core.PIGEON_X - 8]
         target = (ahead[0].top + ahead[0].wires) / 2 if ahead and ahead[0].x < core.PIGEON_X + 110 else 80.0
         for gl in g.gulls:                                 # a seen gull is flown around
-            if 0 < gl.x - core.PIGEON_X < 110 and abs(gl.y - target) < 20 and rng.random() < ok:
-                room_up = target - (ahead[0].wires if ahead else 10)
-                target += -22 if room_up > 30 and gl.y >= target - 4 else 22
+            if 0 < gl.x - core.PIGEON_X < 130 and decide(gl, ok, rng):
+                up = gl.y - 26 > 20 and (g.y <= gl.y or gl.y > 100)    # go over it, unless the sky is close
+                target = gl.y - 26 if up else gl.y + 26
                 break
         if wait <= 0:
             wobble = rng.uniform(-1, 1) * (1 - ok) * 60
@@ -229,7 +229,7 @@ def sardze(level, seed):
     rng = random.Random(seed * 7 + 7)
     body = {"MIERA": {}, "ROKAS_AUGSA": {"hands_up": 1.0}, "ROKAS_SANOS": {"arms_out": 1.0},
             "TUPIENS": {"squat": 0.8}, "SVERIES_L": {"lean": -0.7}, "SVERIES_R": {"lean": 0.7},
-            "SALUTS": {"salute": 0.9}}
+            "SALUTS": {"salute": 0.9}, "STARKIS": {"one_leg": 1.0}}
     r = rules.Round(seed)
     t, post, will, flinch = 0.0, -1, True, 0.0
     while not r.done and t < LIMIT:
