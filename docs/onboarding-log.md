@@ -3,6 +3,18 @@
 What changed on the shell screens (everything between games) and why. Newest first.
 Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
 
+## Round 10: ten games in the menu
+
+- **Two rows of covers** once there are more than six games (there are ten
+  now): covers stay 40 units wide instead of shrinking to 27, which matters
+  for pointing from 3 m. Below two rows there is room for the title and the
+  record of the cover pointed at; the move figures show only in the one-row menu.
+- **Cover tags**: "HITS!" on today's most played game (3 rounds or more),
+  "JAUNA!" on games nobody has played yet. Counted once when the menu opens
+  (`Store.play_counts`).
+- The "X2" tag now shows only when two players are actually ready; with most
+  games playable by two it was noise otherwise.
+
 ## Round 9: each move twice
 
 - **Practice asks for each move twice.** Once can be luck; twice means the
