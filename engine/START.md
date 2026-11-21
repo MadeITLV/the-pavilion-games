@@ -43,6 +43,17 @@ uv run engine/run.py --input webcam --debug
 `webcam` uses the D435 as an ordinary camera (or the Mac's own) and needs nothing else. Start here.
 Stand 2 to 3 m back with your whole body in view, raise both hands for 1.5 seconds to join.
 
+**Which camera.** `uv run engine/run.py --list-cameras` lists the cameras by number and name. Pick
+one with `--camera 1` or by part of its name, for example the RealSense's colour camera as a plain
+webcam:
+
+```
+uv run engine/run.py --input webcam --camera realsense --debug
+```
+
+Newer macOS hides external USB cameras from OpenCV, so for those the engine reads the camera
+through macOS's own camera interface instead.
+
 **Camera permission on macOS.** The first run asks to use the camera. If it does not ask, or you said no:
 System Settings > Privacy & Security > Camera, switch on your terminal app, quit that app fully and reopen it.
 
