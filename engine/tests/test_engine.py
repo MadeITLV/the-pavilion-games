@@ -811,6 +811,11 @@ def test_full_shell_flow():
     run_app(app, 0.2, [key(pygame.K_SPACE)]); run_app(app, 0.2, [key(pygame.K_SPACE, False)])
     run_app(app, 31)
     assert app.state == "result", app.state
+    for _ in range(60):                  # the round's last frame and its best moment come first
+        if not app.opening:
+            break
+        run_app(app, 0.1)
+    assert not app.opening
     # take a name: point at the tile, then type it
     t = next(t for t in app.dwell.tiles if t.id == "name")
     pup.mouse = t.rect.center

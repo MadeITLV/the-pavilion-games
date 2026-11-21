@@ -109,40 +109,66 @@ def _pixels(s):
     return out
 
 
-def _build(s, color, px, mode):
-    w = max(1, len(s) * CELL_W - 1)
+def _outlined(s):
+    """Font pixels of the string with a one-pixel ring around every stroke, at 1x and
+    moved one pixel right and down so the ring fits: ([ink], [ring])."""
+    ink = {(x + 1, y + 1) for x, y in _pixels(s)}
+    ring = {(x + dx, y + dy) for x, y in ink for dx in (-1, 0, 1) for dy in (-1, 0, 1)} - ink
+    return sorted(ink), sorted(ring)
+
+
+def _build(s, color, px, mode, outline=None):
+    w, h = max(1, len(s) * CELL_W - 1), CELL_H
     color = tuple(color)[:3]
+    if outline is None:
+        layers = [(_pixels(s), color)]
+    else:
+        ink, ring = _outlined(s)
+        w, h = w + 2, h + 2
+        layers = [(ring, tuple(outline)[:3]), (ink, color)]
     if mode == "alpha":
         # raw RGBA bytes, then the same convert_alpha() route that loaded PNG sprites take
-        buf = bytearray(w * CELL_H * 4)
-        for x, y in _pixels(s):
-            o = (y * w + x) * 4
-            buf[o:o + 4] = bytes((*color, 255))
-        small = pygame.image.frombuffer(bytes(buf), (w, CELL_H), "RGBA")
-        surf = pygame.transform.scale(small, (w * px, CELL_H * px)) if px != 1 else small.copy()
+        buf = bytearray(w * h * 4)
+        for pts, c in layers:
+            rgba = bytes((*c, 255))
+            for x, y in pts:
+                o = (y * w + x) * 4
+                buf[o:o + 4] = rgba
+        small = pygame.image.frombuffer(bytes(buf), (w, h), "RGBA")
+        surf = pygame.transform.scale(small, (w * px, h * px)) if px != 1 else small.copy()
         if pygame.display.get_surface() is not None:
             surf = surf.convert_alpha()
         return surf
     # "key": no per-pixel alpha at all, one colour stands for "see through"
-    key = _KEY if color != _KEY else (0, 255, 255)
-    small = pygame.Surface((w, CELL_H))
+    used = {c for _, c in layers}
+    key = next(k for k in (_KEY, (0, 255, 255), (1, 2, 3)) if k not in used)
+    small = pygame.Surface((w, h))
     small.fill(key)
-    for x, y in _pixels(s):
-        small.set_at((x, y), color)
-    surf = pygame.transform.scale(small, (w * px, CELL_H * px)) if px != 1 else small
+    for pts, c in layers:
+        for x, y in pts:
+            small.set_at((x, y), c)
+    surf = pygame.transform.scale(small, (w * px, h * px)) if px != 1 else small
     surf.set_colorkey(key)
     return surf
 
 
-def render(s, color, px):
-    """Surface with the string drawn at px screen pixels per font pixel."""
+CACHE_MAX = 600
+
+
+def render(s, color, px, outline=None):
+    """Surface with the string drawn at px screen pixels per font pixel.
+    outline: a colour for a one-font-pixel ring around the letters, so they read
+    over a photo; the surface is then one font pixel bigger on every side (blit it
+    px up and left of where the plain text would go)."""
     s = normalise(s)
-    key = (s, tuple(color), px, MODE)
+    key = (s, tuple(color), px, MODE, None if outline is None else tuple(outline))
     surf = _cache.get(key)
     if surf is None:
-        if len(_cache) > 600:
-            _cache.clear()
-        surf = _cache[key] = _build(s, color, px, MODE)
+        # drop the oldest few instead of emptying the whole cache: emptying it made
+        # every line on the screen be drawn anew in one frame, a visible hitch
+        while len(_cache) >= CACHE_MAX:
+            del _cache[next(iter(_cache))]
+        surf = _cache[key] = _build(s, color, px, MODE, outline)
     return surf
 
 

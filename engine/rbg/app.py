@@ -101,6 +101,8 @@ T["see_feet"] = "ATKĀP, LAI KAMERA REDZ TAVUS CEĻUS!"
 T["too_near"] = "ATKĀP TĀLĀK NO KAMERAS!"
 T["too_far"] = "NĀC TUVĀK KAMERAI!"
 T["to_middle"] = "NOSTĀJIES PA VIDU!"
+T["over"] = "SPĒLES BEIGAS"
+T["go"] = "AIZIET!"
 for _k, _v in T.items():
     assert not font.unsupported(_v.replace("{name}", "").replace("{s}", "").replace("{n}", "")), _k
 
@@ -284,6 +286,7 @@ class App:
     def go(self, state, **kw):
         if getattr(self, "state", None) == "play" and state != "play":
             self.sound.music_stop()
+            self.sound.music_volume(1.0, now=False)     # a round left while paused: not low ever after
         self.state = state
         self.state_t = 0.0
         self.sv = kw                      # state variables
@@ -415,9 +418,9 @@ class App:
             self.ufx.update(dt)
             self.ufx.draw(self.g)
         if self.ghosts == "always" or (self.ghosts == "menu" and self.state not in ("play", "practice")
-                                       and not self.replaying):
+                                       and not self.opening):
             self.draw_ghosts()
-        if self.state not in ("play", "practice", "attract", "wait") and not self.replaying:
+        if self.state not in ("play", "practice", "attract", "wait") and not self.opening:
             self.draw_pointer()
         if self.overlay:
             self.draw_overlay()
@@ -435,7 +438,8 @@ class App:
     # ---- installation ---------------------------------------------------------
     IDLE_OUT = 75.0          # seconds a registered player may do nothing in the menus
     ERROR_OUT = 8.0          # seconds an error screen stays up
-    ROUND_MAX = 900.0        # seconds: no round is this long, so the game is stuck
+    ROUND_MAX = 1800.0       # seconds: no round is this long, so the game is stuck
+                             # (rounds end only when the player fails, so this is generous)
 
     def watchdog(self, dt):
         """--kiosk: nothing may leave the cabinet stuck with nobody there to press a key."""
@@ -659,7 +663,8 @@ class App:
         if title:
             g.text(title, LO_W / 2, 6, pal.amber, scale=2, align="center", shadow=pal.balsam)
         if self.player and self.state not in ("attract", "wait"):
-            g.text(self.player.name, LO_W - 4, LO_H - 12, pal.concrete, align="right")
+            # top right: the bottom corner is where the BEIGT tile sits
+            g.text(self.player.name, LO_W - 4, 4, pal.concrete, align="right", shadow=pal.balsam)
 
     def board_lines(self, spec, x, y, limit=5, mark=None):
         g = self.g
@@ -798,9 +803,13 @@ class App:
         pygame.draw.rect(g.lo, pal.balsam, rect.inflate(6, 6))
         pygame.draw.rect(g.lo, pal.amber, rect.inflate(4, 4), 1)
         img = reel.frame()
-        if img is not None:
-            g.hd.blit(pygame.transform.scale(img, (rect.w * g.scale, rect.h * g.scale)),
-                      (rect.x * g.scale, rect.y * g.scale))
+        if img is not None:                 # scaled into the same surface every frame
+            size = (rect.w * g.scale, rect.h * g.scale)
+            box = self.__dict__.get("_reel_box")
+            if box is None or box.get_size() != size or box.get_bitsize() != img.get_bitsize():
+                box = self._reel_box = pygame.Surface(size, 0, img)
+            pygame.transform.scale(img, size, box)
+            g.hd.blit(box, (rect.x * g.scale, rect.y * g.scale))
         pygame.draw.rect(g.lo, pal.amber, (rect.x, rect.bottom + 3, round(rect.w * reel.progress), 2))
         who = reel.name or T["guest"]
         g.text(reel.spec.title, LO_W / 2, 136, pal.plaster, align="center", shadow=pal.balsam)
@@ -864,9 +873,9 @@ class App:
 
     def do_wait(self, dt):
         self.backdrop(self.direct.title)
-        self.g.text(T["wait"], LO_W / 2, 84, pal.plaster, align="center")
+        self.g.text(T["wait"], LO_W / 2, 76, pal.plaster, scale=2, align="center", shadow=pal.balsam)
         if self.framing_hint():
-            self.g.text(self.framing_hint(), LO_W / 2, 100, pal.carmine, align="center")
+            self.g.text(self.framing_hint(), LO_W / 2, 104, pal.carmine, align="center", shadow=pal.balsam)
 
     def framing_hint(self):
         """Why someone the camera sees cannot join: the knees are out of the picture (feet
@@ -1149,6 +1158,8 @@ class App:
             self.fail(f"{type(e).__name__}: {e}")
             return
         self.fx = ctx.fx
+        if self.fx._flash is None:          # the scene fades up from dark, not a hard cut
+            self.fx.flash(pal.balsam, 0.3, 200)
         self.held_frames = []
         self.go("play")
         self.sound.sting(spec.music, "start")
@@ -1280,11 +1291,22 @@ class App:
         except Exception as e:
             self.fail(f"{type(e).__name__}: {e}")
             return
-        self.sound.music_volume(0.3 if paused else 1.0)
+        was = self.sv.get("paused", False)
+        if paused != was:                   # a cue each way, so the change is heard from 3 m
+            self.sv["paused"] = paused
+            self.sound.music_volume(0.3 if paused else 1.0)
+            if paused:
+                self.sound.play("count", pitch=-7)
+            else:
+                self.sound.play("go", 0.8)
+                self.sv["resumed_t"] = self.state_t
+                self.sv["pause_left"] = None
         if not paused:                      # the scene's own far-off sounds: birds, dogs, gulls
             self.sound.ambient(dt, self.spec.id, getattr(self.spec, "ambience", None))
         if paused:
             self.draw_pause()
+        elif self.state_t - self.sv.get("resumed_t", -9.0) < 0.7:
+            self.draw_resumed(self.state_t - self.sv["resumed_t"])
         if res is not None:
             if not isinstance(res, Result):
                 self.fail("update must return None or rbg.Result")
@@ -1324,17 +1346,31 @@ class App:
         ui.draw_figure(box, self.demo(kinds[i], slot=40 + i).body(), 28, 60, 48, pal.verdigris,
                        outline=pal.balsam, hands=pal.plaster)
         fade = min(1.0, left / 0.4, (self.COACH_TIME - left) / 0.25 + 0.01)
-        big = pygame.transform.scale(box, (56 * k, 66 * k))
+        big = self.__dict__.get("_coach_big")
+        if big is None or big.get_size() != (56 * k, 66 * k):
+            big = self._coach_big = pygame.Surface((56 * k, 66 * k), pygame.SRCALPHA, 32)
+        pygame.transform.scale(box, big.get_size(), big)          # into the same surface each frame
         big.set_alpha(round(255 * max(0.0, min(1.0, fade))))
         g.hd.blit(big, (4 * k, (LO_H - 70) * k))
+
+    def draw_resumed(self, t):
+        """Back in view: a short go-word over the round as it starts moving again."""
+        from .juice import ease_out_back
+        sc = 3 * ease_out_back(min(1.0, t / 0.18))
+        if sc > 0.2 and not (t > 0.5 and int(t * 30) % 2):
+            self.g.text(T["go"], LO_W / 2, 66 - 6 * sc, pal.verdigris, scale=sc, align="center",
+                        outline=pal.balsam, layer="hd")
 
     def draw_pause(self):
         """The player is out of view: freeze, show where to stand and how long is left."""
         g, k = self.g, self.g.scale
         away = max(l.away for l in self.round_locks())
         left = max(0, int(RELEASE - away + 0.99))
+        if left != self.sv.get("pause_left") and self.sv.get("pause_left") is not None:
+            self.sound.play("tick", 0.8)          # each second of the wait is heard
+        self.sv["pause_left"] = left
         pygame.draw.rect(g.hd, (20, 14, 22, 190), g.hd.get_rect())
-        g.text(T["pause"], LO_W / 2, 14, pal.amber, scale=3, align="center", layer="hd")
+        g.text(T["pause"], LO_W / 2, 14, pal.amber, scale=3, align="center", layer="hd", outline=pal.balsam)
         # an empty place on the floor, with a figure outline blinking where they stood
         cx, floor = LO_W / 2, 150
         pygame.draw.ellipse(g.hd, (*pal.amber, 120), (round((cx - 34) * k), round((floor - 5) * k),
@@ -1350,7 +1386,7 @@ class App:
             if "nose" in pts:
                 pygame.draw.circle(g.hd, (*pal.plaster, 140), (round(pts["nose"][0] * k),
                                    round(pts["nose"][1] * k)), 4 * k, max(1, k // 2))
-        g.text(T["return"], LO_W / 2, 50, pal.plaster, align="center", layer="hd")
+        g.text(T["return"], LO_W / 2, 52, pal.plaster, scale=2, align="center", layer="hd", outline=pal.balsam)
         c = (round((LO_W - 40) * k), round(110 * k))
         ui.ring(g.hd, c, 16 * k, max(0.0, 1.0 - away / RELEASE), pal.amber, max(2, k), back=(*pal.balsam, 220))
         g.text(str(left), LO_W - 40, 99, pal.plaster, scale=2, align="center", layer="hd")
@@ -1404,8 +1440,42 @@ class App:
         self.moments = []
         if clip is not None:
             self.mark("moment", what=clip.kind, score=round(clip.score, 2))
-        # the replay is the opening of the result screen, not a state of its own
-        self.go("result", clip=clip, **then)
+        # the last frame of the round stays up a moment, dimming under the word,
+        # instead of the result cutting in on the very frame the player failed
+        outro = None if early else self.snapshot()
+        # the outro and the replay open the result screen, not states of their own
+        self.go("result", clip=clip, outro=outro, **then)
+
+    OUTRO = 0.8              # seconds the round's last frame stays up under the word
+
+    def snapshot(self):
+        """This frame as one opaque full-resolution picture (both layers), once."""
+        g = self.g
+        try:
+            shot = pygame.transform.scale(g.lo, g.hd.get_size())
+            shot.blit(g.hd, (0, 0))
+            return shot
+        except pygame.error:
+            return None
+
+    def draw_outro(self):
+        from .juice import ease_out_back
+        g, t = self.g, self.state_t
+        g.hd.blit(self.sv["outro"], (0, 0))
+        veil = self.__dict__.get("_outro_veil")
+        if veil is None or veil.get_size() != g.hd.get_size():
+            veil = self._outro_veil = pygame.Surface(g.hd.get_size())
+            veil.fill(pal.balsam)
+        veil.set_alpha(round(170 * min(1.0, t / 0.35)))
+        g.hd.blit(veil, (0, 0))
+        sc = 3 * ease_out_back(min(1.0, t / 0.22))
+        if sc > 0.2:
+            g.text(T["over"], LO_W / 2, 74 - 6 * sc, pal.amber, scale=sc, align="center",
+                   outline=pal.balsam, layer="hd")
+        if t >= self.OUTRO or self.enter:
+            self.sv["outro"] = None
+            self.state_t = 0.0
+            self.ufx.flash(pal.balsam, 0.25, 200)     # the next picture fades up from the dark
 
     # ---- the round's best moment, once more and slowly ---------------------
     MOMENT_T = {"jump": "LĒCIENS", "kick": "SPĒRIENS", "hand": "ĀTRĀ ROKA", "squat": "PIETUPIENS",
@@ -1416,12 +1486,19 @@ class App:
         """True while the result screen is still showing the round's best moment."""
         return self.state == "result" and self.sv.get("clip") is not None
 
+    @property
+    def opening(self):
+        """True while the result screen still opens: the round's last frame under the
+        word, then the best moment. Nothing can be picked yet, so no pointer is drawn."""
+        return self.state == "result" and (self.sv.get("clip") is not None
+                                           or self.sv.get("outro") is not None)
+
     def draw_moment(self):
         g, clip, M = self.g, self.sv["clip"], self.MOMENT_T
         t = self.state_t
         g.lo.fill(pal.dark(pal.daugava, 0.55))
         pygame.draw.rect(g.lo, pal.balsam, (0, LO_H - 30, LO_W, 30))
-        g.text(M["title"], LO_W / 2, 6, pal.concrete, align="center")
+        g.text(M["title"], LO_W / 2, 6, pal.amber, scale=2, align="center", shadow=pal.balsam)
         col = self.player_color(clip.slot)
         base = clip.base
         cx, floor, tall = LO_W / 2, LO_H - 30, 92
@@ -1440,10 +1517,11 @@ class App:
         players = [self.player, self.player2]
         who = players[clip.slot] if clip.slot < len(players) else None
         if who is not None and self.mode == "2p":
-            g.text(who.name, LO_W / 2, 18, col, align="center")
+            g.text(who.name, LO_W / 2, 28, col, align="center")
         if t >= min(4.0, clip.length + 0.6) or self.enter:
             self.sv["clip"] = None
             self.state_t = 0.0
+            self.ufx.flash(pal.balsam, 0.25, 200)
 
     # ---- result and name entry ---------------------------------------------
     def enter_result(self):
@@ -1456,6 +1534,9 @@ class App:
         self.dwell = Dwell(tiles, delay=1.2)
 
     def do_result(self, dt):
+        if self.sv.get("outro") is not None:
+            self.draw_outro()
+            return
         if self.sv.get("clip") is not None:
             self.draw_moment()
             return
@@ -1471,11 +1552,15 @@ class App:
             y += 12
         place = self.cached("place", self.sv["rid"])
         if not self.player.guest or place <= 10:
-            if self.sv["new_record"] and int(self.state_t * 3) % 2:
-                g.text(T["new_record"], 10, y, pal.carmine, shadow=pal.plaster)
-            elif not self.sv["new_record"]:
+            if self.sv["new_record"]:            # big and steady, with a short blink as it lands
+                room = 106 if self.player.guest and not self.direct else 144
+                big = 2 if y + 24 <= room else 1
+                if self.state_t > 1.0 or int(self.state_t * 6) % 2 == 0:
+                    g.text(T["new_record"], 10, y, pal.amber, scale=big, outline=pal.balsam)
+                y += 12 * big
+            else:
                 g.text(T["place"].format(n=place), 10, y, pal.verdigris)
-            y += 12
+                y += 12
         if self.mode == "2p" and res.scores and self.player2 is not None:     # each one's share
             for slot, (pl, sc_) in enumerate(zip((self.player, self.player2), res.scores)):
                 g.text(f"{pl.name}: {spec.format_score(int(sc_))}", 10, y, self.player_color(slot))

@@ -150,10 +150,14 @@ class G:
     def text_width(self, s, scale=1):
         return font.text_width(s, scale)
 
-    def text(self, s, x, y, color=None, scale=1, align="left", shadow=None, layer="lo", plate=None):
+    def text(self, s, x, y, color=None, scale=1, align="left", shadow=None, layer="lo", plate=None,
+             outline=None, alpha=255):
         """Shared pixel font. x, y and scale are in lo units on both layers.
         plate: a colour to fill behind the text, so a HUD line stays readable
-        over a busy backdrop (drawn on the lo layer)."""
+        over a busy backdrop (drawn on the lo layer).
+        outline: a colour for a one-pixel ring around every letter, the way to keep
+        a word readable over a photo without a plate (pal.balsam is the usual one).
+        alpha: below 255 the text is see-through (for a fade)."""
         color = pal.plaster if color is None else color
         w = font.text_width(s, scale)
         if align == "center":
@@ -168,10 +172,27 @@ class G:
         else:
             px = max(1, round(scale))
             target, k = self.lo, 1
+        tx, ty = round(x * k), round(y * k)
         if shadow is not None:
-            target.blit(font.render(s, shadow, px), (round(x * k) + px, round(y * k) + px))
-        target.blit(font.render(s, color, px), (round(x * k), round(y * k)))
+            self._blit_text(target, font.render(s, shadow, px, outline),
+                            tx + px - (px if outline is not None else 0),
+                            ty + px - (px if outline is not None else 0), alpha)
+        if outline is not None:
+            self._blit_text(target, font.render(s, color, px, outline), tx - px, ty - px, alpha)
+        else:
+            self._blit_text(target, font.render(s, color, px), tx, ty, alpha)
         return w
+
+    @staticmethod
+    def _blit_text(target, surf, x, y, alpha):
+        if alpha >= 255:
+            target.blit(surf, (x, y))
+            return
+        if alpha <= 0:
+            return
+        surf.set_alpha(int(alpha))           # the surface is shared by the font cache:
+        target.blit(surf, (x, y))            # put its alpha back straight after
+        surf.set_alpha(255)
 
     # ---- output --------------------------------------------------------
     def present(self, window):
@@ -183,10 +204,15 @@ class G:
             window.fill((0, 0, 0))          # bars around the picture, or a shaken frame
         frame = self._frame_for(window, size)
         if frame is not None:
-            # scale the 8-bit layer straight into a surface of the window's own
-            # format: no new surface each frame and no alpha maths for an opaque picture
-            pygame.transform.scale(self.lo, size, frame)
-            window.blit(frame, (ox, oy))
+            # scale the 8-bit layer straight into the window when the picture lies
+            # inside it (nearly every frame: no copy at all), else into a reusable
+            # surface of the window's own format; no alpha maths for an opaque picture
+            rect = pygame.Rect((ox, oy), size)
+            if window.get_rect().contains(rect) and self._scale_into(window, rect):
+                pass
+            else:
+                pygame.transform.scale(self.lo, size, frame)
+                window.blit(frame, (ox, oy))
         else:
             window.blit(pygame.transform.scale(self.lo, size), (ox, oy))
         window.blit(self.hd, (ox, oy))
@@ -194,6 +220,19 @@ class G:
             self._crt(window, ox, oy, size)
 
     fast_present = True
+
+    def _scale_into(self, window, rect):
+        """Scale the lo layer into the part of the window at rect. False where this
+        display does not allow it (then the copying path is used from then on)."""
+        if self.__dict__.get("_direct_ok") is False:
+            return False
+        try:
+            pygame.transform.scale(self.lo, rect.size, window.subsurface(rect))
+            self._direct_ok = True
+            return True
+        except (pygame.error, ValueError):
+            self._direct_ok = False
+            return False
 
     def _frame_for(self, window, size):
         """A reusable opaque surface the size of the picture, or None where the

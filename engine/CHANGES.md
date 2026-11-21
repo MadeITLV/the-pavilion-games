@@ -3,6 +3,50 @@
 Newest first. Each entry says what changed and why. The contract itself is in
 `engine/README.md`.
 
+## 2026-11-21: a polish pass on the shell and the shared effects
+
+The flow around a round, readability from 3 m and frame cost. No rules, no move
+detection and no signatures changed; every new argument is optional.
+
+- **Game over is no longer a hard cut.** The round's last frame stays up for 0.8 s,
+  dimming under a big "SPĒLES BEIGAS", then the best moment (or the result) fades up
+  from dark; the replay fades into the result the same way. Enter skips it. A round
+  that ends early (a player left) still goes straight on. `App.opening` is true for
+  the whole opening of the result screen; `App.replaying` still means the replay only.
+- **A round fades up** from dark (0.3 s, the lo layer only) instead of cutting in,
+  unless the game set a flash of its own in `start`.
+- **Pause and resume are heard and read.** A low beep when the player is lost, a tick
+  each second of the countdown, a "go" and a green "AIZIET!" when they are back.
+  "ATGRIEZIES LAUKUMĀ" is twice as big, and the pause words are outlined.
+- **Pops and banners read over photos**: every `fx.pop`/`fx.banner` is drawn with a
+  one-dot dark outline (was a drop shadow), and fades by alpha. A new banner replaces
+  one still showing at the same height instead of printing over it. `g.text` takes
+  `outline=` and `alpha=` for games that want the same.
+- **Shell text**: "JAUNS REKORDS!" is big and steady in amber (was a small carmine
+  blink with a light shadow); the replay's "ATKĀRTOJUMS" heading matches the other
+  screen titles; "MEKLĒJU SPĒLĒTĀJU..." is twice as big; the player's name moved to
+  the top right, where the BEIGT tile no longer covers it.
+- **Music after a pause**: a round left while paused (the player walked off) kept the
+  music at 30% for every screen after it. Fixed (`Sound.music_volume(v, now=False)`).
+- `ROUND_MAX` (the --kiosk "stuck round" watchdog) is 30 minutes, not 15: rounds end
+  only when the player fails now.
+
+Frame cost:
+
+- `fx.draw` faded pops by mixing their colour, so a fading word was a new font picture
+  every frame. One picture per word and size now; the fx stress test at full size
+  went from 1.10 to 0.81 ms a frame, worst 4.0 to 2.2 ms.
+- The font cache emptied itself completely at 600 pictures, so every line on the
+  screen was drawn anew in one frame (a hitch). It now drops the oldest one.
+- `G.present` scales the 8-bit layer straight into the window instead of into a
+  surface that was then copied: about 2.1 to 1.4 ms a frame at 1280x720.
+- The coach box and the attract reel scale into one kept surface, not a new one a frame.
+- `Moments` weighs frames as they come and keeps only those around the best of each
+  kind (and the last second). A round used to keep every frame and go through all of
+  them on the frame it ended: 61 ms after a 3-minute round, about 0.3 s after 15
+  minutes, growing without end. Now about 8 µs per camera frame during play, a few
+  hundred frames kept, and nothing left to do at the end.
+
 ## 2026-11-21: a clap that is easier to make
 
 R: the clap needs more sensitivity. Three things made real claps miss on a webcam: the
