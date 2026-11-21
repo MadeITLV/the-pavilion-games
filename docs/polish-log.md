@@ -2,6 +2,15 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 9: the scenes make their own noises
+
+Between the music and the hits, each game's scene now makes a quiet far-off sound
+every 4 to 9 seconds: a cuckoo and a woodpecker in the forest, gulls and plips at
+the canal, meltwater drips under the icicles, a dog and a distant tram bell at
+night, chatter at the market. New built-ins `chirp`, `cuckoo`, `woodpecker`,
+`gull`, `plip`, `drip`, `dog`; per game in `sound.AMBIENCE`, or `ambience = [...]`
+in `game.toml`. They use their own random numbers, so seeded rounds are unchanged.
+
 ## Round 8: Mikriņš gets its feel pass
 
 The new minibus game gets the same treatment as the others. The bus rattles on
