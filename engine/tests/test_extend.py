@@ -857,3 +857,78 @@ def test_bending_forward_on_a_webcam_is_not_a_step_back():
         p.step(1 / 30)
         feed()
     assert [e.action for e in fired] == ["SOLIS"] and inp.value("SOLIS") == -1.0
+
+
+def test_joining_with_the_hands_out_of_the_picture():
+    from rbg.frames import Body
+    from rbg.lock import PlayerLock, ACTIVE, ENROLLING
+    p = Puppet(1.12, z=1.9)             # tall and near: raised hands are above the picture
+    p.mouse_hand = None
+    lock = PlayerLock(0, auto=False)
+    t = 0.0
+
+    def feed(cut):
+        nonlocal t
+        t += 1 / 30
+        p.step(1 / 30)
+        b = p.body()
+        if cut:
+            b = Body(b.track_id, {n: q for n, q in b.joints.items() if not n.endswith("_wrist")}, color=b.color)
+        return lock.update(BodiesFrame(t, [b]))
+
+    for _ in range(20):
+        feed(False)
+    assert lock.state == "idle"
+    p.key(pygame.K_u, True)
+    for _ in range(15):
+        feed(False)                     # arms on the way up, still seen
+    for _ in range(60):
+        pf = feed(True)                 # held up, wrists gone
+    assert lock.state == ACTIVE and pf is not None and pf.body.conf["l_wrist"] == 0.0
+    assert abs(lock.base.arm - 0.57 * 1.12) < 0.05, lock.base.arm
+    p.key(pygame.K_u, False)
+    for i in range(30):                 # hands come down and are seen again: never lost
+        pf = feed(i < 5)
+        assert pf is not None and lock.state == ACTIVE
+    assert "lost" not in lock.events and pf.body.conf.get("l_wrist", 1.0) != 0.0
+    # a body with no elbows either cannot be helped
+    b = p.body()
+    bare = Body(9, {n: q for n, q in b.joints.items() if "wrist" not in n and "elbow" not in n})
+    from rbg.lock import with_hands
+    assert not with_hands(bare).complete
+
+
+def test_a_moving_hand_pointer_is_drawn_a_little_ahead():
+    from rbg import inputs
+    from rbg.inputs import PlayerInput
+    from rbg.lock import PlayerLock, ACTIVE
+
+    def behind(lead):
+        old, inputs.POINTER_LEAD = inputs.POINTER_LEAD, lead
+        try:
+            p = Puppet(); lock = PlayerLock(0, auto=True); inp = PlayerInput({})
+            p.mouse_live = False
+            t, x, gaps = 0.0, 100.0, []
+            for i in range(150):
+                t += 1 / 30
+                if lock.state == ACTIVE:
+                    p.mouse_live = True
+                    if 60 <= i < 110:
+                        x += 4.0                        # 120 lo units a second to the right
+                    p.mouse = (x, 90.0)
+                pf = lock.update(BodiesFrame(t, [p.body()]))
+                if lock.base is None:
+                    continue
+                for _ in range(2):
+                    inp.tick(1 / 60, [pf] if _ == 0 and pf else [])
+                if 80 <= i < 110:
+                    gaps.append(x - inp.pointer("right").x)
+            return sum(gaps) / len(gaps), abs(inp.pointer("right").x - x)
+        finally:
+            inputs.POINTER_LEAD = old
+
+    plain, rest0 = behind(0.0)
+    led, rest1 = behind(0.07)
+    # the puppet has no delay, so here the led pointer runs ahead; a camera is 60+ ms late
+    assert plain > 1.0 and plain - 10.0 < led < plain - 2.5, (plain, led)
+    assert rest0 < 0.5 and rest1 < 0.5                           # and exactly on it at rest

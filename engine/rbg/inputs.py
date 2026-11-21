@@ -63,12 +63,16 @@ class Action:
                 self.fired.append(Event(self.name, t=t))
 
 
+POINTER_LEAD = 0.07         # seconds a moving hand pointer is drawn ahead of the camera
+
+
 class Pointer:
     def __init__(self, side):
         self.side = side
         self.x, self.y = 160.0, 120.0
         self.tx, self.ty = self.x, self.y
         self.vx = self.vy = 0.0
+        self.svx = self.svy = 0.0       # the same speed, steadied: what the lead is taken from
         self.speed = 0.0
         self.tracked = False
         self._prev = None
@@ -82,6 +86,9 @@ class Pointer:
         if self._prev is not None and dt > 0:
             self.speed = math.hypot(h[0] - self._prev[0], h[1] - self._prev[1]) / dt
             self.vx, self.vy = (tx - self.tx) / dt, (ty - self.ty) / dt
+            k = clamp(dt * 12.0)
+            self.svx += (self.vx - self.svx) * k
+            self.svy += (self.vy - self.svy) * k
         else:
             self.x, self.y = tx, ty
         self._prev = h
@@ -91,9 +98,20 @@ class Pointer:
     def tick(self, dt):
         self._age += dt
         k = 1.0 - math.exp(-dt * 30.0)
-        self.x += (self.tx - self.x) * k
-        self.y += (self.ty - self.y) * k
+        ax, ay = self.tx, self.ty
+        if POINTER_LEAD > 0:
+            # A moving hand is drawn a little ahead of where the camera last saw it, to
+            # take back part of the camera's delay. A resting hand is left alone.
+            sp = math.hypot(self.svx, self.svy)
+            lead = POINTER_LEAD * clamp((sp - 40.0) / 80.0)
+            if lead > 0:
+                far = min(1.0, 24.0 / (sp * lead))
+                ax += self.svx * lead * far
+                ay += self.svy * lead * far
+        self.x += (ax - self.x) * k
+        self.y += (ay - self.y) * k
         if self._age > 0.25:
+            self.svx = self.svy = 0.0
             self.speed = self.vx = self.vy = 0.0
             self.tracked = False
 

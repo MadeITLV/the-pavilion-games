@@ -89,6 +89,22 @@ def color_distance(a, b):
     return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5 / 441.7
 
 
+def with_hands(body):
+    """Hands raised to join often leave the top of a webcam's picture, and a body
+    without wrists could not join at all. A missing wrist is put where a straight
+    arm would have it, beyond the elbow, with confidence 0."""
+    j = body.joints
+    todo = [s for s in ("l", "r") if s + "_wrist" not in j and s + "_elbow" in j and s + "_shoulder" in j]
+    if not todo:
+        return body
+    joints, conf = dict(j), dict(body.conf)
+    for s in todo:
+        sh, el = j[s + "_shoulder"], j[s + "_elbow"]
+        joints[s + "_wrist"] = tuple(e + (e - a) * 0.9 for a, e in zip(sh, el))
+        conf[s + "_wrist"] = 0.0
+    return type(body)(body.track_id, joints, conf, body.color, body.raw)
+
+
 def in_zone(body, zone=ZONE, x_min=None, x_max=None):
     x, z = place(body)
     lo = -zone["half_width"] if x_min is None else x_min
@@ -140,7 +156,7 @@ class PlayerLock:
         open=False: do not start registering anybody new (the slot is closed)."""
         dt = 0.0 if self._last_t is None else max(0.0, min(0.5, bf.t - self._last_t))
         self._last_t = bf.t
-        bodies = [b for b in (self._mend(b) for b in bf.bodies)
+        bodies = [b for b in (self._mend(with_hands(b)) for b in bf.bodies)
                   if b.complete and b.track_id not in taken]
         if self.state == IDLE:
             if not open:
