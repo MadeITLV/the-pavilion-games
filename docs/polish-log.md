@@ -2,6 +2,14 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 11: Jumta balodis comes home
+
+Reaching the golden rooster now feels like an arrival: the band swings in with
+bunting, the title grows in with a bounce, a wide ring and confetti go off, and
+church bells ring the pigeon home one note at a time with sparks off the rooster.
+Flying into the wires crackles (the `static` built-in), sparks and flashes briefly
+instead of a plain thud.
+
 ## Round 9b: Rīta rosme's STOP! moment
 
 When the radio crackles, it now sounds like it (new built-in `static`), rattles
