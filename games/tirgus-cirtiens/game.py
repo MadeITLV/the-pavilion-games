@@ -23,7 +23,8 @@ POP_SCALE = {"amber": 1.2}
 class TirgusCirtiens(Game):
     def start(self, ctx):
         self.ctx = ctx
-        self.rules = Rules(ctx.t, rng=ctx.rng, record=ctx.record)
+        self.n = len(ctx.players)        # 2: both work the same counter, one till
+        self.rules = Rules(ctx.t, rng=ctx.rng, record=ctx.record, players=self.n)
         self.prev = {}          # last position of each hand
         self.hands = {}         # what to draw as cursors
         self.clock = 0.0
@@ -37,24 +38,26 @@ class TirgusCirtiens(Game):
     def update(self, dt, inp):
         r = self.rules
         self.clock += dt
-        for side in ("left", "right"):
-            p = inp.pointer(side)
-            if not p.tracked:
-                self.prev.pop(side, None)
-                self.hands.pop(side, None)
-                continue
-            was = self.prev.get(side)
-            if was and p.speed >= r.k["cut_speed"]:
-                if r.swing(was[0], was[1], p.x, p.y):    # cut along the hand's real path, tick by tick
-                    self.ctx.sound("swish", 0.5)
-            r.hand(p.x, p.y, p.speed, dt)
-            self.prev[side] = (p.x, p.y)
-            self.hands[side] = (p.x, p.y, p.speed >= r.k["cut_speed"])
-        for ev in inp.events:
-            if ev.action == "SPERIENS":
-                r.kick(ev.side or "right")
-            elif ev.action == "CIRTIENS":
-                self.ctx.sound("swish", 0.3)
+        for i, pl in enumerate(inp.players[:self.n]):
+            for side in ("left", "right"):
+                hand = (i, side)
+                p = pl.pointer(side)
+                if not p.tracked:
+                    self.prev.pop(hand, None)
+                    self.hands.pop(hand, None)
+                    continue
+                was = self.prev.get(hand)
+                if was and p.speed >= r.k["cut_speed"]:
+                    if r.swing(was[0], was[1], p.x, p.y):    # cut along the hand's real path, tick by tick
+                        self.ctx.sound("swish", 0.5)
+                r.hand(p.x, p.y, p.speed, dt)
+                self.prev[hand] = (p.x, p.y)
+                self.hands[hand] = (p.x, p.y, p.speed >= r.k["cut_speed"])
+            for ev in pl.events:
+                if ev.action == "SPERIENS":
+                    r.kick(ev.side or "right")
+                elif ev.action == "CIRTIENS":
+                    self.ctx.sound("swish", 0.3)
         crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
         self.watchers = crowd.count if crowd else 0
         if crowd and (crowd.cheered or crowd.jumps):
@@ -65,6 +68,10 @@ class TirgusCirtiens(Game):
         if r.state == "done":
             return Result(r.score, detail=r.detail(), title=self.ctx.t(r.rank_key()))
         return None
+
+    def abort(self):
+        r = self.rules
+        return Result(r.score, detail=dict(r.detail(), left_early=True))
 
     # ------------------------------------------------------------------ game feel
     def feel(self):
@@ -232,8 +239,11 @@ class TirgusCirtiens(Game):
             pts = [(x * s, y * s) for x, y, _ in r.trail]
             pygame.draw.lines(g.hd, pal.amber, False, pts, 4 * s)
             pygame.draw.lines(g.hd, pal.white, False, pts, 2 * s)
-        for side, (x, y, fast) in self.hands.items():
+        for (i, side), (x, y, fast) in self.hands.items():
             g.sprite(img("hd/cimds.png"), x, y, h=20 if fast else 24, flip=(side == "left"))
+            if self.n == 2:                              # a cuff in the player's colour
+                pygame.draw.rect(g.hd, pal.lite(pal.tram) if i else pal.amber,
+                                 pygame.Rect((x - 5) * s, (y + 10) * s, 10 * s, 3 * s))
 
         # ---- words on top (popups, shake and the red flash are ctx.fx's now: see feel())
         if r.banner_t > 0:

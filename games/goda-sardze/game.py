@@ -57,47 +57,110 @@ def _shapes():
 SHAPES = _shapes()
 
 
+POSTS_X = {1: (CX,), 2: (118, 202)}      # where the guards stand: one in the middle, or two flanking
+
+
+class Side:
+    """One guard: a player, their round, and where they stand."""
+
+    def __init__(self, i, round_, cx, colour):
+        self.i, self.round, self.cx, self.colour = i, round_, cx, colour
+        self.pts = {}
+        self.hip_x = cx
+        self.star_fall = []                             # [x, y, vy]: stars lost
+        self.note = ("", 0.0, colour)                   # a line about this guard
+
+
 class GodaSardze(Game):
     def start(self, ctx):
         self.ctx = ctx
-        self.round = Round(rng=ctx.rng, flow=getattr(ctx, "flow", None))
+        self.n = len(ctx.players)                       # 1, or 2: a guard on each side of the monument
+        if self.n == 2:
+            self.pair = rules.Pair(rng=ctx.rng)
+            rounds = self.pair.rounds
+        else:
+            self.pair = None
+            rounds = [Round(rng=ctx.rng, flow=getattr(ctx, "flow", None))]
+        self.round = rounds[0]
+        tints = (ctx.pal.amber, ctx.pal.lite(ctx.pal.tram))
+        self.sides = [Side(i, r, POSTS_X[self.n][i], tints[i]) for i, r in enumerate(rounds)]
+        for side in self.sides:
+            side.pts = self._place(SHAPES["MIERA"], side.cx)
+        self.placed = self.n == 1                       # two guards: who stands left is read from the camera
         self.people = []                                # the real people watching, from the camera
         self.fx = getattr(ctx, "fx", None)
         self.clock = 0.0
-        self.pts = self._place(SHAPES["MIERA"], CX)     # the guard, in lo units
-        self.hip_x = CX
-        self.note = ("", 0.0, ctx.pal.plaster)          # a line under the command
-        self.star_fall = []                             # [x, y, vy]: stars lost
         self.tmp = pygame.Surface((W, H), pygame.SRCALPHA, 32)
+
+    @property
+    def lead(self):
+        return self.pair.lead if self.pair else self.round
 
     # ------------------------------------------------------------ input
     def _place(self, shape, cx):
         return {n: (cx + x * S, FLOOR - y * S) for n, (x, y) in shape.items()}
 
-    def _read_body(self, inp):
+    def _read_body(self, side, inp):
         """The player's joints as lo points."""
         f = inp.frame
         if f is not None and all(n in f.joints for n in NEED):
             b = f.base
-            self.pts = {n: (CX + (f.joints[n][0] - b.spot_x) / b.height * S,
+            side.pts = {n: (side.cx + (f.joints[n][0] - b.spot_x) / b.height * S,
                             FLOOR - (f.joints[n][1] - b.ankle_y) / b.height * S) for n in NEED}
-            self.hip_x = (self.pts["l_hip"][0] + self.pts["r_hip"][0]) / 2
+            side.hip_x = (side.pts["l_hip"][0] + side.pts["r_hip"][0]) / 2
+
+    def _stand_as_they_stand(self, players):
+        """Two guards: the one standing on the left in the room is the left guard on the screen."""
+        frames = [p.frame for p in players[:2]]
+        if len(frames) < 2 or any(f is None for f in frames):
+            return
+        self.placed = True
+        if frames[0].base.spot_x > frames[1].base.spot_x:
+            a, b = self.sides
+            a.cx, b.cx = b.cx, a.cx
 
     def update(self, dt, inp):
-        r, t, pal = self.round, self.ctx.t, self.ctx.pal
+        t, pal = self.ctx.t, self.ctx.pal
         self.clock += dt
-        self._read_body(inp)
-        # the engine's stillness detector: level 1 like stone, 0 moving. The rules want it the other way up
-        motion = (1.0 - inp.level("NEKUSTIES")) * 1.5
+        if not self.placed:
+            self._stand_as_they_stand(inp.players)
         crowd = getattr(inp, "crowd", None)
         self.people = list(crowd.people) if crowd else []
         cheer = bool(crowd and (crowd.cheered or crowd.jumps))
-        pose = {"hands_up": inp.level("ROKAS_AUGSA"), "arms_out": inp.level("ROKAS_SANOS"),
-                "squat": inp.level("TUPIENS"), "lean": inp.value("SVERIES"), "salute": inp.level("SALUTS"),
-                "one_leg": inp.level("VIENA_KAJA")}
-        stars = r.stars
-        r.update(dt, pose, motion, cheer)
-        hx, hy = self.pts["nose"][0], self.pts["nose"][1] - 16
+        bodies = []
+        for side, p in zip(self.sides, inp.players):
+            self._read_body(side, p)
+            # the engine's stillness detector: level 1 like stone, 0 moving. The rules want it the other way up
+            motion = (1.0 - p.level("NEKUSTIES")) * 1.5
+            pose = {"hands_up": p.level("ROKAS_AUGSA"), "arms_out": p.level("ROKAS_SANOS"),
+                    "squat": p.level("TUPIENS"), "lean": p.value("SVERIES"), "salute": p.level("SALUTS"),
+                    "one_leg": p.level("VIENA_KAJA")}
+            bodies.append((pose, motion))
+        stars = [side.round.stars for side in self.sides]
+        if self.pair:
+            self.pair.update(dt, bodies, cheer)
+        else:
+            self.round.update(dt, bodies[0][0], bodies[0][1], cheer)
+        sounds = []
+        for side, had in zip(self.sides, stars):
+            self._react(side, had, dt)
+            sounds += [name for name in side.round.sounds if name not in sounds]
+        for name in sounds:
+            self.ctx.sound(*SOUND.get(name, ("blip", 0.5)))
+        if "zibspuldze" in sounds and self.fx:
+            self.fx.flash(pal.white, 0.3, 200)
+        if self.pair:
+            if self.pair.done:
+                return self._pair_result()
+        elif self.round.done:
+            res = self.round.result()
+            return Result(res["score"], detail=res["details"], title=t("rank." + res["rank"]))
+        return None
+
+    def _react(self, side, stars, dt):
+        """Turn what this guard's round said into effects and lines on the screen."""
+        r, t, pal = side.round, self.ctx.t, self.ctx.pal
+        hx, hy = side.pts["nose"][0], side.pts["nose"][1] - 16
         for key, fields in r.messages:
             text = t("say." + key, **fields)
             if key == "reached":
@@ -106,34 +169,40 @@ class GodaSardze(Game):
                 self._fx("big" if key == "stone" else "good", hx, hy, text)
             elif key in ("moved", "broke", "late"):
                 self._fx("bad", hx, hy, None)
-                self.note = (text, 1.6, pal.carmine)
+                side.note = (text, 1.6, pal.carmine)
             elif key in ("change", "out"):
-                self.note = (text, 9.0, pal.amber if key == "change" else pal.carmine)
+                side.note = (text, 9.0, pal.amber if key == "change" else pal.carmine)
                 if key == "change" and self.fx:
                     self.fx.confetti()
             elif key == "bonus":
-                self._fx("big", CX, 70, text)
+                self._fx("big", side.cx, 70, text)
             elif key == "heckle":
-                self.note = (text, 1.4, pal.daugava)
+                side.note = (text, 1.4, pal.daugava)
             elif key == "crowd":
-                self._fx("big", CX, 120, text)
+                self._fx("big", side.cx, 120, text)
+            elif key == "pair":
+                self._fx("good", side.cx, 104, text)
         if r.stars < stars:
-            self.star_fall.append([12 + r.stars * 14, 10, 0.0])
-        for s in self.star_fall:
+            side.star_fall.append([self._star_x(side, r.stars), 10, 0.0])
+        for s in side.star_fall:
             s[2] += 260 * dt
             s[1] += s[2] * dt
-        self.star_fall = [s for s in self.star_fall if s[1] < H + 10]
-        self.note = (self.note[0], self.note[1] - dt, self.note[2])
-        for name in r.sounds:
-            self.ctx.sound(*SOUND.get(name, ("blip", 0.5)))
-        if r.flash > 0 and self.fx and "zibspuldze" in r.sounds:
-            self.fx.flash(pal.white, 0.3, 200)
-        if r.done:
-            res = r.result()
-            return Result(res["score"], detail=res["details"], title=t("rank." + res["rank"]))
-        return None
+        side.star_fall = [s for s in side.star_fall if s[1] < H + 10]
+        side.note = (side.note[0], side.note[1] - dt, side.note[2])
+
+    def _star_x(self, side, i):
+        """Stars sit in the top corner on the guard's own side of the screen."""
+        if self.n == 2 and side.cx > CX:
+            return W - 12 - i * 14
+        return 12 + i * 14
+
+    def _pair_result(self, **more):
+        res = self.pair.result()
+        return Result(res["score"], detail=dict(res["details"], **more), scores=res["by"])
 
     def abort(self):
+        if self.pair:
+            return self._pair_result(left_early=True)
         res = self.round.result()
         return Result(res["score"], detail=dict(res["details"], left_early=True))
 
@@ -143,14 +212,18 @@ class GodaSardze(Game):
 
     # ------------------------------------------------------------ drawing
     def draw(self, g):
-        r, pal, lo = self.round, g.pal, g.lo
+        pal, lo = g.pal, g.lo
         self._scene(g)
         self._officer(g)
         self._crowd(g)
-        if r.phase in ("CALL", "HOLD"):
-            self._ghost(g)
-        self._guard(lo, self.pts, pal)
-        self._pigeon(g)
+        for side in self.sides:
+            if side.round.phase in ("CALL", "HOLD"):
+                self._ghost(g, side)
+        for side in self.sides:
+            if self.n == 2:                                             # a mat in the player's colour
+                pygame.draw.rect(lo, side.colour, (side.cx - 14, FLOOR + 3, 28, 3))
+            self._guard(lo, side.pts, pal)
+            self._pigeon(g, side)
         self._watchers(g)
         self._hud(g)
 
@@ -211,10 +284,10 @@ class GodaSardze(Game):
         pygame.draw.rect(surf, pal.carmine, (ax - 2, ay - 2, 5, 5))
         pygame.draw.rect(surf, pal.white, (ax - 2, ay, 5, 1))
 
-    def _ghost(self, g):
+    def _ghost(self, g, side):
         """The pose to take, as a see-through shape behind the guard."""
-        r, pal = self.round, g.pal
-        shape = self._place(SHAPES[r.pose], self.hip_x)
+        r, pal = side.round, g.pal
+        shape = self._place(SHAPES[r.pose], side.hip_x)
         self.tmp.fill((0, 0, 0, 0))
         if r.phase == "CALL":
             col, alpha = pal.amber, 110 + int(60 * math.sin(self.clock * 10))
@@ -256,7 +329,7 @@ class GodaSardze(Game):
         g.text(text, bx + 4, y + 1, ink)
 
     def _officer(self, g):
-        r, pal = self.round, g.pal
+        r, pal = self.lead, g.pal
         calling = r.phase == "CALL" or (r.phase == "REST" and r.t < 0.9) or r.phase == "READY"
         coat = pal.dark(pal.verdigris, 0.55)
         top = self._person(g.lo, 40, 164, coat, pal.balsam, h=40, hat=pal.carmine,
@@ -267,7 +340,7 @@ class GodaSardze(Game):
         self._bubble(g, self.ctx.t(key), 58, top - 24)
 
     def _crowd(self, g):
-        r, pal = self.round, g.pal
+        r, pal = self.lead, g.pal
         lo = g.lo
         hold = r.phase == "HOLD"
         for i, c in enumerate(r.crowd):
@@ -314,13 +387,13 @@ class GodaSardze(Game):
                 for d in (-1, 1):
                     pygame.draw.rect(g.lo, col, (int(x) + d * 7 - 1, top - 6, 3, 12))
 
-    def _pigeon(self, g):
+    def _pigeon(self, g, side):
         """A pigeon that picks the guard's cap as its perch for the length of a hold."""
-        r = self.round
+        r = side.round
         bird = next((c for c in r.crowd if c["kind"] == "balodis"), None)
         if bird is None or r.phase != "HOLD" or r.t < bird["at"] - 0.6:
             return
-        hx, hy = self.pts["nose"]
+        hx, hy = side.pts["nose"]
         f = max(0.0, min(1.0, (r.t - (bird["at"] - 0.6)) / 0.6))
         x = hx + bird["side"] * (1 - f) * 150
         y = hy - 9 - (1 - f) * (1 - f) * 70
@@ -336,37 +409,55 @@ class GodaSardze(Game):
         pygame.draw.polygon(lo, col, pts)
 
     def _hud(self, g):
-        r, pal, t, lo = self.round, g.pal, self.ctx.t, g.lo
-        for i in range(rules.STARS):
-            self._star(lo, 12 + i * 14, 10, pal.amber if i < r.stars else pal.dark(pal.concrete, 0.3))
-        for x, y, _ in self.star_fall:
-            self._star(lo, x, y, pal.amber)
-        g.text(t("hud.score", n=r.score), W - 4, 3, pal.balsam, align="right")
-        if self.ctx.record:
-            g.text(t("hud.record", n=self.ctx.record), W - 4, 15, pal.daugava, align="right")
+        r, pal, t, lo = self.lead, g.pal, self.ctx.t, g.lo
+        two = self.n == 2
+        for side in self.sides:
+            sr = side.round
+            for i in range(rules.STARS):
+                self._star(lo, self._star_x(side, i), 10, pal.amber if i < sr.stars else pal.dark(pal.concrete, 0.3))
+            for x, y, _ in side.star_fall:
+                self._star(lo, x, y, pal.amber)
+            right = two and side.cx > CX
+            if two:                                     # each guard's score under their stars
+                g.text(str(sr.score), W - 4 if right else 4, 20, pal.dark(side.colour, 0.45),
+                       align="right" if right else "left")
+            half = 35 if two else 50                    # the bar under this guard's feet
+            if sr.phase == "CALL":
+                left = max(0.0, 1.0 - sr.t / sr.reach_left)
+                pygame.draw.rect(lo, pal.balsam, (side.cx - half - 1, 166, half * 2 + 2, 8))
+                pygame.draw.rect(lo, pal.amber, (side.cx - half, 167, int(half * 2 * left), 6))
+            elif sr.phase == "HOLD":
+                near = max(0.0, min(1.0, sr.motion / rules.MOVE_LIMIT))
+                col = pal.verdigris if near < 0.5 else pal.amber if near < 0.85 else pal.carmine
+                pygame.draw.rect(lo, pal.balsam, (side.cx - half - 1, 166, half * 2 + 2, 8))
+                pygame.draw.rect(lo, col, (side.cx - half, 167, int(half * 2 * sr.hold_progress), 6))
+                if not two:
+                    g.text(str(max(1, math.ceil(sr.hold_left))), side.cx + 58, 162, pal.plaster, scale=1,
+                           shadow=pal.balsam)
+            if side.note[1] > 0:
+                end = sr.phase == "END"
+                g.text(side.note[0], side.cx if two else CX, 62 if two else 50 if end else 24, side.note[2],
+                       scale=2 if end and not two else 1, align="center", shadow=pal.plaster, layer="hd")
+        if not two:
+            g.text(t("hud.score", n=r.score), W - 4, 3, pal.balsam, align="right")
+            if self.ctx.record:
+                g.text(t("hud.record", n=self.ctx.record), W - 4, 15, pal.daugava, align="right")
         if r.post:
-            g.text(t("hud.post", i=r.post, n=rules.POSTS), 4, 20, pal.daugava)
+            if two:
+                g.text(t("hud.post", i=r.post, n=rules.POSTS), CX, 50, pal.daugava, align="center")
+            else:
+                g.text(t("hud.post", i=r.post, n=rules.POSTS), 4, 20, pal.daugava)
 
-        if r.phase == "CALL":
-            left = max(0.0, 1.0 - r.t / r.reach_left)
-            g.text(t("cmd." + r.pose), CX, 4, pal.carmine, scale=2, align="center", shadow=pal.plaster, layer="hd")
-            pygame.draw.rect(lo, pal.balsam, (CX - 51, 166, 102, 8))
-            pygame.draw.rect(lo, pal.amber, (CX - 50, 167, int(100 * left), 6))
+        calling = next((s.round for s in self.sides if s.round.phase == "CALL"), None)
+        if calling:                                     # the command stays up while anyone still has to take it
+            g.text(t("cmd." + calling.pose), CX, 4, pal.carmine, scale=2, align="center", shadow=pal.plaster,
+                   layer="hd")
         elif r.phase == "HOLD":
             g.text(t("hud.still"), CX, 4, pal.daugava, scale=2, align="center", shadow=pal.plaster, layer="hd")
-            near = max(0.0, min(1.0, r.motion / rules.MOVE_LIMIT))
-            col = pal.verdigris if near < 0.5 else pal.amber if near < 0.85 else pal.carmine
-            pygame.draw.rect(lo, pal.balsam, (CX - 51, 166, 102, 8))
-            pygame.draw.rect(lo, col, (CX - 50, 167, int(100 * r.hold_progress), 6))
-            n = max(1, math.ceil(r.hold_left))
-            g.text(str(n), CX + 58, 162, pal.plaster, scale=1, shadow=pal.balsam)
         elif r.phase == "REST":
             g.text(t("cmd.BRIVI"), CX, 4, pal.verdigris, scale=2, align="center", shadow=pal.balsam, layer="hd")
         elif r.phase == "READY":
             g.text(t("hud.ready"), CX, 4, pal.daugava, scale=2, align="center", shadow=pal.plaster, layer="hd")
-        if self.note[1] > 0:
-            g.text(self.note[0], CX, 24 if r.phase != "END" else 60, self.note[2],
-                   scale=1 if r.phase != "END" else 2, align="center", shadow=pal.plaster, layer="hd")
 
 
 #          rules sound -> (engine sound, volume)
