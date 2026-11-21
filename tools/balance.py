@@ -222,8 +222,34 @@ def kortockas(level, seed):
     return r.t, r.score, dict(seeds=r.seeds, stage=r.stage)
 
 
+def sardze(level, seed):
+    rules = load("goda-sardze", "rules")
+    ok, late, _ = SKILL[level]
+    rng = random.Random(seed * 7 + 7)
+    body = {"MIERA": {}, "ROKAS_AUGSA": {"hands_up": 1.0}, "ROKAS_SANOS": {"arms_out": 1.0},
+            "TUPIENS": {"squat": 0.8}, "SVERIES_L": {"lean": -0.7}, "SVERIES_R": {"lean": 0.7},
+            "SALUTS": {"salute": 0.9}}
+    r = rules.Round(seed)
+    t, post, will, flinch = 0.0, -1, True, 0.0
+    while not r.done and t < LIMIT:
+        if r.post != post:                                  # one decision per post: will this hold be kept?
+            post, will = r.post, rng.random() < ok ** 0.5
+            flinch = rng.uniform(0.3, 0.9)
+        pose, motion = {}, 0.2 + (1 - ok) * 1.2
+        if r.phase == "CALL" and r.t > 0.5 + late * 4 + rng.random() * 0.3:
+            pose = body[r.pose]
+        elif r.phase == "HOLD":
+            pose = body[r.pose]
+            if not will and r.hold_progress > flinch:
+                motion = 3.0
+        r.update(DT, pose, motion)
+        t += DT
+    return r.clock - rules.END_CARD, r.score, dict(held=r.held, stone=r.stone, won=r.won)
+
+
 BOTS = {"tirgus-cirtiens": tirgus, "pedejais-tramvajs": tramvajs, "jumta-balodis": balodis,
-        "kanala-piles": piles, "baravika": baravika, "uz-kortockam": kortockas}
+        "kanala-piles": piles, "baravika": baravika, "uz-kortockam": kortockas,
+        "goda-sardze": sardze}
 
 
 # ---------------------------------------------------------------- the report
