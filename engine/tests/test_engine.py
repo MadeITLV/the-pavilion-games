@@ -887,6 +887,16 @@ def test_join_never_asks_for_feet():
         assert not any(w in v for w in ("KĀJ", "PĒD", "VISU ĶERMENI")), (k, v)
 
 
+def test_long_prompts_wrap_instead_of_shrinking():
+    """A long move prompt breaks into two big lines (at a colon if it has one)."""
+    from rbg import font
+    from rbg.app import wrap_prompt
+    assert wrap_prompt("LEC!") == ["LEC!"]
+    assert wrap_prompt("SASIT PLAUKSTAS: PĪLES SASTINGST!") == ["SASIT PLAUKSTAS:", "PĪLES SASTINGST!"]
+    for line in wrap_prompt("CEL ROKU UN ĀTRI GRĀB LEJĀ!"):
+        assert font.text_width(line, 2) <= 312, line
+
+
 def test_dwell_survives_a_trembling_hand():
     """A hand that wobbles over a tile's edge or drops out for a moment still picks it."""
     from rbg.app import Dwell, Tile
