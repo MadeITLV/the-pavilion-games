@@ -272,8 +272,9 @@ you see with the keyboard is what the camera path will do.
 | P | steps out of view / back | lost player, pause |
 | Enter / Esc | confirm / back in the shell; Esc leaves a game | |
 | F1 | tuning overlay: skeleton and every bound action | |
+| F2 | camera debugging view: colour and depth picture, skeletons, frame rate, errors | |
 
-## 8. Camera input (not yet run on real hardware)
+## 8. Camera input (first runs on real hardware under way)
 
 ```
 pip install -r engine/requirements-camera.txt
@@ -282,7 +283,9 @@ python engine/run.py --input realsense   # RealSense colour + depth
 ```
 
 - The pose model is Ultralytics YOLO pose with tracking (`--model yolo11n-pose.pt`, downloaded on first run). On an Apple Silicon Mac it runs on the GPU (`mps`) automatically.
-- `realsense` needs `pyrealsense2`. On macOS use the community build `pyrealsense2-macosx`; recent macOS versions may need the program started with `sudo` for USB access.
+- `realsense` needs `pyrealsense2`. On macOS use the community build `pyrealsense2-macosx` and start with `sudo "$(which python3)" engine/run.py --input realsense`: macOS only gives the library USB access as administrator. The engine opens the RealSense once in a child process first, so a crash in the library becomes a message.
+- The camera is opened on the main thread before the window, which is what lets macOS show its camera permission prompt.
+- `--debug` or F2 shows the camera debugging view. A camera that failed to open does not stop the program: the view comes up and says why.
 - `webcam` needs no RealSense software and can read the D435's colour camera like any webcam. Everything works except moves toward the camera (lunge), which need depth.
 - Mount the camera level at about chest height. The player stands 1.4 to 3.8 m away, within 0.9 m of the centre line.
 - `--record session.jsonl` saves what the camera saw (skeleton numbers only, no pictures); `--replay session.jsonl` plays it back.

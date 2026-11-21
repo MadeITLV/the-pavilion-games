@@ -11,7 +11,7 @@ from .contract import Context, Player, Result
 from .frames import LO_W, LO_H
 from .inputs import PlayerInput
 from .loader import discover, GameError
-from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE
+from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, in_zone, join_pose
 from .palette import pal
 from .render import G
 from .sound import Sound
@@ -137,6 +137,11 @@ class App:
         self.now = 0.0
         self.running = True
         self.overlay = False
+        self.last_bodies = None
+        self._cam_surfaces = {}
+        info = source.debug_info()
+        # the debugging view opens by itself when asked for, or when the camera failed
+        self.camview = bool(getattr(args, "debug", False) or (info and info.get("error")))
         self.enter = False
         self.typed = []
         self.last_body = None
@@ -191,6 +196,9 @@ class App:
                 if e.key == pygame.K_F1:
                     self.overlay = not self.overlay
                     continue
+                if e.key == pygame.K_F2:
+                    self.camview = not self.camview
+                    continue
                 if e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
                     self.enter = True
                     continue
@@ -203,6 +211,7 @@ class App:
         frames = []
         self.source.hint(self.lock.state)
         for bf in self.source.poll(self.now):
+            self.last_bodies = bf
             if self.recorder:
                 self.recorder.write(bf)
             pf = self.lock.update(bf)
@@ -223,6 +232,9 @@ class App:
             self.draw_pointer()
         if self.overlay:
             self.draw_overlay()
+        self.source.want_preview = self.camview
+        if self.camview:
+            self.draw_camview()
         self.g.present(self.window)
 
     def on_escape(self):
@@ -741,3 +753,103 @@ class App:
                 pygame.draw.rect(g.hd, pal.concrete, (66 * g.scale, (y + 4) * g.scale, 34 * g.scale, 4 * g.scale), 1)
                 pygame.draw.rect(g.hd, c, (66 * g.scale, (y + 4) * g.scale,
                                            int(34 * g.scale * max(0.0, min(1.0, a.level))), 4 * g.scale))
+
+    # ---- camera debugging view (F2) ------------------------------------------
+    CAM_T = {"title": "KAMERAS SKATS", "colour": "KRĀSA", "depth": "DZIĻUMS",
+             "no_picture": "NAV ATTĒLA", "no_depth": "NAV DZIĻUMA", "keyboard": "TASTATŪRA",
+             "failed": "KAMERA NAV ATVĒRTA", "see_terminal": "PILNS TEKSTS IR TERMINĀLĪ",
+             "bodies": "ĶERMEŅI", "none": "NEVIENA", "in_zone": "LAUKUMĀ", "out": "ĀRPUS",
+             "hands": "ROKAS AUGŠĀ", "player": "SPĒLĒTĀJS", "close": "F2 AIZVER"}
+
+    def _cam_picture(self, key, data, rect):
+        """Blit raw RGB bytes into a panel on the hd layer."""
+        g, k = self.g, self.g.scale
+        raw, size = data
+        img = pygame.image.frombuffer(raw, size, "RGB")
+        img = pygame.transform.scale(img, (rect.w * k, rect.h * k))
+        img = pygame.transform.flip(img, True, False)          # mirrored, like the games
+        g.hd.blit(img, (rect.x * k, rect.y * k))
+
+    def draw_camview(self):
+        g, k, C = self.g, self.g.scale, self.CAM_T
+        info = self.source.debug_info() or {}
+        hd = g.hd
+        pygame.draw.rect(hd, (*pal.balsam, 255), hd.get_rect())
+
+        def text(s, x, y, c=pal.plaster, **kw):
+            g.text(s, x, y, c, layer="hd", **kw)
+
+        text(C["title"], 6, 3, pal.amber)
+        text(C["close"], LO_W - 6, 3, pal.concrete, align="right")
+        left, right = pygame.Rect(6, 17, 152, 114), pygame.Rect(162, 17, 152, 114)
+        for rect, key, label, missing in ((left, "image", C["colour"], C["no_picture"]),
+                                          (right, "depth", C["depth"], C["no_depth"])):
+            pygame.draw.rect(hd, pal.dark(pal.daugava, 0.5),
+                             (rect.x * k, rect.y * k, rect.w * k, rect.h * k))
+            if info.get(key):
+                self._cam_picture(key, info[key], rect)
+            else:
+                text(missing, rect.centerx, rect.centery - 6, pal.concrete, align="center")
+            text(label, rect.x + 2, rect.y + 1, pal.amber, shadow=pal.balsam)
+            pygame.draw.rect(hd, pal.concrete, (rect.x * k, rect.y * k, rect.w * k, rect.h * k), 1)
+        # what the pose model found, drawn on both pictures; the locked player in amber
+        locked = self.lock.track_id if self.lock.state in (ACTIVE, LOST, ENROLLING) else None
+        for pid, pts in info.get("dets") or []:
+            c = pal.amber if pid == locked else pal.plaster
+            for rect in (left, right):
+                def at(n, rect=rect):
+                    x, y = pts[n]
+                    return (round((rect.x + (1.0 - x) * rect.w) * k), round((rect.y + y * rect.h) * k))
+                for a, b in self.BONES:
+                    if a in pts and b in pts:
+                        pygame.draw.line(hd, c, at(a), at(b), max(1, k // 2))
+                for n in pts:
+                    pygame.draw.circle(hd, c, at(n), max(1, k // 2))
+                if "nose" in pts:
+                    p = at("nose")
+                    g.text(str(pid), p[0] / k + 3, p[1] / k - 12, c, layer="hd", shadow=pal.balsam)
+        # status lines
+        y = 134
+        kind = info.get("kind") or (C["keyboard"] if self.source.name == "keyboard" else self.source.name)
+        line = str(kind)
+        if info.get("stream"):
+            line += "  " + info["stream"]
+        if info.get("device"):
+            line += "  " + str(info["device"])
+        if info.get("fps"):
+            line += f"  {info['fps']:.0f}/S"
+        text(line, 6, y, pal.verdigris)
+        text(f"{self.lock.state}", LO_W - 6, y, pal.amber, align="right")
+        y += 11
+        if info.get("error"):
+            text(C["failed"], 6, y, pal.carmine)
+            y += 11
+            words, row, rows = str(info["error"]).split(), "", []
+            for w in words:
+                if len(row) + len(w) + 1 > 51:
+                    rows.append(row)
+                    row = w
+                else:
+                    row = (row + " " + w).strip()
+            rows.append(row)
+            for r in rows[:2]:
+                text(r, 6, y, pal.plaster)
+                y += 11
+            return
+        bodies = self.last_bodies.bodies if self.last_bodies else []
+        if not bodies:
+            text(f"{C['bodies']}: {C['none']}", 6, y, pal.concrete)
+            return
+        for b in bodies[:3]:
+            if not b.has("l_hip", "r_hip"):
+                continue
+            hx, _, hz = b.hip
+            parts = [f"ID {b.track_id}", f"X {hx:+.2f}", f"Z {hz:.2f}"]
+            if b.complete:
+                parts.append(C["in_zone"] if in_zone(b) else C["out"])
+                if join_pose(b):
+                    parts.append(C["hands"])
+            if b.track_id == locked:
+                parts.append(C["player"])
+            text(" ".join(parts), 6, y, pal.amber if b.track_id == locked else pal.plaster)
+            y += 11
