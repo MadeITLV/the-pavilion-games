@@ -8,3 +8,6 @@ min_rise = 0.10
 [actions.TUPIES]
 move = "squat"
 on = 0.45
+
+[actions.SKREJIENS]    # running on the spot before a stop; the game reads the pace as a level
+move = "run"

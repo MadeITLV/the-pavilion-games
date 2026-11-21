@@ -21,5 +21,8 @@ on = 0.40
 move = "hand_to_mouth"
 on = 0.7
 
+[actions.VIENA_KAJA]     # one foot off the floor, either one: the stork
+move = "one_leg"
+
 [actions.NEKUSTIES]      # level 1 like stone, 0 moving. The game reads it every tick of a hold
 move = "still"

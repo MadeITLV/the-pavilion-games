@@ -3,3 +3,6 @@
 
 [actions.TVER]
 move = "lunge"
+
+[actions.SASIT]        # a clap startles the ducks: they freeze for a moment
+move = "clap"

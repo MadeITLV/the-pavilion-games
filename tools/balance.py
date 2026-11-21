@@ -109,9 +109,10 @@ def tramvajs(level, seed):
             clear = all(abs(o.x - tok[0]) > 60 for o in s.obstacles)
             if 0.25 < d < 0.32 and clear and s.alt <= 0 and rng.random() < ok:
                 jump = True
-        rules.update(s, DT, jump, squat)
+        rules.update(s, DT, jump, squat, pace=ok * 0.8)     # runs the sprint as well as it dodges
         t += DT
-    return t, s.score, dict(stops=s.stops, talons=getattr(s, "taken", 0), won=getattr(s, "won", False))
+    return t, s.score, dict(stops=s.stops, talons=getattr(s, "taken", 0), won=getattr(s, "won", False),
+                            boarded=s.boardings)
 
 
 def balodis(level, seed):
