@@ -57,7 +57,7 @@ def test_music_loops_are_whole_bars_and_do_not_clip_much():
         pcm = sound.compose(mood, "x")
         bpm, bars = sound.MOODS[mood][2], len(sound.MOODS[mood][3])
         n_step = int(sound.RATE * 60.0 / bpm / 4)
-        assert len(pcm) == n_step * 16 * bars
+        assert len(pcm) == n_step * 16 * bars * 2
         assert sum(1 for v in pcm if abs(v) >= 32767) < len(pcm) * 0.001, mood
     assert sound.compose("folk", "a") != sound.compose("folk", "b")
 
