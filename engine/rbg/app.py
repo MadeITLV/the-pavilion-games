@@ -17,7 +17,7 @@ from .frames import LO_W, LO_H
 from .inputs import PlayerInput
 from .juice import FX
 from .loader import discover, GameError
-from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, ZONE, ZONE2_HALF_WIDTH, in_zone, join_pose
+from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, ZONE, ZONE2_HALF_WIDTH, in_zone, join_pose, place
 from .palette import pal
 from .render import G
 from .sound import Sound
@@ -820,7 +820,7 @@ class App:
                 continue
             if not b.has("l_hip", "r_hip"):
                 continue
-            x, _, z = b.hip
+            x, z = place(b)          # real metres: a webcam puts a child too far away
             if not b.complete and z >= ZONE["z_min"]:     # feet out of the picture: can't join
                 word = T["see_feet"]
             elif z > ZONE["z_max"]:
@@ -853,7 +853,7 @@ class App:
         hint = None
         if bodies:
             b = min(bodies, key=lambda b: b.hip[2])
-            x, _, z = b.hip
+            x, z = place(b)
             if z < ZONE["z_min"]:
                 hint = T["too_near"]
             elif not b.complete:

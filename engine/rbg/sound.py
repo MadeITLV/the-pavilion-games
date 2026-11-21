@@ -139,6 +139,9 @@ BUILTIN = {
     "tink": lambda p: mix(voice(2637 * p, 0.25, "sine", 0.25, decay=0.08),
                           voice(3951 * p, 0.18, "sine", 0.12, decay=0.05),
                           voice(5000 * p, 0.01, noise=1.0, vol=0.2)),
+    # a cat that disapproves: a sliding nasal "mee-ow"
+    "meow": lambda p: seq(voice(520 * p, 0.12, "saw", 0.16, f1=820 * p, attack=0.03, vib=0.04),
+                          voice(820 * p, 0.28, "saw", 0.16, f1=430 * p, vib=0.06, decay=0.2)),
     "cheer": lambda p: mix(voice(900 * p, 1.1, noise=1.0, vol=0.22, attack=0.25, decay=0.6),
                            *(voice(f * p, 0.9, "saw", 0.04, f1=f * 1.25 * p, attack=0.2, vib=0.05,
                                    decay=0.5) for f in (330, 392, 466, 523))),

@@ -806,6 +806,12 @@ def test_a_webcam_still_tells_a_child_from_an_adult():
         assert lo < lock.height < hi and abs(lock.height - real) < 0.12, (scale, lock.height, real)
         # the camera's own figure is the same for everyone: that is the problem being solved
         assert 1.55 < lock.measures["height"] < 1.80
+    # a child at 3 m is put at 4 m by the camera, outside the play area: still let in
+    from rbg.lock import in_zone, place, ZONE
+    kid = _as_webcam(Puppet(0.72, z=3.0).body(), ears=0.14)
+    assert kid.hip[2] > ZONE["z_max"] and in_zone(kid) and abs(place(kid)[1] - 3.0) < 0.15
+    grown = _as_webcam(Puppet(1.0, z=4.2).body(), ears=0.145)
+    assert not in_zone(grown)
     # with depth nothing is changed
     lock = PlayerLock(0, auto=True)
     p = Puppet(0.72); p.mouse_hand = None

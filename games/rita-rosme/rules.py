@@ -8,6 +8,8 @@ radio calls morning exercises and everybody in reach of the camera does them.
   * Hard exercises and gentle ones alternate, and one in the middle is a rest
     (stand on one leg, or stand still and breathe).
   * The last one is the free programme: anything you do counts.
+  * Once a round the radio crackles in the middle of an exercise: STOP! Whoever
+    stands still until it comes back gets a bonus for discipline.
   * The people watching are the courtyard. The livelier they are, the more
     every repetition is worth, up to double.
 
@@ -27,6 +29,10 @@ FREE = 7.0               # the free programme at the end
 END_CARD = 3.5
 SLOTS = 7                # exercises before the free programme
 REP, NORM_BONUS, FREE_REP = 10, 30, 5
+FREEZE_S = 2.6           # the radio crackles: stand still this long...
+FREEZE_GRACE = 0.7       # ...after this long to notice
+FREEZE_BONUS = 40
+FREEZE_AT = (1.8, 3.4)   # how far into an exercise it happens
 LEAN = 0.4               # how far a lean has to go to count
 HOLD_ON = 0.5            # level at which a held pose counts as held
 REP_GAP = 0.18           # the same move cannot count twice within this
@@ -74,6 +80,12 @@ class Round:
         self.flow = flow
         self.n = players
         self.order = programme(self.rng)
+        # the crackle comes in one of the lively exercises, never the first and never the rest
+        self.freeze_slot = self.rng.choice([i for i in range(1, SLOTS) if self.order[i] in HARD])
+        self.freeze_at = self.rng.uniform(*FREEZE_AT)
+        self.frozen = [True] * players             # still standing still, during a crackle
+        self.froze = [0] * players                 # crackles stood through
+        self._work_t = 0.0
         self.phase = "READY"       # READY -> CALL -> WORK -> ... -> FREE -> END, then self.done
         self.t = 0.0
         self.slot = -1             # index into order; SLOTS is the free programme
@@ -102,8 +114,8 @@ class Round:
 
     @property
     def left(self):
-        span = {"CALL": CALL, "WORK": WORK, "FREE": FREE}.get(self.phase, 0.0)
-        return max(0.0, span - self.t)
+        span = {"CALL": CALL, "WORK": WORK, "FREE": FREE, "FREEZE": WORK}.get(self.phase, 0.0)
+        return max(0.0, span - (self._work_t if self.phase == "FREEZE" else self.t))
 
     def _level(self):
         return self.flow.level if self.flow is not None else 0.4
@@ -194,8 +206,27 @@ class Round:
             for i, p in enumerate(players):
                 if p:
                     self._count(i, p, dt)
-            if self.t >= WORK:
+            if self.slot == self.freeze_slot and self.t >= self.freeze_at:
+                self.freeze_slot = -1
+                self._work_t, self.phase, self.t = self.t, "FREEZE", 0.0
+                self.frozen = [bool(p) for p in players]
+                self.messages.append(("freeze", {}))
+            elif self.t >= WORK:
                 self._close()
+        elif self.phase == "FREEZE":
+            if self.t >= FREEZE_GRACE:
+                for i, p in enumerate(players):
+                    if self.frozen[i] and p.get("still", 0.0) < HOLD_ON:
+                        self.frozen[i] = False
+                        self.events.append(("moved", i, {}))
+            if self.t >= FREEZE_S:
+                for i in range(self.n):
+                    if self.frozen[i]:
+                        self.froze[i] += 1
+                        self.scores[i] += FREEZE_BONUS
+                        self.events.append(("froze", i, {"points": FREEZE_BONUS}))
+                self.phase, self.t = "WORK", self._work_t
+                self.messages.append(("go", {"key": self.key, "again": True}))
         elif self.phase == "FREE":
             for i, p in enumerate(players):
                 last = self._last[i]
@@ -216,5 +247,5 @@ class Round:
 
     def result(self):
         return {"score": self.score, "by": list(self.scores), "rank": rank_for(max(self.scores)),
-                "details": {"reps": list(self.total_reps), "norms": list(self.norms),
+                "details": {"reps": list(self.total_reps), "norms": list(self.norms), "froze": list(self.froze),
                             "programme": list(self.order)}}
