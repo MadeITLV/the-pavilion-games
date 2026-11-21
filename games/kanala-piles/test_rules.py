@@ -138,3 +138,29 @@ def test_a_cheering_crowd_throws_bread():
     assert not r.cheer()                       # one loaf at a time
     assert len([s for s in r.swimmers if s.kind in rules.REAL]) >= 3
     assert r.cheers == 1
+
+
+def test_a_clap_freezes_the_ducks_and_sends_the_swan_off():
+    r = playing()
+    duck, swan = put(r, "ATRA", x=600), put(r, "GULBIS", x=900)
+    rubber = put(r, "GUMIJA", x=300)
+    assert r.clap()
+    x, rx = duck.x, rubber.x
+    for _ in range(60):
+        r.update(1 / 60)
+    assert duck.x == x and rubber.x != rx          # the real duck sits still, the rubber one never noticed
+    assert swan.scared > 0
+    assert not r.clap()                            # a second clap right away does nothing
+    for _ in range(60):
+        r.update(1 / 60)
+    assert duck.x != x                             # and then it swims on
+
+
+def test_a_player_who_never_claps_is_told_once():
+    r = playing()
+    seen = set()
+    for _ in range(int(14 * 60)):
+        r.update(1 / 60)
+        if r.banner:
+            seen.add(r.banner[0])
+    assert "SASIT" in seen
