@@ -168,7 +168,10 @@ round. Return a `Result` to save the score so far, or None (the default) to drop
 | `ctx.rng`, `ctx.seed` | a seeded `random.Random` and its seed; use it for all randomness |
 | `ctx.t(key, **fields)` | string from `strings.toml`, formatted with `str.format` |
 | `ctx.image(name)` | `pygame.Surface` loaded from `assets/name`, cached, with alpha |
-| `ctx.sound(name, volume=1.0)` | plays `assets/name.wav` or `.ogg`, or a built-in: `blip`, `hit`, `miss`, `coin`, `jump`, `lose`, `fanfare` |
+| `ctx.sound(name, volume=1.0, pitch=None)` | plays `assets/name.wav` or `.ogg`, or a built-in: `blip`, `hit`, `miss`, `coin`, `jump`, `lose`, `fanfare`, `pop`, `tick`, `whoosh`, `swish`, `thud`, `chop`, `splash`, `crunch`, `chime`, `step`, `hurt`, `power`, `count`, `go`, `quack`, `boing`, `bell`. Built-ins shift a semitone at random so repeats don't grate; `pitch` (semitones) fixes it |
+| `ctx.combo_sound(n)` | a note that climbs a pentatonic scale with the nth hit of a chain |
+| `ctx.music(mood=None, hurry=False)` | the round's loop starts by itself; call this to switch mood or, with `hurry=True`, speed it up for the last seconds. `ctx.music_stop()` stops it |
+| `ctx.fx` | the round's effects, see "Game feel" below |
 | `ctx.format_score(n)` | the score as the board prints it |
 | `ctx.W`, `ctx.H` | 320, 180 |
 | `ctx.pal` | the shared palette |
@@ -210,6 +213,32 @@ Two layers. Draw the 8-bit world on `g.lo` and the detailed sprites with `g.spri
 | `g.text_width(s, scale=1)` | width without drawing |
 | `g.pal` | the palette |
 | `g.shake(dx, dy)` | offsets both layers for this frame |
+| `g.nudge(dx, dy)` | adds to this frame's offset (what `ctx.fx` uses) |
+
+### Game feel: `ctx.fx`
+
+The engine ticks `ctx.fx` before `update` and draws it after `draw`, above
+everything. Coordinates are lo units; pieces snap to the lo grid so they
+look 8-bit. It has its own random stream, so effects never change a seeded round.
+
+| Call | Does |
+| --- | --- |
+| `fx.good(x, y, text=None, color=None)` | a clean hit: sparks, ring, burst, score pop, 35 ms hit-stop, bumps "score" |
+| `fx.bad(x=None, y=None, text=None)` | a mistake: red flash, shake, falling red pop |
+| `fx.big(x, y, text=None, color=None)` | a bonus: everything at once, bigger |
+| `fx.burst(x, y, color, n=14, speed=70, ...)` | spray of pixels; `angle`, `spread` aim it |
+| `fx.sparks(x, y, color, n)` / `fx.shards(x, y, color)` | streaks for cuts, tumbling bits for things broken |
+| `fx.dust(x, y)` / `fx.splash(x, y)` / `fx.confetti()` | landing puff, water, celebration |
+| `fx.ring(x, y, r0, r1, color)` | expanding circle |
+| `fx.pop(text, x, y, color, scale=1)` / `fx.banner(text)` | text that punches in and floats up / a big centre call |
+| `fx.shake(trauma)` | add 0..1 trauma; offset is trauma squared, eases out |
+| `fx.hitstop(secs)` | freeze `update` (not `draw`) for up to 0.2 s |
+| `fx.flash(color, secs, alpha)` | whole-screen tint that fades |
+| `fx.bump(name)` + `fx.bump_scale(name, base)` | make a HUD number jump when it changes |
+| `fx.combo(window=1.5)` / `fx.break_combo()` | count a chain of hits; returns its length |
+
+`rbg.juice` also has easing helpers: `ease_out_cubic`, `ease_out_back`,
+`ease_out_elastic`, `punch(t)` (scale overshoot) and `squash(t)` (landing squash).
 
 Text is upper case only: lower case input is drawn as capitals. The font holds
 A to Z, 0 to 9, the Latvian letters Ā Č Ē Ģ Ī Ķ Ļ Ņ Š Ū Ž and `. , ! ? : ; - + / ( ) % ' " * = < >`.
@@ -219,6 +248,13 @@ Palette (`g.pal.NAME`, RGB tuples, same as the covers): `balsam` (30,26,28),
 `daugava` (36,54,79), `tram` (63,111,168), `carmine` (158,43,53), `brick` (200,85,61),
 `amber` (226,163,58), `verdigris` (95,168,143), `concrete` (142,140,132),
 `plaster` (239,230,207), `white`. `g.pal.lite(c, f=0.35)` and `g.pal.dark(c, f=0.35)` give tints.
+
+### Music
+
+Each round gets a short chiptune loop written by the engine from the game's
+mood: `music = "folk"` in `game.toml` (one of `bouncy`, `folk`, `lilt`, `chase`,
+`polka`, `groove`, or `off`). Each game id gets its own melody. `--no-music` turns
+it off; the pause screen ducks it.
 
 ## 6. Text table: `strings.toml`
 

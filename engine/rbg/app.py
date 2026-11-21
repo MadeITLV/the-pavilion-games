@@ -117,7 +117,7 @@ class App:
         self.window = pygame.display.set_mode(size, flags)
         ww, wh = self.window.get_size()
         self.g = G(max(1, min(ww // LO_W, wh // LO_H)))
-        self.sound = Sound(enabled=not args.mute)
+        self.sound = Sound(enabled=not args.mute, music=not getattr(args, "no_music", False))
         self.store = Store(args.data)
         every, self.errors = discover(args.games)
         for e in self.errors:
@@ -153,6 +153,7 @@ class App:
         self.last_body = None
         self.practiced = set()
         self.game = None
+        self.fx = None
         self.spec = None
         self.inp = None
         self.dwell = None
@@ -160,6 +161,8 @@ class App:
 
     # ------------------------------------------------------------------
     def go(self, state, **kw):
+        if getattr(self, "state", None) == "play" and state != "play":
+            self.sound.music_stop()
         self.state = state
         self.state_t = 0.0
         self.sv = kw                      # state variables
@@ -552,7 +555,9 @@ class App:
         except Exception as e:
             self.fail(f"{type(e).__name__}: {e}")
             return
+        self.fx = ctx.fx
         self.go("play")
+        self.sound.music(spec.music, spec.id)
 
     def fail(self, msg):
         traceback.print_exc()
@@ -607,15 +612,20 @@ class App:
         g = self.g
         paused = self.lock.state != ACTIVE and self.spec.on_lost == "pause"
         res = None
+        fx = self.fx
         try:
             if not paused:
                 self.round_t += dt
                 self.inp.tick(dt, self.frames)
-                res = self.game.update(dt, self.inp)
+                fx.update(dt)
+                if not fx.frozen:            # hit-stop: the game holds still for a beat
+                    res = self.game.update(dt, self.inp)
             self.game.draw(g)
+            fx.draw(g)
         except Exception as e:
             self.fail(f"{type(e).__name__}: {e}")
             return
+        self.sound.music_volume(0.3 if paused else 1.0)
         if paused:
             left = max(0, int(RELEASE - self.lock.away + 0.99))
             pygame.draw.rect(g.hd, (20, 14, 22, 190), g.hd.get_rect())

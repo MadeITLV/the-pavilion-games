@@ -1,9 +1,11 @@
 """What a game plug-in sees: Game, Result and the round context."""
 from dataclasses import dataclass, field
 import os
+import random
 import pygame
 from .flow import Flow
 from .palette import pal
+from .juice import FX
 
 
 @dataclass
@@ -62,6 +64,8 @@ class Context:
         self._sound = sound
         self._images = {}
         self.flow = flow if flow is not None else Flow()
+        # effects get their own random stream so they never change the game's
+        self.fx = FX(random.Random(f"fx:{seed}"))
 
     def t(self, key, **fields):
         return self._spec.text(key, **fields)
@@ -77,8 +81,19 @@ class Context:
             self._images[name] = img
         return img
 
-    def sound(self, name, volume=1.0):
-        self._sound.play(name, volume, os.path.join(self._spec.folder, "assets"))
+    def sound(self, name, volume=1.0, pitch=None):
+        self._sound.play(name, volume, os.path.join(self._spec.folder, "assets"), pitch)
+
+    def combo_sound(self, n, volume=0.8):
+        """A note that climbs with the nth hit of a chain."""
+        self._sound.combo(n, volume)
+
+    def music(self, mood=None, hurry=False):
+        """Switch the round's loop: another mood, or hurry=True for the last stretch."""
+        self._sound.music(mood or self._spec.music, self._spec.id, hurry)
+
+    def music_stop(self, fade_ms=500):
+        self._sound.music_stop(fade_ms)
 
     def format_score(self, n):
         return self._spec.format_score(n)
