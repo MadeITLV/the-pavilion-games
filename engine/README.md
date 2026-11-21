@@ -201,7 +201,7 @@ and has the same methods.
 - `inp.listen("LEC", "TUPIES")`: from now on only these actions fire and turn on or off; the others stay quiet though their levels are still read. `inp.listen()` hears everything again. Asking only for the move that matters now stops one move setting off another.
 - `inp.exertion`: 0 to 1, how hard the player has moved over the last quarter minute. Ease off after a hard stretch.
 - `inp.events`: every Event this tick, in order.
-- `inp.pointer("right")`, `inp.pointer("left")`: a Pointer with `.x`, `.y` (floats in 320x180 screen units, can leave the screen), `.tracked` (bool), `.speed` (arm lengths per second, updated every tick), `.vx`, `.vy` (screen units per second). `inp.pointer()` gives the more active hand.
+- `inp.pointer("right")`, `inp.pointer("left")`: a Pointer with `.x`, `.y` (floats in 320x180 screen units, can leave the screen), `.tracked` (bool), `.speed` (arm lengths per second, updated every tick), `.vx`, `.vy` (screen units per second). `inp.pointer()` gives the more active hand. A moving pointer is drawn up to 0.07 s ahead of where the camera last saw the hand (at most 24 units), which takes back about a third of the camera's delay; a resting one sits exactly on the hand.
 - `inp.frame`: the raw player frame (3D joints, baseline, signals) for custom detectors, or None.
 - `inp.t`: seconds since the round started, pauses excluded.
 - `inp.crowd`: the people watching, see "The crowd" below.
@@ -545,6 +545,7 @@ sudo .venv/bin/python engine/run.py --input realsense   # RealSense colour + dep
 - The camera is opened on the main thread before the window, which is what lets macOS show its camera permission prompt.
 - `--debug` or F2 shows the camera debugging view. A camera that failed to open does not stop the program: the view comes up and says why.
 - `webcam` needs no RealSense software and can read the D435's colour camera like any webcam. Every library move works with it. `lunge` reads the arm getting shorter instead of the hand's distance and also fires on a hand brought down fast, and `kick` asks for less speed. Distance is a guess from the size of the torso in the picture; the engine corrects it for bending forward (`frame.distance`) and reads a player's real height from the width of the head, so `player.child` works too.
+- Hands raised to join that leave the top of the picture still join: a missing wrist is placed beyond the elbow as a straight arm would have it.
 - A hand or foot the camera cannot find for a moment (behind the body, out of the picture) no longer loses the player: the joint keeps its last place against the hips, with confidence 0, and `pointer.tracked` goes False.
 - Mount the camera level at about chest height. The player stands 1.4 to 3.8 m away, within 0.9 m of the centre line.
 - `--record session.jsonl` saves what the camera saw (skeleton numbers only, no pictures); `--replay session.jsonl` plays it back.

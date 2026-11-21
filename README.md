@@ -47,6 +47,7 @@ pure rules module with its own tests. `games/paraugs` is a tiny example to copy.
 | Lāstekas | `cd games && uv run pytest lastekas` |
 | Rīta rosme | `cd games && uv run pytest rita-rosme` |
 | Dīvāns | `cd games && uv run pytest divans` |
+| Mikriņš | `cd games && uv run pytest mikrins` |
 
 `uv run tools/balance.py` lets bots play every game and prints round length and
 score by skill; run it before and after changing a rule. `uv run tools/shot.py GAME`

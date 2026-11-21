@@ -11,6 +11,23 @@ with `SDL_VIDEODRIVER=dummy` stay windowed). `--display N` picks the display; by
 now returns `(scale, gpu)` and caps the drawing at scale 4 (1280x720, the sprites' own
 density); bigger displays get `FULLSCREEN | SCALED` and the graphics card fills the screen.
 
+## 2026-11-21: joining with the hands out of the picture, and a pointer that leads
+
+- **Joining.** A tall player near a webcam raises the hands out of the top of the
+  picture. A body without wrists was not a whole body, so it could not join and was told
+  to show its feet. A missing wrist is now placed beyond the elbow where a straight arm
+  would have it (`lock.with_hands`), so the join pose is seen and the arm still gets
+  measured. Measured through the noisy stand-in, joining works 24 times of 24 on every
+  profile, in 1.7 s usually and 3.5 s at worst on the bad one, and in whole bot rounds of
+  all eleven games the player was never lost.
+- **Hand pointers lead.** A moving pointer is drawn up to 0.07 s ahead of the last
+  camera frame, from its steadied speed, never more than 24 units, and not at all below
+  40 units a second. Why: the pointer ran 118 to 139 ms behind the hand on a good to
+  usual picture; with the lead it is 83 to 110 ms, and no shakier at rest. Set
+  `rbg.inputs.POINTER_LEAD = 0` to switch it off.
+
+Tests: `uv run pytest engine/tests` (59 tests).
+
 ## 2026-11-21: a webcam's guesses about size and distance, put right
 
 A webcam has no depth, so the camera source takes every torso to be half a metre long

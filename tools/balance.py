@@ -340,9 +340,30 @@ def divans(level, seed):
     return r.play, r.score, dict(floor=r.floor, home=r.won, bumps=r.bumps, cat=r.cat_floors)
 
 
+def mikrins(level, seed):
+    rules = load("mikrins", "rules")
+    ok, late, _ = SKILL[level]
+    rng = random.Random(seed * 7 + 11)
+    r = rules.Round(seed)
+    queue, t = [], 0.0
+    while not r.done and t < LIMIT:
+        hidden = [th for th in r.things if not decide(th, ok ** 0.5, rng)]      # some things are seen too late
+        for th in hidden:
+            th._was, th.done = th.done, th.done or th.z > 0.5
+        steer = rules.driver(r, care=ok) + rng.uniform(-1, 1) * 0.5 * (1 - ok)
+        for th in hidden:
+            th.done = th._was
+        queue.append(steer)
+        hold = queue[0] if len(queue) <= late / DT else queue.pop(0)
+        r.update(DT, hold)
+        t += DT
+    return r.drive, r.score, dict(last_stop=r.won, carried=r.carried, missed=r.missed, crashes=r.crashes,
+                                  potholes=r.bumps)
+
+
 BOTS = {"tirgus-cirtiens": tirgus, "pedejais-tramvajs": tramvajs, "jumta-balodis": balodis,
         "kanala-piles": piles, "baravika": baravika, "uz-kortockam": kortockas,
-        "goda-sardze": sardze, "lastekas": lastekas, "rita-rosme": rosme, "divans": divans}
+        "goda-sardze": sardze, "lastekas": lastekas, "rita-rosme": rosme, "divans": divans, "mikrins": mikrins}
 
 
 # ---------------------------------------------------------------- the report
