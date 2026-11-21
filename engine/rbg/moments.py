@@ -3,7 +3,7 @@
 Seeing your own body on the screen is the heart of a camera game, and the most
 fun part of a round is over in a blink. Moments keeps every body frame of a
 round (numbers only, no picture), and when the round ends picks the one moment
-worth showing again: the highest jump, the fastest hand, the highest kick, the
+worth showing again: the highest jump, the fastest hand, the highest knee, the
 deepest squat, or one the game itself pointed at with ctx.moment(). The shell
 plays it back at half speed with a trail, with what it measured: "LĒCIENS 31 CM".
 
@@ -18,7 +18,7 @@ SLOW = 0.5              # playback speed
 WORTH = 0.55            # below this nothing is shown
 # what counts as a full-score moment of each kind
 FULL_JUMP = 0.30        # hip rise, leg lengths
-FULL_KICK = 0.75        # ankle height above the floor, leg lengths
+FULL_KICK = 0.38        # a knee this far above where it stands, leg lengths
 FULL_HAND = 6.0         # wrist speed, arm lengths a second
 FULL_SQUAT = 0.42       # hip drop, leg lengths
 
@@ -73,7 +73,8 @@ class Moments:
     def _candidates(self):
         fr, base = self.frames, self.base
         out = []
-        need = ("l_hip", "r_hip", "l_ankle", "r_ankle", "l_wrist", "r_wrist", "l_shoulder", "r_shoulder")
+        need = ("l_hip", "r_hip", "l_knee", "r_knee", "l_wrist", "r_wrist", "l_shoulder", "r_shoulder")
+        knee_y = base.knee_y if base.knee_y is not None else (base.hip_y + base.ankle_y) / 2
 
         def hand(joints, s):            # the wrist against the chest: the hand's own speed
             w, l, r = joints[s + "_wrist"], joints["l_shoulder"], joints["r_shoulder"]
@@ -87,15 +88,15 @@ class Moments:
             # the middle of three frames: one misplaced joint is not a record
             p = {n: _mid3(a[n], j[n], b[n]) for n in need}
             hip_y = (p["l_hip"][1] + p["r_hip"][1]) / 2
-            feet = min(p["l_ankle"][1], p["r_ankle"][1]) - base.ankle_y
+            knees = min(p["l_knee"][1], p["r_knee"][1]) - knee_y       # feet are never looked at
             rise = (hip_y - base.hip_y) / base.leg
-            if feet > 0.04 * base.leg and rise > 0.10:
-                cm = min(rise * base.leg, feet + 0.05 * base.leg) * self.scale * 100
+            if knees > 0.04 * base.leg and rise > 0.10:
+                cm = min(rise * base.leg, knees + 0.05 * base.leg) * self.scale * 100
                 best["jump"] = max(best.get("jump", (0, 0, 0)), (rise / FULL_JUMP, t, cm))
             for s in ("l", "r"):
-                lift = (p[s + "_ankle"][1] - base.ankle_y) / base.leg
-                other = (p[("r" if s == "l" else "l") + "_ankle"][1] - base.ankle_y) / base.leg
-                if lift > 0.3 and other < 0.08:
+                lift = (p[s + "_knee"][1] - knee_y) / base.leg
+                other = (p[("r" if s == "l" else "l") + "_knee"][1] - knee_y) / base.leg
+                if lift > 0.15 and other < 0.04:
                     best["kick"] = max(best.get("kick", (0, 0, 0)),
                                        (lift / FULL_KICK, t, lift * base.leg * self.scale * 100))
                 dt = tb - ta

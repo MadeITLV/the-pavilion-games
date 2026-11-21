@@ -15,7 +15,7 @@ def parse(argv=None):
     p.add_argument("--input", default="keyboard", choices=["keyboard", "replay", "realsense", "webcam"])
     p.add_argument("--replay", help="recorded session to play back (implies --input replay)")
     p.add_argument("--record", help="write every camera frame to this file")
-    p.add_argument("--noise", choices=["good", "normal", "bad", "webcam"],
+    p.add_argument("--noise", choices=["good", "normal", "bad", "webcam", "room"],
                    help="spoil the keyboard puppet or a replay the way a camera would (jitter, "
                         "dropped frames, delay), to try a game against a rough picture")
     p.add_argument("--games", default=os.path.join(ROOT, "games"), help="folder that holds the games")

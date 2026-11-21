@@ -3,6 +3,34 @@
 Newest first. Each entry says what changed and why. The contract itself is in
 `engine/README.md`.
 
+## 2026-11-21: nothing needs the feet, and a jump that reads sooner
+
+R: the room is too small, so the feet are often out of the picture; knees are the lowest
+point to count on. And: the jump can be more sensitive.
+
+- Joining, the lock and the whole-body check no longer need ankles: `rbg.lock.with_feet`
+  puts a missing ankle straight below its knee (confidence 0), and `rbg.lock.whole(body)`
+  is `with_feet(with_hands(body))`. The baseline keeps `knee_y`, and
+  `frame.knee_lift(side)` says how far a knee is above where it stood.
+- `kick`, `run`, `one_leg` and the replayed best moment read knees instead of ankles.
+  `hands_low` means hands at the knees or lower. `jump`, `squat`, `stand`, `step`, `lane`
+  were hips only already.
+- `kick` cannot be told from one sharp knee lift any more, so it waits until the other
+  knee has been down for 0.45 s: a run fires at most one kick, on its first step.
+- `run` also counts steps from the hips bobbing, for runners who barely lift their knees.
+- `jump` now fires at take-off, from how fast the hips go up (`min_speed`), not from a
+  height reached. On R's webcam recording (feet out of view, 11 real jumps in a tram
+  round): all 11 are caught about 0.2 s before the top, and none fire while running or
+  standing up from a squat. Real jumps there rise at 2.5 leg lengths a second or more,
+  running bobs at 1.0 or less; standing up fast is as quick as a jump but rises little,
+  which is what `from_squat` is for. The old rule fired on running bobs.
+  `pedejais-tramvajs` had its own `min_rise = 0.10`; removed so it takes the new default.
+- `--noise room` and `movecheck --profile room`: a webcam picture with no ankles. Every
+  move passes on it (jump 0% missed, kick 9.5%, run 3%).
+- Open: `step` fires now and then on a webcam while standing (the distance guess
+  wobbles); a deadband on the shoulder correction cured that but let a forward bend read
+  as a step back, so it is left as it was.
+
 ## 2026-11-21: one player only
 
 R: single-player games only. A second person can no longer join: `App.p2_open` is False

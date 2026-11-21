@@ -285,7 +285,7 @@ def main(argv=None):
     for m in moves:
         if m not in LIBRARY or m not in SCRIPTS:
             ap.error(f"no such move, or no script for it: {m}")
-    res = check(moves, a.profile or ["good", "normal", "bad"], a.loops, a.seeds, a.verbose)
+    res = check(moves, a.profile or ["good", "normal", "bad", "room"], a.loops, a.seeds, a.verbose)
     report(res)
     bad = 0
     for d in res.values():

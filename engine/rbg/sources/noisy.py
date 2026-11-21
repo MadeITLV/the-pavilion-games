@@ -16,6 +16,7 @@ What it models, in the order a frame goes through it:
             in metres at 2.5 m and growing with the distance from the camera
   depth     limbs get extra noise toward and away from the camera
   flat      no depth, as with a webcam: every joint sits at the body's distance
+  feet      False: the picture ends at the knees, there are no ankles at all
   spike     a wrist or an ankle jumps far off for one frame
   lose      a wrist or an ankle is not found for a moment; it keeps its last
             place for up to 0.25 s as the camera source does, then goes missing
@@ -43,8 +44,11 @@ PROFILES = {
     "webcam": dict(fps=30, drop=0.04, jitter=0.010, depth=0.0, spike=0.002, lose=0.002, delay=0.09,
                    flat=True),
 }
+# the same webcam in a small room: the picture ends at the knees
+PROFILES["room"] = dict(PROFILES["webcam"], feet=False)
 for _p in PROFILES.values():
     _p.setdefault("flat", False)
+    _p.setdefault("feet", True)
 LIMB_ENDS = ("l_wrist", "r_wrist", "l_ankle", "r_ankle")
 TRUNK = ("nose", "l_eye", "r_eye", "l_ear", "r_ear", "l_shoulder", "r_shoulder", "l_hip", "r_hip")
 HOLD_S = 0.25
@@ -130,6 +134,8 @@ class NoisySource(Source):
         sig = p["jitter"] * k
         joints = {}
         for n, (x, y, z) in body.joints.items():
+            if not p["feet"] and n.endswith("_ankle"):
+                continue                                     # below the edge of the picture
             key = (tid, n)
             d = self.drift.setdefault(key, [0.0, 0.0, 0.0])
             # a slow wander (the model's own bias moves with the pose) plus fresh noise

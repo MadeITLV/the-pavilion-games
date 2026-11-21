@@ -111,6 +111,7 @@ class Baseline:
     arm: float
     spot_x: float
     spot_z: float
+    knee_y: float = None        # None in tapes made before knees were kept: see PlayerFrame.knee_lift
 
 
 @dataclass
@@ -146,6 +147,15 @@ class PlayerFrame:
     def offset_x(self):
         """Sideways offset from the standing spot, in body heights."""
         return (self.hip[0] - self.base.spot_x) / self.base.height
+
+    def knee_lift(self, side):
+        """How far a knee is above where it was when the player joined, in leg
+        lengths. The knees are the lowest part of the body the engine counts on:
+        feet are often out of the picture."""
+        ky = self.base.knee_y
+        if ky is None:
+            ky = (self.base.hip_y + self.base.ankle_y) / 2
+        return (self.j(SIDES[side] + "_knee")[1] - ky) / self.base.leg
 
     @property
     def flat(self):
