@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Digitized photo sprites and scenery for Mikriņš (polish round 10).
+
+  uv run --with pillow --with numpy --with scipy --with rembg --with onnxruntime \
+      python tools/digitize_mikrins.py
+
+Writes into games/mikrins/assets (makoni.png, the clouds, is made by
+tools/digitize_games.py --scenery and left alone):
+
+  hd sprites, 4 pixels per lo unit, drawn with g.sprite:
+    mikrins.png        the white minibus from behind (45 x 44 lo units, as rules.BUS_HALF)
+    zigulis_0..3.png   an old sedan from behind in four paints (cropped to the car: its width is th.half * 2)
+    tramvajs.png       a red and cream tram head-on (cropped to the tram)
+    bedre.png          a water-filled pothole (cropped to the hole)
+  lo layers, scaled by the game once per size and cached:
+    fasade_0..4.png    house fronts along the street, at 2 pixels per lo unit
+    pietura.png        the round "H" bus stop plate, at 2 pixels per lo unit
+    silueta.png        the old town's towers on the horizon, 360 x 46 lo pixels
+
+All photos are Open Images, CC BY 2.0, credited in CREDITS.md.
+"""
+import os
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+
+import photosprite as ps
+from digitize_games import crop
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.path.join(ROOT, "games", "mikrins", "assets")
+
+# engine/rbg/palette.py
+BALSAM = (24, 18, 24)
+DAUGAVA = (36, 54, 79)
+TRAM = (63, 111, 168)
+VERDIGRIS = (88, 160, 140)
+AMBER = (232, 170, 60)
+CARMINE = (190, 50, 60)
+BRICK = (150, 72, 52)
+CONCRETE = (142, 140, 132)
+PLASTER = (239, 230, 207)
+
+VAN = "test/80a565efffd3c695"         # a white Mercedes Vito from behind
+SEDAN = "test/5dd6d76d3a402eef"       # a 1957 Oldsmobile from behind
+TRAMCAR = "test/989532067e3483bb"     # a Toronto streetcar head-on, red and cream like a Riga Tatra
+POTHOLE = "test/035c2cfd1aaed54a"     # Toronto potholes
+STOP = "test/03390446d74c6576"        # a Berlin "H" stop sign
+TOWERS = [                            # spires for the skyline: (photo, crop, height in lo px, x of its middle)
+    ("test/e66feeca30f56dfa", (0.22, 0.66, 0.0, 0.62), 30, 52),       # Prague old town hall tower
+    ("test/4b2356a2d405e7d4", (0.46, 0.76, 0.08, 0.66), 45, 128),     # a tall white steeple
+    ("test/58f451b8ee77b512", (0.30, 0.72, 0.0, 0.66), 38, 214),      # Kraków, St Mary's two towers
+    ("test/e66feeca30f56dfa", (0.22, 0.66, 0.0, 0.62), 24, 300),
+]
+FACADES = [                           # house fronts: (photo, crop, tint, tint amount)
+    ("test/c4e179c1a2aa1672", (0.05, 0.91, 0.02, 0.77), VERDIGRIS, 0.12),
+    ("test/5807548c98054d4b", (0.24, 0.80, 0.30, 0.97), BRICK, 0.12),
+    ("test/ee7153412fc73f18", (0.17, 0.88, 0.37, 0.71), PLASTER, 0.10),
+    ("test/fed5e511958f0d8e", (0.0, 1.0, 0.08, 0.92), AMBER, 0.12),
+    ("test/01f110a4290f3df0", (0.18, 0.82, 0.30, 0.88), CONCRETE, 0.12),
+]
+PAINTS = [CARMINE, (226, 190, 80), (96, 150, 120), (236, 226, 200)]     # the cars' colours, as game.CARS
+
+
+def path(name):
+    return os.path.join(OUT, name + ".png")
+
+
+def tight(im):
+    """Crop a sprite to its opaque pixels."""
+    return im.crop(im.getchannel("A").getbbox())
+
+
+def cut(ref, box, pad=0.03):
+    return ps.largest_part(ps.cutout(crop(ps.photo(ref), box, pad)))
+
+
+def minibus():
+    """The van's back, with a little of its side. A route minibus has a rear window,
+    so the panel van gets glass painted onto its tailgate before it is digitized.
+    The outline is traced by hand (the van is white against white houses)."""
+    im = ps.photo(VAN)
+    W, H = im.size
+    im = white_balance(im, (0.58, 0.72, 0.50, 0.58), 0.9)
+    d = ImageDraw.Draw(im)
+    glass = (int(0.535 * W), int(0.30 * H), int(0.748 * W), int(0.455 * H))
+    d.rounded_rectangle(glass, radius=int(0.012 * W), fill=(34, 44, 58))
+    sheen = Image.new("RGB", (glass[2] - glass[0], glass[3] - glass[1]), (96, 120, 150))
+    mask = Image.linear_gradient("L").resize(sheen.size).transpose(Image.FLIP_TOP_BOTTOM).point(lambda v: v // 3)
+    im.paste(sheen, glass[:2], mask)
+    outline = [(0.40, 0.27), (0.52, 0.255), (0.72, 0.265), (0.755, 0.30), (0.768, 0.40), (0.768, 0.60),
+               (0.758, 0.70), (0.70, 0.745), (0.56, 0.77), (0.50, 0.775), (0.47, 0.80), (0.40, 0.80)]
+    a = Image.new("L", im.size, 0)
+    ImageDraw.Draw(a).polygon([(x * W, y * H) for x, y in outline], fill=255)
+    im.putalpha(a)
+    box = (int(0.40 * W), int(0.255 * H), int(0.768 * W), int(0.80 * H))
+    rgba = im.crop(box)
+    rgba = rgba.resize((rgba.height * 45 // 44, rgba.height), Image.LANCZOS)    # the game's 45 x 44
+    out = ps.digitize(rgba, (184, 180), (180, 176), colours=20, cell=2, anchor="bottom", contrast=1.12)
+    out = tight(out).resize((180, 176), Image.NEAREST)
+    out.save(path("mikrins"))
+    return out
+
+
+def white_balance(rgba, box, level=0.97):
+    """The van stands in shade and comes out blue: scale the channels so the paint
+    in box (fractions of the picture) is the warm white of the game's plaster."""
+    arr = np.array(rgba).astype(np.float32)
+    h, w = arr.shape[:2]
+    x0, x1, y0, y1 = box
+    patch = arr[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)]
+    patch = patch[patch[..., 3] > 128][:, :3] if arr.shape[2] == 4 else patch.reshape(-1, 3)
+    ref = np.median(patch, 0)
+    arr[..., :3] *= (np.array(PLASTER, np.float32) * level) / np.maximum(ref, 1)
+    return Image.fromarray(arr.clip(0, 255).astype(np.uint8))
+
+
+def recolour(rgba, paint, window):
+    """Paint a black car another colour: the dark, colourless bodywork takes the paint,
+    chrome, lamps and the rear window (box as fractions of the cut-out) keep theirs."""
+    arr = np.array(rgba).astype(np.float32)
+    h, w = arr.shape[:2]
+    rgb = arr[..., :3] / 255.0
+    lum = rgb.mean(-1)
+    sat = rgb.max(-1) - rgb.min(-1)
+    body = np.clip((0.42 - lum) * 6, 0, 1) * np.clip((0.25 - sat) * 6, 0, 1)
+    ys, xs = np.mgrid[0:h, 0:w]
+    x0, x1, y0, y1 = window
+    glass = (xs > x0 * w) & (xs < x1 * w) & (ys > y0 * h) & (ys < y1 * h)
+    body[glass] = 0
+    shade = np.clip(0.42 + lum * 2.4, 0, 1.25)[..., None]
+    col = np.array(paint, np.float32)[None, None, :] / 255.0 * shade
+    arr[..., :3] = (rgb * (1 - body[..., None]) + col * body[..., None]) * 255
+    return Image.fromarray(arr.clip(0, 255).astype(np.uint8))
+
+
+def cars():
+    rgba = cut(SEDAN, (0.08, 1.0, 0.24, 0.90))
+    rgba = tight(rgba)
+    for i, paint in enumerate(PAINTS):
+        im = recolour(rgba, paint, (0.24, 0.80, 0.03, 0.22))
+        out = ps.digitize(im, (220, 120), (216, 116), colours=18, cell=2, anchor="bottom")
+        tight(out).save(path(f"zigulis_{i}"))
+
+
+def tram():
+    rgba = cut(TRAMCAR, (0.21, 0.56, 0.36, 0.89))
+    out = ps.digitize(rgba, (212, 240), (208, 236), colours=20, cell=2, anchor="bottom")
+    tight(out).save(path("tramvajs"))
+
+
+def pothole():
+    """An oval of a real pothole, edges broken up by an ordered dither, squashed flat
+    the way the street lies on the screen."""
+    im = crop(ps.photo(POTHOLE), (0.38, 0.80, 0.50, 0.80), 0.0)
+    w, h = 80, 22                                                       # 2 sprite pixels per digitized one
+    im = ImageEnhance.Contrast(im.resize((w, h), Image.LANCZOS)).enhance(1.25)
+    im = ImageEnhance.Brightness(im).enhance(0.7)
+    im = Image.blend(im, Image.new("RGB", (w, h), DAUGAVA), 0.35)
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    r = np.hypot((xs - w / 2 + 0.5) / (w / 2), (ys - h / 2 + 0.5) / (h / 2))
+    th = np.tile(ps.BAYER4, (h // 4 + 1, w // 4 + 1))[:h, :w]
+    alpha = (np.clip((1.0 - r) / 0.18, 0, 1) > th) * 255
+    rgba = np.dstack([np.array(im), alpha.astype(np.uint8)])
+    out = ps.reduce_colours(Image.fromarray(rgba), 12, dither=True)
+    out = ps.outline(Image.fromarray(np.pad(np.array(out), ((1, 1), (1, 1), (0, 0)))), BALSAM)
+    tight(out).resize((tight(out).width * 2, tight(out).height * 2), Image.NEAREST).save(path("bedre"))
+
+
+def stop_sign():
+    """The round plate only (the post stays drawn), at 2 pixels per lo unit."""
+    im = crop(ps.photo(STOP), (0.515, 0.705, 0.11, 0.40), 0.0)
+    w, h = 24, 24
+    im = ImageEnhance.Brightness(im.resize((w, h), Image.LANCZOS)).enhance(2.3)
+    im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.3)).enhance(1.5)
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+    plate = np.hypot(xs - w / 2 + 0.5, ys - h / 2 + 0.5) <= w / 2
+    rgba = np.dstack([np.array(im), np.where(plate, 255, 0).astype(np.uint8)])
+    out = ps.reduce_colours(Image.fromarray(rgba), 8, dither=False)
+    out = ps.outline(Image.fromarray(np.pad(np.array(out), ((1, 1), (1, 1), (0, 0)))), BALSAM)
+    out.save(path("pietura"))
+
+
+def facades():
+    """House fronts, flat-on, at 2 pixels per lo unit: 300 wide and as tall as
+    the photo is (the game sets the house's height and keeps the aspect)."""
+    for i, (ref, box, tint, k) in enumerate(FACADES):
+        im = crop(ps.photo(ref), box, 0.0)
+        w = 300
+        h = round(im.height * w / im.width)
+        im = im.resize((w, h), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=2, percent=50, threshold=2))
+        layer = ps.backdrop(im, size=(w, h), colours=20, tint=tint, tint_amount=k, contrast=1.12, colour=1.05)
+        # one digitized pixel per lo pixel at full size, so far houses do not shimmer
+        small = layer.resize((w // 2, h // 2), Image.BOX).resize((w, h), Image.NEAREST)
+        small = ps.reduce_colours(small.convert("RGBA"), 20, dither=False).convert("RGB")
+        small.save(path(f"fasade_{i}"))
+        print(f"fasade_{i}: {w}x{h}")
+
+
+def sky_mask(im):
+    """True where the photo shows sky: like the colour at the top and joined to it."""
+    from scipy import ndimage
+    arr = np.array(im).astype(np.float32)
+    top = np.median(arr[:max(2, arr.shape[0] // 30)].reshape(-1, 3), 0)
+    dist = np.abs(arr - top).sum(-1)
+    near = dist < 70
+    lab, n = ndimage.label(near)
+    keep = set(np.unique(lab[0])) - {0}
+    sky = np.isin(lab, list(keep))
+    return ndimage.binary_opening(sky, iterations=1)
+
+
+def skyline():
+    """Spires of real old towns lined up along the horizon, a row of low roofs
+    between them, all in the dusk blue of the far city so the street stands out."""
+    W, H = 360, 46
+    tones = [ps_mix(DAUGAVA, TRAM, 0.25), ps_mix(DAUGAVA, TRAM, 0.55), ps_mix(TRAM, CONCRETE, 0.4),
+             ps_mix(TRAM, PLASTER, 0.4)]
+    lum = np.zeros((H, W), np.float32)
+    solid = np.zeros((H, W), bool)
+    for ref, box, height, mid in TOWERS:
+        im = crop(ps.photo(ref), box, 0.0)
+        k = height * 2 / im.height                                    # build at 2x, shrink after
+        im = im.resize((max(1, round(im.width * k)), height * 2), Image.LANCZOS)
+        sky = sky_mask(im)
+        a = Image.fromarray(np.where(sky, 0, 255).astype(np.uint8)).resize((im.width // 2, height), Image.BOX)
+        g = im.convert("L").resize((im.width // 2, height), Image.BOX)
+        a, g = np.array(a) > 127, np.array(g).astype(np.float32)
+        if a.any():                                                   # its own light and shade, spread out
+            lo_, hi_ = np.percentile(g[a], 5), np.percentile(g[a], 95)
+            g = np.clip((g - lo_) / max(1.0, hi_ - lo_), 0, 1) * 0.8 + 0.2
+        x0 = mid - a.shape[1] // 2
+        for y in range(height):
+            for x in range(a.shape[1]):
+                X, Y = x0 + x, H - height + y
+                if 0 <= X < W and a[y, x]:
+                    solid[Y, X] = True
+                    lum[Y, X] = g[y, x]
+    # roofs between the towers: a gentle zigzag of gables, 6..12 px high, filled with
+    # the towers' own texture brightness so the band reads as more of the same city
+    rng = np.random.default_rng(7)
+    x = 0
+    while x < W:
+        gw, gh = int(rng.integers(10, 22)), int(rng.integers(4, 10))
+        for dx in range(gw):
+            top = gh - abs(dx - gw / 2) * (0.9 if rng.random() < 0.5 else 0.5) if gw < 14 else gh
+            for y in range(max(0, int(H - top)), H):
+                if x + dx < W and not solid[y, x + dx]:
+                    solid[y, x + dx] = True
+                    lum[y, x + dx] = 0.3 + 0.35 * ((x + dx) % 5 == 0) * (y % 3 == 1)   # windows
+        x += gw
+    th = np.tile(ps.BAYER4, (H // 4 + 1, W // 4 + 1))[:H, :W]
+    t = np.clip(lum, 0, 1) * (len(tones) - 1)
+    idx = np.clip(np.floor(t * 0.85 + th), 0, len(tones) - 1).astype(np.int32)
+    out = np.zeros((H, W, 4), np.uint8)
+    out[..., :3] = np.array(tones, np.uint8)[idx]
+    out[..., 3] = np.where(solid, 255, 0)
+    Image.fromarray(out).save(path("silueta"))
+
+
+def ps_mix(a, b, f):
+    return tuple(round(x + (y - x) * f) for x, y in zip(a, b))
+
+
+def main():
+    minibus()
+    cars()
+    tram()
+    pothole()
+    stop_sign()
+    facades()
+    skyline()
+    print("photos:", " ".join(sorted(ps.used)))
+
+
+if __name__ == "__main__":
+    main()

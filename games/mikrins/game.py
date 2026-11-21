@@ -15,8 +15,10 @@ ROAD = 150                          # half the street's width in pixels at z = 0
 DEPTH = 1.6                         # how fast things shrink with distance
 SKIN = (232, 190, 160)
 COBBLE = ((112, 108, 104), (104, 100, 97))
-HOUSES = ((176, 132, 84), (124, 146, 122), (188, 170, 128), (150, 96, 80), (116, 132, 150))
-CARS = ((188, 60, 52), (226, 190, 80), (96, 150, 120), (236, 230, 214))
+FACADES = 5                         # fasade_N.png, photographed house fronts at 2 px per lo unit
+PAINTS = 4                          # zigulis_N.png, the same old sedan in four paints
+BUS_WINDOW = (16.5, 3.6, 26.0, 12.5)   # the rear window in the minibus picture, lo units from its top left
+BUS_LIGHTS = ((12, 21, 7, 10), (43, 20, 2, 10))   # its tail lights, left and right
 
 
 def scale_at(z):
@@ -38,6 +40,8 @@ class Mikrins(Game):
         self.puff = 0.0                                # seconds to the next puff of exhaust
         self.jolt = 0.0                                # the bus jumps on a bump, settles back
         self.door = 0.0                                # the door light after a pickup
+        self.lo_cache = {}                             # (name, size) -> lo surface: houses, stop plates
+        self.bus_cache = {}                            # (hd scale, lean step) -> the minibus, leaning
 
     def format_score(self, n):
         return str(n)
@@ -198,12 +202,8 @@ class Mikrins(Game):
         off = -int(self.clock * 3 + self.cam * 20) % cw
         lo.blit(clouds, (off - cw, 0))
         lo.blit(clouds, (off, 0))
-        skyline = pal.dark(pal.daugava, 0.1)                                               # Old Riga far ahead
-        shift = -self.cam * 12
-        for x, w, h in ((40, 26, 10), (78, 14, 16), (120, 30, 9), (176, 18, 13), (214, 34, 8), (262, 16, 12)):
-            pygame.draw.rect(lo, skyline, (x + shift, HOR - h, w, h))
-        for x, h in ((85, 34), (185, 26)):                                                 # two spires
-            pygame.draw.polygon(lo, skyline, [(x + shift - 3, HOR - 14), (x + shift + 3, HOR - 14), (x + shift, HOR - h)])
+        skyline = self.ctx.image("silueta.png")                                            # photographed spires far ahead
+        lo.blit(skyline, (round(-20 - self.cam * 12), HOR - skyline.get_height()))
         pygame.draw.rect(lo, pal.dark(pal.concrete, 0.12), (0, HOR, W, H - HOR))             # pavements
         far = 6.0
         step = 0.3
@@ -235,20 +235,14 @@ class Mikrins(Game):
                 continue
             s = scale_at(z)
             for side in (-1, 1):
-                col = HOUSES[(n * 3 + (side > 0)) % len(HOUSES)]
-                w, h = 150 * s, (58 + (n * 7 + side) % 3 * 16) * s
+                face = (n * 3 + (side > 0)) % FACADES
+                img = self._facade(face, (58 + (n * 7 + side) % 3 * 16) * s)
+                w, h = img.get_size()
                 x = self.sx(side * 1.42, z)
-                rect = pygame.Rect(x if side > 0 else x - w, self.sy(z) - h, w, h)
-                pygame.draw.rect(lo, pal.dark(col, 0.25), rect)
-                pygame.draw.rect(lo, col, rect.inflate(-max(1, 2 * s), 0))
-                for wx in range(3):                                                       # windows
-                    wr = pygame.Rect(rect.x + (16 + wx * 44) * s, rect.y + 12 * s, 18 * s, 20 * s)
-                    pygame.draw.rect(lo, pal.amber if (n + wx + side) % 4 == 0 else pal.daugava, wr)
-                pygame.draw.rect(lo, pal.dark(col, 0.45), (rect.x, rect.y - 3 * s, rect.w, max(1, 4 * s)))
-                if s > 0.3:                                                               # a door and a chimney up close
-                    dx = rect.x + (rect.w - 24 * s if side < 0 else 6 * s)
-                    pygame.draw.rect(lo, pal.dark(col, 0.5), (dx, rect.bottom - 22 * s, 16 * s, 22 * s))
-                    pygame.draw.rect(lo, pal.dark(col, 0.35), (rect.x + rect.w * 0.6, rect.y - 12 * s, 8 * s, 10 * s))
+                rect = pygame.Rect(round(x) if side > 0 else round(x) - w, round(self.sy(z)) - h, w, h)
+                lo.blit(img, rect)
+                roof = max(1, round(3 * s))                                               # the eaves
+                pygame.draw.rect(lo, pal.balsam, (rect.x, rect.y - roof, rect.w, roof))
                 if n % 2 == 0:                                                            # a lamp post
                     px = self.sx(side * 1.1, z)
                     pygame.draw.rect(lo, pal.balsam, (px, self.sy(z) - 64 * s, max(1, 2 * s), 64 * s))
@@ -261,41 +255,85 @@ class Mikrins(Game):
         x, y = self.sx(th.x, th.z), self.sy(th.z)
         if th.aside:                                               # pulled over for the green wave
             x += (1 if th.x > 0 else -1) * min(1.0, th.aside * 2.5) * 0.6 * ROAD * s
+        w = th.half * 2 * ROAD * s                                 # what the player steers around, exactly
+        if th.kind in ("ZIGULIS", "TRAMVAJS"):                     # its shadow on the cobbles
+            pygame.draw.ellipse(lo, pal.dark(pal.concrete, 0.55), (x - w * 0.52, y - 2.5 * s, w * 1.04, max(2, 5 * s)))
         if th.kind == "BEDRE":
-            w = th.half * 2 * ROAD * s
-            pygame.draw.ellipse(lo, pal.balsam, (x - w / 2, y - 4 * s, w, max(2, 9 * s)))
-            pygame.draw.ellipse(lo, pal.dark(pal.daugava, 0.3), (x - w / 2 + 2 * s, y - 2 * s, w - 4 * s, max(1, 5 * s)))
+            self._photo(g, "bedre.png", x, y + 1 * s, w, "center")
         elif th.kind == "ZIGULIS":
-            w, h = th.half * 2 * ROAD * s, 30 * s
-            col = CARS[th.paint % len(CARS)]
-            pygame.draw.rect(lo, pal.balsam, (x - w / 2 - 1, y - h - 1, w + 2, h + 1))
-            pygame.draw.rect(lo, col, (x - w / 2, y - h * 0.62, w, h * 0.62 - 3 * s))        # the boot
-            pygame.draw.rect(lo, pal.dark(col, 0.2), (x - w * 0.42, y - h, w * 0.84, h * 0.42))  # the roof
-            pygame.draw.rect(lo, pal.lite(pal.tram, 0.5), (x - w * 0.36, y - h * 0.92, w * 0.72, h * 0.28))
-            for side in (-1, 1):
-                pygame.draw.rect(lo, pal.carmine, (x + side * w * 0.36 - 3 * s, y - h * 0.5, 6 * s, 4 * s))
-                pygame.draw.rect(lo, pal.balsam, (x + side * w * 0.38 - 3 * s, y - 4 * s, 6 * s, 4 * s))
-            pygame.draw.rect(lo, pal.plaster, (x - 6 * s, y - h * 0.3, 12 * s, 4 * s))       # number plate
+            self._photo(g, f"zigulis_{th.paint % PAINTS}.png", x, y, w)
         elif th.kind == "TRAMVAJS":
-            w, h = th.half * 2 * ROAD * s, 56 * s
-            pygame.draw.rect(lo, pal.balsam, (x - w / 2 - 1, y - h - 1, w + 2, h + 1))
-            pygame.draw.rect(lo, pal.plaster, (x - w / 2, y - h, w, h * 0.5))
-            pygame.draw.rect(lo, pal.tram, (x - w / 2, y - h * 0.5, w, h * 0.5 - 3 * s))
-            pygame.draw.rect(lo, pal.daugava, (x - w * 0.38, y - h * 0.88, w * 0.76, h * 0.3))
-            pygame.draw.rect(lo, pal.amber, (x - 4 * s, y - h * 0.42, 8 * s, 5 * s))
-            pygame.draw.line(lo, pal.balsam, (x, y - h), (x, y - h - 14 * s), max(1, round(2 * s)))
-            pygame.draw.line(lo, pal.balsam, (x - 10 * s, y - h - 14 * s), (x + 10 * s, y - h - 14 * s), 1)
-            for side in (-1, 1):
-                pygame.draw.rect(lo, pal.carmine, (x + side * w * 0.38 - 2 * s, y - h * 0.2, 4 * s, 4 * s))
+            top = self._photo(g, "tramvajs.png", x, y, w)
+            pole = (self.ctx.pal.balsam, x, top, x + 12 * s, top - 14 * s)               # the trolley pole
+            pygame.draw.line(g.hd, pole[0], (round(pole[1] * g.scale), round(pole[2] * g.scale)),
+                             (round(pole[3] * g.scale), round(pole[4] * g.scale)), max(1, round(g.scale * s)))
         elif th.kind == "LAUDIS":
             px = self.sx(1.04 * th.side, th.z)                       # the stop sign they stand at
-            pygame.draw.rect(lo, pal.balsam, (px, y - 40 * s, max(1, 2 * s), 40 * s))
-            pygame.draw.rect(lo, pal.tram, (px - 5 * s, y - 50 * s, 12 * s, 10 * s))
-            pygame.draw.rect(lo, pal.plaster, (px - 3 * s, y - 48 * s, 8 * s, 6 * s))
+            pygame.draw.rect(lo, pal.balsam, (px, y - 64 * s, max(1, 2 * s), 64 * s))   # tall, above their heads
+            plate = self._plate(20 * s)                               # the photographed "H"
+            lo.blit(plate, (round(px + s - plate.get_width() / 2), round(y - 64 * s - plate.get_height() + s)))
             for i in range(th.n):
                 px = self.sx((1.1 + i * 0.09) * th.side, th.z)
                 self._person(lo, pal, px, y, s, wave=int(self.clock * 6 + i) % 2 == 0,
                              shirt=(pal.carmine, pal.verdigris, pal.amber)[(i + int(th.x * 10 + th.n)) % 3])
+
+    def _photo(self, g, name, x, y, w, anchor="midbottom"):
+        """A photo sprite exactly w lo units wide (the engine caches each size it is
+        drawn at). Returns the lo y of its top."""
+        img = self.ctx.image(name)
+        h = w * img.get_height() / img.get_width()
+        g.sprite(img, x, y, h=h, anchor=anchor)
+        return y - h if anchor == "midbottom" else y - h / 2
+
+    def _scaled(self, name, size):
+        """A lo-layer picture at a size, made once per size and kept."""
+        key = (name, size)
+        out = self.lo_cache.get(key)
+        if out is None:
+            src = self.ctx.image(name)
+            if len(self.lo_cache) > 600:
+                self.lo_cache.clear()
+            if size[0] < src.get_width() and name.startswith("fasade"):          # big photos shrink smooth
+                out = pygame.transform.smoothscale(src, size)
+            else:
+                out = pygame.transform.scale(src, size)
+            self.lo_cache[key] = out
+        return out
+
+    def _facade(self, i, h):
+        """House front i at height h lo pixels, in size steps of about 4%."""
+        step = max(1, round(h / 24))
+        h = max(2, round(h / step) * step)
+        src = self.ctx.image(f"fasade_{i}.png")
+        return self._scaled(f"fasade_{i}.png", (max(2, round(h * src.get_width() / src.get_height())), h))
+
+    def _plate(self, d):
+        d = max(3, round(d))
+        return self._scaled("pietura.png", (d, d))
+
+    def _hd_rect(self, g, col, x, y, w, h):
+        k = g.scale
+        pygame.draw.rect(g.hd, col, (round(x * k), round(y * k), max(1, round(w * k)), max(1, round(h * k))))
+
+    def _bus_image(self, g, lean):
+        """The minibus picture at the screen's scale, sheared so its roof sits lean lo
+        pixels to the side of its wheels; one of 13 steps, each made once."""
+        q = max(-6, min(6, round(lean * 2)))
+        key = (g.scale, q)
+        out = self.bus_cache.get(key)
+        if out is None:
+            k = g.scale
+            src = self.ctx.image("mikrins.png")
+            w, h = round(rules.BUS_HALF * 2 * ROAD * k), 44 * k
+            base = pygame.transform.scale(src, (w, h))
+            pad = 4 * k
+            out = pygame.Surface((w + 2 * pad, h), pygame.SRCALPHA, 32)
+            band = max(1, k)
+            for row in range(0, h, band):
+                dx = round(q / 2 * k * (1 - row / h))
+                out.blit(base, (pad + dx, row), (0, row, w, band))
+            self.bus_cache[key] = out
+        return out
 
     @staticmethod
     def _person(lo, pal, x, y, s, wave, shirt):
@@ -317,39 +355,37 @@ class Mikrins(Game):
             y -= int(r.dist * 18) % 2
         y -= round(math.sin(self.jolt * math.pi) * 5 * self.jolt)
         lean = self.wheel * 3
-        body = pal.plaster
+        k = g.scale
         pygame.draw.ellipse(lo, pal.dark(pal.concrete, 0.5), (x - w / 2 - 2, y - 4, w + 4, 8))
-        for side in (-1, 1):                                                               # wheels, hubcaps
-            pygame.draw.rect(lo, pal.balsam, (x + side * (w / 2 - 5) - 4, y - 8, 8, 8))
-        pts = [(x - w / 2, y - 5), (x + w / 2, y - 5), (x + w / 2 - 2 + lean, y - h), (x - w / 2 + 2 + lean, y - h)]
-        pygame.draw.polygon(lo, pal.balsam, [(px + dx, py + dy) for (px, py), (dx, dy) in
-                                             zip(pts, ((-1, 1), (1, 1), (1, -1), (-1, -1)))])
-        pygame.draw.polygon(lo, body, pts)
-        pygame.draw.rect(lo, pal.amber, (x - w / 2 + 1, y - 19, w - 2, 5))                   # the stripe
-        win = pygame.Rect(x - w / 2 + 5 + lean * 0.7, y - h + 5, w - 10, 14)
-        pygame.draw.rect(lo, pal.balsam, win.inflate(2, 2))
-        pygame.draw.rect(lo, pal.daugava, win)
+        img = self._bus_image(g, lean)
+        left, top = x - w / 2, y - h                                                      # the picture's top left, lo
+        g.hd.blit(img, (round(left * k) - 4 * k, round(top * k)))
+
+        def shear(dy):                                                                    # how far a height leans
+            return round(lean * 2) / 2 * (1 - dy / h)
+
+        wx, wy, ww, wh = BUS_WINDOW
         heads = min(6, r.aboard)                                                           # heads in the back window
-        for i in range(heads):
-            hx = win.x + 3 + i * (win.w - 6) / 6
+        for i in range(heads):                                                             # beside the route plate
+            hx = left + wx + shear(wy + wh) + 11 + i * (ww - 16) / 5
             bob = 1 if (int(self.clock * 5) + i) % 3 == 0 else 0
-            pygame.draw.rect(lo, SKIN, (hx, win.bottom - 7 - bob, 4, 5))
-            pygame.draw.rect(lo, pal.balsam, (hx, win.bottom - 8 - bob, 4, 2))
-        for side in (-1, 1):                                                               # tail lights
-            hard = r.stun > 0
-            pygame.draw.rect(lo, pal.lite(pal.carmine, 0.35) if hard else pal.carmine, (x + side * (w / 2 - 4) - 2, y - 13, 4, 5))
-            if hard:
-                pygame.draw.rect(lo, pal.lite(pal.carmine, 0.7), (x + side * (w / 2 - 4) - 1, y - 12, 2, 2))
+            self._hd_rect(g, SKIN if i % 2 else pal.dark(SKIN, 0.15), hx, top + wy + wh - 6 - bob, 3, 4)
+            self._hd_rect(g, pal.balsam, hx, top + wy + wh - 7 - bob, 3, 1.5)
+        self._hd_rect(g, pal.balsam, left + wx + shear(wy) + 1, top + wy + 1, 9, 7)        # the route plate
+        g.text("M", left + wx + shear(wy) + 2, top + wy + 1, pal.amber, layer="hd")
+        hard = r.stun > 0
+        for side, (lx, ly, lw, lh) in zip((-1, 1), BUS_LIGHTS):                            # tail lights
+            lx = left + lx + shear(ly)
+            if hard:                                                                       # brake lights while stunned
+                self._hd_rect(g, pal.lite(pal.carmine, 0.35), lx, top + ly + 1, lw, lh - 3)
+                self._hd_rect(g, pal.lite(pal.carmine, 0.7), lx + lw / 2 - 0.5, top + ly + 3, 1, 2)
             if self.wheel * side > 0.45 and int(self.clock * 4) % 2 == 0:              # the indicator on the side it turns to
-                pygame.draw.rect(lo, pal.amber, (x + side * (w / 2 - 4) - 2, y - 8, 4, 2))
-        pygame.draw.rect(lo, pal.dark(pal.concrete, 0.3), (x - w / 2 + 2, y - 6, w - 4, 2))  # the bumper
+                self._hd_rect(g, pal.amber, lx, top + ly + lh - 2, lw, 2)
         if self.door > 0:                                                                  # the door light, front right
-            pygame.draw.rect(lo, pal.lite(pal.amber, 0.4), (x + w / 2 - 3, y - h + 6, 2, 6))
-        pygame.draw.rect(lo, pal.balsam, (x - 9, y - 12, 18, 6))                            # the route plate
-        g.text("M", x - 8, y - 12, pal.amber)
-        for cx, cy, _, _ in self.loose:
-            pygame.draw.circle(lo, pal.balsam, (int(cx), int(cy)), 4)
-            pygame.draw.circle(lo, pal.concrete, (int(cx), int(cy)), 3)
+            self._hd_rect(g, pal.lite(pal.amber, 0.4), left + w - 2 + shear(6), top + 6, 2, 6)
+        for cx, cy, _, _ in self.loose:                                                    # hubcaps rolling off, in front
+            pygame.draw.circle(g.hd, pal.balsam, (round(cx * k), round(cy * k)), 4 * k)
+            pygame.draw.circle(g.hd, pal.concrete, (round(cx * k), round(cy * k)), 3 * k)
 
     def _hud(self, g):
         r, pal, t = self.round, g.pal, self.ctx.t
@@ -361,23 +397,25 @@ class Mikrins(Game):
             g.text(t("hud.aboard", n=r.aboard), 4, 13, pal.amber, shadow=shadow, layer="hd")
             for i in range(rules.HUBCAPS):                                                 # hubcaps left
                 on = i < r.hubcaps
-                pygame.draw.circle(g.lo, pal.balsam, (W - 10 - i * 12, 18), 5)
-                pygame.draw.circle(g.lo, pal.concrete if on else pal.dark(pal.concrete, 0.6), (W - 10 - i * 12, 18), 4)
+                c = ((W - 10 - i * 12) * g.scale, 18 * g.scale)
+                pygame.draw.circle(g.hd, pal.balsam, c, 5 * g.scale)
+                pygame.draw.circle(g.hd, pal.concrete if on else pal.dark(pal.concrete, 0.6), c, 4 * g.scale)
                 if on:
-                    pygame.draw.circle(g.lo, pal.plaster, (W - 10 - i * 12, 18), 1)
+                    pygame.draw.circle(g.hd, pal.plaster, c, g.scale)
         if r.phase == "DRIVE":
             low = r.left <= 10
             g.text(t("hud.time", s=int(math.ceil(r.left))), W / 2, 2, pal.amber if low else ink, align="center",
                    shadow=shadow, layer="hd")
         # the wheel in the player's hands, bottom right (the engine's help box is bottom left)
-        cx, cy, rad = W - 22, H - 20, 12
-        pygame.draw.circle(g.lo, pal.balsam, (cx, cy), rad + 1)
-        pygame.draw.circle(g.lo, pal.dark(pal.concrete, 0.3), (cx, cy), rad)
-        pygame.draw.circle(g.lo, pal.dark(pal.concrete, 0.12), (cx, cy), rad - 3)
+        k = g.scale                                                     # on the hd layer, above the traffic
+        cx, cy, rad = (W - 22) * k, (H - 20) * k, 12 * k
+        pygame.draw.circle(g.hd, pal.balsam, (cx, cy), rad + k)
+        pygame.draw.circle(g.hd, pal.dark(pal.concrete, 0.3), (cx, cy), rad)
+        pygame.draw.circle(g.hd, pal.dark(pal.concrete, 0.12), (cx, cy), rad - 3 * k)
         a = self.wheel * math.radians(70)
         for da in (0.0, math.pi * 0.75, -math.pi * 0.75):
-            pygame.draw.line(g.lo, pal.dark(pal.concrete, 0.3) if da else pal.amber, (cx, cy),
-                             (cx + math.sin(a + da) * (rad - 1), cy - math.cos(a + da) * (rad - 1)), 2)
+            pygame.draw.line(g.hd, pal.dark(pal.concrete, 0.3) if da else pal.amber, (cx, cy),
+                             (cx + math.sin(a + da) * (rad - k), cy - math.cos(a + da) * (rad - k)), 2 * k)
         if r.phase == "READY":
             g.text(t("hud.ready"), W / 2, 30, pal.amber, align="center", shadow=shadow, layer="hd")
             g.text(t("hud.how1"), W / 2, 44, ink, align="center", shadow=shadow, layer="hd")
