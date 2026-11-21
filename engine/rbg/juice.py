@@ -71,12 +71,13 @@ class Particle:
 
 
 class Pop:
-    __slots__ = ("text", "x", "y", "color", "scale", "life", "age", "vy")
+    __slots__ = ("text", "x", "y", "color", "scale", "life", "age", "vy", "banner")
 
-    def __init__(self, text, x, y, color, scale, life, vy):
+    def __init__(self, text, x, y, color, scale, life, vy, banner=False):
         self.text, self.x, self.y = text, x, y
         self.color, self.scale = color, scale
         self.life, self.age, self.vy = life, 0.0, vy
+        self.banner = banner
 
 
 class Ring:
@@ -172,15 +173,20 @@ class FX:
         self.rings.append(Ring(x, y, r0, r1, pal.plaster if color is None else color, life, width))
 
     def pop(self, text, x, y, color=None, scale=1.0, life=0.9, rise=26.0):
-        """Text that punches in, floats up and fades: '+10', 'LIELISKI!'."""
+        """Text that punches in, floats up and fades: '+10', 'LIELISKI!'.
+        Drawn with a dark ring around the letters so it reads over any backdrop."""
         self.pops.append(Pop(str(text), x, y, pal.amber if color is None else color,
                              scale, life, rise))
         if len(self.pops) > 24:
             self.pops.pop(0)
 
     def banner(self, text, color=None, scale=3.0, life=1.2, y=60):
-        """A big centre call: 'KOMBO x5', 'ĀTRĀK!'."""
+        """A big centre call: 'KOMBO x5', 'ĀTRĀK!'. A new banner takes the place of
+        one still showing at the same height: two big words on top of each other
+        read as neither."""
+        self.pops = [q for q in self.pops if not (q.banner and abs(q.y - y) < 12)]
         self.pop(text, 160, y, color if color is not None else pal.amber, scale, life, rise=6)
+        self.pops[-1].banner = True
 
     def shake(self, amount=0.3):
         """Add trauma (0..1). The offset is trauma squared, so small hits stay small."""
@@ -347,12 +353,14 @@ class FX:
             y = q.y - q.vy * ease_out_cubic(f)
             if sc <= 0.05:
                 continue
-            col = q.color if f < 0.7 else pal.mix(q.color, pal.balsam, (f - 0.7) / 0.3)
+            # fade by see-through, not by mixing the colour: one cached picture of the
+            # word serves its whole life (a mixed colour was a new picture every frame)
+            alpha = 255 if f < 0.7 else round(255 - 150 * (f - 0.7) / 0.3)
             # blink out over the last fifth, the 8-bit way
             if f > 0.8 and int(q.age * 30) % 2:
                 continue
-            g.text(q.text, q.x, y - 3 * sc, col, scale=sc, align="center",
-                   shadow=pal.balsam, layer="hd")
+            g.text(q.text, q.x, y - 3 * sc, q.color, scale=sc, align="center",
+                   outline=pal.balsam, layer="hd", alpha=alpha)
         if self._flash:
             c, life, age, a = self._flash
             alpha = round(a * (1 - age / life))

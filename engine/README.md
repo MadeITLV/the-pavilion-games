@@ -229,7 +229,7 @@ Two layers. Draw the 8-bit world on `g.lo` and the detailed sprites with `g.spri
 | `g.hd` | `pygame.Surface` with alpha, `320*g.scale` by `180*g.scale`, cleared every frame, drawn above `g.lo` |
 | `g.scale` | whole number, screen pixels per lo unit (4 on a 1280x720 window) |
 | `g.sprite(img, x, y, h=None, anchor="center", flip=False, angle=0, alpha=255)` | draws a high-definition sprite on the hd layer at lo position (x, y). `h` is its height in lo units; default is image height / 4, so author sprites **4 pixels per lo unit** (a 1280x720 sheet covers the screen). `anchor`: "center", "midbottom", "midtop", "topleft". Draws at once, so call order is draw order on `g.hd`. Scaling is cached and keeps hard pixels (no smoothing) |
-| `g.text(s, x, y, color, scale=1, align="left", shadow=None, layer="lo", plate=None)` | shared pixel font. `plate` fills a colour behind the line so a HUD stays readable over a busy backdrop. Glyph cell 6x12 lo units at scale 1 (5x7 letter, marks above and below). `align`: "left", "center", "right". Returns the width |
+| `g.text(s, x, y, color, scale=1, align="left", shadow=None, layer="lo", plate=None, outline=None, alpha=255)` | shared pixel font. `plate` fills a colour behind the line so a HUD stays readable over a busy backdrop; `outline` (usually `g.pal.balsam`) rings every letter with a one-dot dark edge instead, which reads over a photo without hiding it. `alpha` below 255 fades the text. Glyph cell 6x12 lo units at scale 1 (5x7 letter, marks above and below). `align`: "left", "center", "right". Returns the width |
 | `g.text_width(s, scale=1)` | width without drawing |
 | `g.pal` | the palette |
 | `g.shake(dx, dy)` | offsets both layers for this frame |
@@ -375,7 +375,7 @@ look 8-bit. It has its own random stream, so effects never change a seeded round
 | `fx.sparks(x, y, color, n)` / `fx.shards(x, y, color)` | streaks for cuts, tumbling bits for things broken |
 | `fx.dust(x, y)` / `fx.splash(x, y)` / `fx.confetti()` | landing puff, water, celebration |
 | `fx.ring(x, y, r0, r1, color)` | expanding circle |
-| `fx.pop(text, x, y, color, scale=1)` / `fx.banner(text)` | text that punches in and floats up / a big centre call |
+| `fx.pop(text, x, y, color, scale=1)` / `fx.banner(text)` | text that punches in and floats up / a big centre call. Both are drawn with a dark outline. A new banner replaces one still showing at the same `y` |
 | `fx.shake(trauma)` | add 0..1 trauma; offset is trauma squared, eases out |
 | `fx.hitstop(secs)` | freeze `update` (not `draw`) for up to 0.2 s |
 | `fx.flash(color, secs, alpha)` | whole-screen tint that fades |

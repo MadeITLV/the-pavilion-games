@@ -100,3 +100,75 @@ def test_ambience_names_are_builtins_and_games_can_set_their_own():
     s = Sound(enabled=False)
     s.ambient(10.0, "baravika")          # a disabled sound does nothing and does not fail
     s.ambient(10.0, "baravika", [])
+
+
+def test_outlined_text_and_fading_pops_reuse_one_picture():
+    """A pop is drawn with a dark ring around its letters, and fading it out does not
+    make a new picture of the word every frame (a mixed colour used to)."""
+    from rbg import font
+    pygame.display.init()
+    pygame.display.set_mode((640, 360))
+    g = G(2)
+    plain = font.render("+10", pal.amber, 2)
+    ring = font.render("+10", pal.amber, 2, pal.balsam)
+    assert ring.get_size() == (plain.get_width() + 4, plain.get_height() + 4)
+    g.begin()
+    g.lo.fill(pal.plaster)
+    g.hd.fill((*pal.plaster, 255))
+    g.text("I", 50, 50, pal.amber, scale=2, layer="hd", outline=pal.balsam)
+    px, row = 4, 50 * 2 + (font.TOP + 3) * 4 + 1          # scale 2 on a 2x hd layer: 4 pixels a dot
+    stem = g.hd.get_at((50 * 2 + 2 * px + 1, row))[:3]     # the I's stem is its middle column
+    beside = g.hd.get_at((50 * 2 + 1 * px + 1, row))[:3]   # the ring right beside it
+    assert stem == tuple(pal.amber)[:3] and beside == tuple(pal.balsam)[:3], (stem, beside)
+    fx = FX(random.Random(1))
+    fx.pop("+10", 100, 100)
+    for _ in range(30):                   # past the punch-in
+        fx.update(1 / 60)
+        g.begin(); fx.draw(g)
+    n = len(font._cache)
+    for _ in range(20):                   # the fade: no new pictures
+        fx.update(1 / 60)
+        g.begin(); fx.draw(g)
+    assert len(font._cache) == n
+    assert ring.get_alpha() in (None, 255)       # the shared picture is left as it was
+
+
+def test_a_new_banner_takes_the_place_of_one_still_showing():
+    fx = FX(random.Random(1))
+    fx.banner("KOMBO X2")
+    fx.pop("+10", 160, 60)                # a pop at the same height is not a banner: it stays
+    fx.update(0.3)
+    fx.banner("KOMBO X3")
+    fx.banner("ZEMĀK", y=120)             # another height: both show
+    texts = [q.text for q in fx.pops]
+    assert texts == ["+10", "KOMBO X3", "ZEMĀK"], texts
+
+
+def test_the_font_cache_never_empties_all_at_once():
+    from rbg import font
+    font._cache.clear()
+    for i in range(font.CACHE_MAX + 50):
+        font.render(str(i), pal.amber, 1)
+    assert len(font._cache) == font.CACHE_MAX
+    assert ("0", tuple(pal.amber), 1, font.MODE, None) not in font._cache       # the oldest went
+    assert (str(font.CACHE_MAX + 49), tuple(pal.amber), 1, font.MODE, None) in font._cache
+
+
+def test_present_draws_the_same_picture_by_either_path():
+    pygame.display.init()
+    win = pygame.display.set_mode((640, 360))
+    g = G(2)
+    g.crt = "off"
+    rng = random.Random(3)
+    g.begin()
+    for _ in range(40):
+        pygame.draw.rect(g.lo, [rng.randrange(256) for _ in range(3)],
+                         (rng.randrange(300), rng.randrange(160), 20, 20))
+    pygame.draw.circle(g.hd, (*pal.amber, 255), (300, 100), 40)
+    g.present(win)
+    assert g._direct_ok
+    direct = pygame.image.tobytes(win, "RGB")
+    g._direct_ok = False                  # the copying path
+    win.fill((0, 0, 0))
+    g.present(win)
+    assert pygame.image.tobytes(win, "RGB") == direct
