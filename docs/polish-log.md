@@ -2,6 +2,75 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 9b: Rīta rosme's STOP! moment
+
+When the radio crackles, it now sounds like it (new built-in `static`), rattles
+and throws off sparks of static, and the neighbours in the windows freeze
+mid-move with the player. While the player holds still, a soft tick rises every
+half second and a ring beside each player closes; a player who moves gets a red
+cross instead. Holding all the way rings a chime.
+## Round 10k: Kanāla pīles' canal is photographed
+
+The canal's drawn blocks give way to digitized photos (`tools/digitize_canal.py`):
+a row of old town houses along the far bank, sliced from photos of Grund, Nyhavn
+and a Tallinn lane and dimmed to the dusk (the sky behind them is cut away, so the
+clouds still drift past, and some of their windows light up and go dark), willows
+cut out of a park photo, a granite embankment wall, setts and grass on our bank.
+The water is a river's ripples mapped to five palette blues, kept calm so the ducks
+and hands stand out, and it drifts slowly to the right with the flow (one cached
+strip, blitted at an offset). The railing stays drawn.
+## Round 10x: Baravika's forest from photographs
+
+The forest in Baravika was still flat coloured stripes. Now the trunks either
+side of the path are real pine and birch bark (four variants, a new one each
+time a slot comes round, so the walk does not repeat), the thin trunks in front
+of the photographed pine wall are the same bark hazed into the dusk, and the
+ground is a photographed moss carpet with drifts of pine needles, laid in
+perspective row by row from a few prebuilt scales so it moves with the walk.
+Photographed ferns and the odd mossy stump stand along the path edges, under
+the mushrooms. The cassette tape is now a digitized photo too. Positions follow
+the same formulas as the drawn forest, so the parallax and the fly-agaric sway
+are unchanged; every picture is built once and cached, and a frame costs no
+more than the stripes did. Made by `tools/digitize_forest.py`, credited in
+CREDITS.md.
+## Round 10x: Goda sardze's square is made of photographs
+
+The square in front of the monument was flat drawn shapes. Now it is built from
+digitized photos (Open Images, CC BY 2.0, `tools/digitize_sardze.py`), each
+shrunk to one pixel per lo unit and reduced to a few palette tones with an
+ordered dither: three lindens keyed out of photos of lone trees against the sky
+(alternately mirrored along the boulevard, in the game's verdigris greens), the
+shaft and plinth faced with real ashlar courses (a honed band keeps the drawn
+inscription readable), red granite steps from a photo of pink granite, cobbles
+from a cobbled street, and heaps of carnations at the foot. The child's balloon
+and the tourist's camera are photo sprites too. The square is composed once into
+one cached layer; the guard, officer, tourists and watchers stay drawn.
+## Round 10f: Tirgus cirtiens' market is photographed
+
+The blocky scenery behind and in front of the stall is now digitized from real
+photos (Open Images, CC BY 2.0), made by the new `tools/digitize_market.py`. The
+pavilions keep their generic arched-gable shape but are faced with a photographed
+block wall and window band, a half-moon lunette of glass blocks and a corrugated
+roof edge; the sky behind them stays clear for the drifting clouds. The counter is
+weathered boards in staggered lengths, under a carmine and plaster valance that
+takes its folds and scalloped hem from an awning photo; the floor is a hall's
+concrete. The painted foot marks are gone (the kick was removed). The scale is a
+digitized kitchen scale on the sprite layer; its needle still quivers on the dial.
+All layers are loaded once and blitted; the shoppers and the tante stay drawn.
+## Round 10x: Lāstekas in front of a photographed house
+
+The flat drawn wall is now a real house front: a palace photographed square on
+under a grey sky, digitized to 320 x 148 lo pixels and graded to plaster greys
+(and to warm amber when the sun comes out), with a few windows lit by lamplight.
+The icicles are cut from photos of real icicles, each straightened into the
+cone the game always drew; the game shows the bottom `len` of a 34-unit sprite,
+so the tip pixel sits exactly where the rules put the tip. They shine gold in
+the sun from their own sprites. The snow heap is a lump of photographed snow and
+the hats stacked on the player's head are a photographed knitted beanie in two
+colours. The roof edge, gutter, tape, caretaker and the player stay drawn.
+All scaled layers are made once and kept. `tools/digitize_lastekas.py` remakes
+the assets.
+
 ## Round 9: the scenes make their own noises
 
 Between the music and the hits, each game's scene now makes a quiet far-off sound
