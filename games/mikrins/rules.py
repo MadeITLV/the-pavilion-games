@@ -4,6 +4,9 @@ Riga, the nineties. You drive a route minibus, the mikriņš, down a cobbled str
 It stops for nobody: people at the kerb jump in if you pass close enough.
 
   * Hold your hands up like a steering wheel and turn it. That is the whole control.
+    The minibus goes where the wheel points and stays there while you hold it: wheel
+    straight is the middle of the street, wheel right is the right kerb. (Steering by
+    position, not by rate, so the delay of a camera cannot make it weave.)
   * People wave at the right kerb. Pass along the kerb and they are in: a fare each,
     and a run of pickups without a miss pays more.
   * Potholes shake a passenger out. Cars and trams cost a hubcap. There are three;
@@ -22,14 +25,17 @@ import random
 READY, END_CARD = 3.0, 4.0
 SHIFT = 60.0                       # seconds of driving
 SPAWN_Z = 3.2
-BUS_HALF = 0.15                    # half the minibus's width
-TURN = 1.25                        # street widths per second at full lock
+BUS_HALF = 0.15                    # half the minibus's width, as drawn and as the driver should think
+BUS_HIT = 0.115                    # half the width that really crashes: a scrape is forgiven
+TURN = 1.8                         # street widths per second, the fastest it moves across
+REACH = 1.3                        # the wheel at 1/REACH of full lock already reaches the kerb
+FOLLOW = 8.0                       # how eagerly it goes to where the wheel points, 1/s
 EDGE = 0.86                        # how far out the minibus's middle can go
-KERB = 0.62                        # this far right (or further) and people at the kerb get in
+KERB = 0.55                        # this far right (or further) and people at the kerb get in
 WARM_UP = 7.0                      # seconds with nothing but people and one pothole
 HUBCAPS = 3
 FARE, FARE_STEP, FARE_MAX = 20, 5, 40      # a pickup; each one in a row pays more, up to this
-NEAR, NEAR_GAP = 5, 0.07           # passing a car this close pays a little
+NEAR, NEAR_GAP = 5, 0.09           # passing a car this close pays a little
 DELIVER, HUBCAP_POINTS = 10, 50    # at the last stop: per passenger, per hubcap
 CHEER_GAP, GREEN_S = 14.0, 4.0     # the people watching call a green wave: this long with no traffic
 STUN = 0.5                         # seconds the wheel is loose after a crash
@@ -117,7 +123,7 @@ class Round:
 
     def speed(self):
         """Street lengths per second. It picks up through the shift."""
-        return (0.95 + 0.45 * self._level()) * (1.0 + 0.35 * min(1.0, self.drive / SHIFT))
+        return (0.82 + 0.45 * self._level()) * (1.0 + 0.3 * min(1.0, self.drive / SHIFT))
 
     # ---- what comes down the street ----------------------------------------------
     def _in_the_way(self, people_z, th, th_z):
@@ -126,7 +132,7 @@ class Round:
             return False
         v = 1.0 - th.away                                        # its speed toward us, in ours
         when = people_z                                          # in street lengths of our driving
-        return (th_z - 0.14) / v - 0.45 <= when <= (th_z + th.len + 0.14) / v + 0.45
+        return (th_z - 0.14) / v - 0.6 <= when <= (th_z + th.len + 0.14) / v + 0.6
 
     def _spawn(self):
         lv = self._level()
@@ -238,7 +244,8 @@ class Round:
 
     # ---- the tick --------------------------------------------------------------
     def update(self, dt, steer=0.0, hands=True):
-        """steer: -1 hard left to 1 hard right. hands: False while no wheel is held."""
+        """steer: -1 hard left to 1 hard right. hands: False while no wheel is held
+        (the same as a straight wheel: the minibus goes back to the middle)."""
         self.events, self.messages = [], []
         if self.done:
             return
@@ -249,7 +256,9 @@ class Round:
         self.steer = max(-1.0, min(1.0, steer)) if hands else 0.0
         if self.phase != "END":
             grip = 0.3 if self.stun > 0 else 1.0
-            self.x = max(-EDGE, min(EDGE, self.x + self.steer * TURN * grip * dt))
+            target = max(-1.0, min(1.0, self.steer * REACH)) * EDGE
+            step = max(-TURN, min(TURN, (target - self.x) * FOLLOW)) * grip * dt
+            self.x = max(-EDGE, min(EDGE, self.x + step))
         if self.phase == "READY":
             if self.t >= READY:
                 self.phase, self.t = "DRIVE", 0.0
@@ -280,7 +289,7 @@ class Round:
             if th.done:
                 continue
             if th.kind != "LAUDIS" and th.z <= 0.14 and th.tail >= -0.14:
-                gap = abs(self.x - th.x) - BUS_HALF - th.half
+                gap = abs(self.x - th.x) - BUS_HIT - th.half
                 th.gap = min(th.gap, gap)
                 if gap < 0 and not th.hit:
                     self._crash(th)
@@ -318,4 +327,4 @@ def driver(r, care=1.0):
     for t in now:
         if lo < t.x < hi:
             want = r.x
-    return max(-1.0, min(1.0, (want - r.x) * 6.0))
+    return max(-1.0, min(1.0, want / (EDGE * REACH)))

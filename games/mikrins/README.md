@@ -11,8 +11,11 @@ steering wheel, read from the flat picture, so a plain webcam is enough.
 
 ## Rules
 
-- Turn the wheel in the air and the minibus moves across the street. Hands down means
-  straight on.
+- The minibus goes where the wheel points and stays there while you hold it. Wheel
+  straight (or hands down) is the middle of the street, wheel turned right is the right
+  kerb. It steers by position and not by rate, so the delay of a camera cannot make it
+  weave from side to side.
+- The crash box is a little narrower than the minibus looks, so a scrape is forgiven.
 - People wave at the right kerb. Pass along the kerb and they are in: 20 a head. Every
   pickup in a row without leaving anybody behind pays 5 more, up to 40.
 - A pothole shakes one passenger out.
