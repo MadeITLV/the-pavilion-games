@@ -1,0 +1,138 @@
+"""The round's best moment, played back as a slow figure before the result.
+
+Seeing your own body on the screen is the heart of a camera game, and the most
+fun part of a round is over in a blink. Moments keeps every body frame of a
+round (numbers only, no picture), and when the round ends picks the one moment
+worth showing again: the highest jump, the fastest hand, the highest kick, the
+deepest squat, or one the game itself pointed at with ctx.moment(). The shell
+plays it back at half speed with a trail, with what it measured: "LĒCIENS 31 CM".
+
+Nothing here touches the rules: a round is the same with or without it.
+"""
+import math
+
+from .frames import Body
+
+SPAN = 0.8              # seconds kept before and after the instant
+SLOW = 0.5              # playback speed
+WORTH = 0.55            # below this nothing is shown
+# what counts as a full-score moment of each kind
+FULL_JUMP = 0.30        # hip rise, leg lengths
+FULL_KICK = 0.75        # ankle height above the floor, leg lengths
+FULL_HAND = 6.0         # wrist speed, arm lengths a second
+FULL_SQUAT = 0.42       # hip drop, leg lengths
+
+
+def _mid3(a, b, c):
+    return tuple(sorted(v)[1] for v in zip(a, b, c))
+
+
+class Clip:
+    def __init__(self, kind, frames, base, label=None, stat=None, slot=0, score=0.0, at=0.0):
+        self.kind, self.frames, self.base = kind, frames, base      # frames: [(t, joints)]
+        self.label, self.stat, self.slot, self.score, self.at = label, stat, slot, score, at
+        self.t0 = frames[0][0]
+        self.length = (frames[-1][0] - self.t0) / SLOW               # seconds on the screen
+        xs = [(j["l_hip"][0] + j["r_hip"][0]) / 2 for _, j in frames]
+        self.mid_x = (min(xs) + max(xs)) / 2
+
+    def body(self, shown):
+        """The body `shown` seconds into the playback, eased between camera frames."""
+        t = self.t0 + max(0.0, shown) * SLOW
+        fr = self.frames
+        if t >= fr[-1][0]:
+            return Body(0, fr[-1][1])
+        for (t0, a), (t1, b) in zip(fr, fr[1:]):
+            if t0 <= t <= t1:
+                f = 0.0 if t1 <= t0 else (t - t0) / (t1 - t0)
+                return Body(0, {n: tuple(p + (b[n][i] - p) * f for i, p in enumerate(a[n]))
+                                for n in a if n in b})
+        return Body(0, fr[0][1])
+
+    def trail(self, shown, n=4, gap=0.22):
+        """Earlier bodies for an afterimage, oldest first."""
+        return [self.body(shown - gap * i) for i in range(n, 0, -1) if shown - gap * i > 0]
+
+
+class Moments:
+    """One player's round. feed() every camera frame, note() what the game points at."""
+
+    def __init__(self, base, slot=0, scale=1.0):
+        self.base, self.slot = base, slot
+        self.scale = scale              # real metres per measured metre (a webcam's guess put right)
+        self.frames = []                # (round time, joints)
+        self.notes = []                 # (round time, label, strength)
+
+    def feed(self, t, pf):
+        if not self.frames or t > self.frames[-1][0]:
+            self.frames.append((t, dict(pf.body.joints)))
+
+    def note(self, t, label=None, strength=1.0):
+        self.notes.append((t, label, max(0.0, min(1.0, strength))))
+
+    def _candidates(self):
+        fr, base = self.frames, self.base
+        out = []
+        need = ("l_hip", "r_hip", "l_ankle", "r_ankle", "l_wrist", "r_wrist", "l_shoulder", "r_shoulder")
+
+        def hand(joints, s):            # the wrist against the chest: the hand's own speed
+            w, l, r = joints[s + "_wrist"], joints["l_shoulder"], joints["r_shoulder"]
+            return (w[0] - (l[0] + r[0]) / 2, w[1] - (l[1] + r[1]) / 2)
+
+        best = {}
+        for i in range(1, len(fr) - 1):
+            (ta, a), (t, j), (tb, b) = fr[i - 1], fr[i], fr[i + 1]
+            if tb - ta > 0.4 or not all(n in a and n in j and n in b for n in need):
+                continue
+            # the middle of three frames: one misplaced joint is not a record
+            p = {n: _mid3(a[n], j[n], b[n]) for n in need}
+            hip_y = (p["l_hip"][1] + p["r_hip"][1]) / 2
+            feet = min(p["l_ankle"][1], p["r_ankle"][1]) - base.ankle_y
+            rise = (hip_y - base.hip_y) / base.leg
+            if feet > 0.04 * base.leg and rise > 0.10:
+                cm = min(rise * base.leg, feet + 0.05 * base.leg) * self.scale * 100
+                best["jump"] = max(best.get("jump", (0, 0, 0)), (rise / FULL_JUMP, t, cm))
+            for s in ("l", "r"):
+                lift = (p[s + "_ankle"][1] - base.ankle_y) / base.leg
+                other = (p[("r" if s == "l" else "l") + "_ankle"][1] - base.ankle_y) / base.leg
+                if lift > 0.3 and other < 0.08:
+                    best["kick"] = max(best.get("kick", (0, 0, 0)),
+                                       (lift / FULL_KICK, t, lift * base.leg * self.scale * 100))
+                dt = tb - ta
+                w0, w1, w2 = hand(a, s), hand(j, s), hand(b, s)
+                v = math.hypot(w2[0] - w0[0], w2[1] - w0[1]) / dt
+                # both halves must move, the same way: a wrist misplaced for one frame does neither
+                d1 = math.hypot(w1[0] - w0[0], w1[1] - w0[1])
+                d2 = math.hypot(w2[0] - w1[0], w2[1] - w1[1])
+                same_way = ((w1[0] - w0[0]) * (w2[0] - w1[0]) + (w1[1] - w0[1]) * (w2[1] - w1[1]) > 0
+                            and min(d1, d2) > 0.25 * (d1 + d2))
+                if v / base.arm > 4.0 and same_way:
+                    kmh = v * self.scale * 3.6
+                    best["hand"] = max(best.get("hand", (0, 0, 0)), (v / base.arm / FULL_HAND, t, kmh))
+            drop = -rise
+            if drop > 0.25:
+                best["squat"] = max(best.get("squat", (0, 0, 0)), (0.8 * drop / FULL_SQUAT, t, None))
+        for kind, (score, t, stat) in best.items():
+            out.append((min(score, 1.3), t, kind, None, stat))
+        for t, label, strength in self.notes:
+            out.append((0.9 + 0.6 * strength, t, "game", label, None))
+        return out
+
+    def best(self):
+        """The Clip worth showing, or None."""
+        if len(self.frames) < 10:
+            return None
+        cands = sorted(self._candidates(), reverse=True, key=lambda c: c[0])
+        for score, t, kind, label, stat in cands:
+            if score < WORTH:
+                break
+            clip = [(ft, j) for ft, j in self.frames if t - SPAN <= ft <= t + SPAN]
+            if len(clip) >= 8 and clip[-1][0] - clip[0][0] >= SPAN:
+                return Clip(kind, clip, self.base, label, stat, self.slot, score, t)
+        return None
+
+
+def pick(moments):
+    """The best clip among several players' rounds."""
+    clips = [c for c in (m.best() for m in moments if m is not None) if c is not None]
+    return max(clips, key=lambda c: c.score) if clips else None

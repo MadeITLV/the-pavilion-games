@@ -182,6 +182,7 @@ round. Return a `Result` to save the score so far, or None (the default) to drop
 | `ctx.combo_sound(n)` | a note that climbs a pentatonic scale with the nth hit of a chain |
 | `ctx.music(mood=None, hurry=False)` | the round's loop starts by itself; call this to switch mood or, with `hurry=True`, speed it up for the last seconds. `ctx.music_stop()` stops it |
 | `ctx.fx` | the round's effects, see "Game feel" below |
+| `ctx.moment(label=None, strength=1.0, player=0)` | marks now as worth replaying after the round, see "The best moment" below |
 | `ctx.format_score(n)` | the score as the board prints it |
 | `ctx.W`, `ctx.H` | 320, 180 |
 | `ctx.pal` | the shared palette |
@@ -342,6 +343,22 @@ the tree. With nobody watching every number is 0, so no check is needed.
 | `inp.crowd.energy` | 0 to 1, how lively they are |
 | `inp.crowd.jumps` | how many of them jumped this tick |
 | `inp.crowd.people` | the bystanders, left to right; each has `.x` (0 to 320, where they stand on the screen), `.z` (metres from the camera), `.hands_up`, `.cheer`, `.energy`, `.jumped`, `.id` |
+
+### The best moment, once more: `ctx.moment()`
+
+After a round the result screen opens with a slow replay of the player's own figure at
+the round's best moment, with a trail and what was measured: `LĒCIENS 34 CM`,
+`ĀTRĀ ROKA 38 KM/H`. The engine finds the highest jump, the fastest hand, the highest
+kick and the deepest squat by itself. A game can point at a moment of its own:
+
+```python
+ctx.moment(ctx.t("golden_duck"), strength=1.0)      # right now; a few words for the caption
+ctx.moment(player=1)                                # in a two-player round: whose moment
+```
+
+What the game points at wins over what the engine finds. It changes nothing in the
+round, keeps only skeleton numbers, and lasts about three seconds (Enter skips it,
+`--no-replay` turns it off). A round ended early has none.
 
 ### Game feel: `ctx.fx`
 

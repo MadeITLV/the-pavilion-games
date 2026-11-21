@@ -299,6 +299,7 @@ def _shell_with_player_one():
 def test_second_player_joins_plays_and_leaves():
     from rbg.lock import ACTIVE, LOST, IDLE
     app = _shell_with_player_one()
+    app.two_players = True              # off unless started with --two-players
     assert not app.two and app.p2_open
     run_app(app, 1.0, [key(pygame.K_o)])                 # someone walks up, beside the play area
     assert app.crowd.count == 1 and app.lock2.state == IDLE
@@ -345,6 +346,7 @@ def test_second_player_joins_plays_and_leaves():
 def test_two_named_players_share_a_board_and_first_leaving_frees_both():
     from rbg.lock import ACTIVE, IDLE
     app = _shell_with_player_one()
+    app.two_players = True
     app.player.name, app.player.guest = "ANNA", False
     app.player.profile_id = app.store.create_profile("ANNA", app.lock.measures)
     run_app(app, 0.2, [key(pygame.K_o)])
@@ -937,3 +939,99 @@ def test_a_moving_hand_pointer_is_drawn_a_little_ahead():
     # the puppet has no delay, so here the led pointer runs ahead; a camera is 60+ ms late
     assert plain > 1.0 and plain - 10.0 < led < plain - 2.5, (plain, led)
     assert rest0 < 0.5 and rest1 < 0.5                           # and exactly on it at rest
+
+
+def test_the_best_moment_of_a_round_is_found_and_replayed():
+    from rbg.frames import PlayerFrame
+    from rbg.lock import PlayerLock, ACTIVE
+    from rbg.moments import Moments, pick
+
+    def record(act, scale=1.0, real=1.0):
+        p = Puppet(scale); p.mouse_hand = None
+        lock = PlayerLock(0, auto=True)
+        t, m = 0.0, None
+        for i in range(240):
+            t += 1 / 30
+            p.step(1 / 30)
+            if lock.state == ACTIVE and m is None:
+                m = Moments(lock.base, 0, real)
+            act(i, p, m, t)
+            b = p.body()
+            pf = lock.update(BodiesFrame(t, [b]))
+            if m is not None and pf is not None:
+                if i == 100:            # one frame with a wrist far off: not a fast hand
+                    j = dict(pf.body.joints); w = j["l_wrist"]; j["l_wrist"] = (w[0] - 0.5, w[1] + 0.3, w[2])
+                    pf = PlayerFrame(pf.t, 0, type(b)(1, j), pf.base)
+                m.feed(t, pf)
+        return m
+
+    still = record(lambda i, p, m, t: None)
+    assert still.best() is None and pick([still, None]) is None
+
+    def jump(i, p, m, t):
+        if i == 150:
+            p.key(pygame.K_SPACE, True)
+    clip = record(jump).best()
+    assert clip.kind == "jump" and 28 < clip.stat < 38, (clip.kind, clip.stat)      # the puppet jumps 34 cm
+    assert 0.8 < clip.length / 2 <= 1.7 and clip.body(0.0).joints and len(clip.trail(1.0)) == 4
+    top = max(clip.body(s / 10).joints["l_ankle"][1] for s in range(0, 33))
+    assert top - clip.base.ankle_y > 0.25
+    # a webcam's body is put right by the real-size factor
+    assert abs(record(jump, real=0.7).best().stat - clip.stat * 0.7) < 1.0
+
+    def squat_then_point(i, p, m, t):
+        if i == 120:
+            p.key(pygame.K_DOWN, True)
+        if i == 150:
+            p.key(pygame.K_DOWN, False)
+        if i == 200 and m is not None:
+            m.note(t, "ZELTA PĪLE", 1.0)
+    m = record(squat_then_point)
+    kinds = sorted(c[2] for c in m._candidates())
+    assert kinds == ["game", "squat"], kinds
+    clip = m.best()
+    assert clip.kind == "game" and clip.label == "ZELTA PĪLE"      # what the game points at wins
+
+
+def test_the_result_screen_opens_with_the_replay():
+    def play(*extra):
+        app = make_app("paraugs")
+        if extra:
+            app.replays = False
+        p = app.source.puppet
+        i = 0
+        while app.state != "result":
+            i += 1
+            assert i < 60 * 60
+            if app.state == "play" and i % 50 == 0:
+                p.key(pygame.K_SPACE, True)
+            app.step(1 / 60)
+        return app
+
+    app = play()
+    assert app.replaying and app.sv["clip"].kind == "jump" and app.sv["res"] is not None
+    n = 0
+    while app.replaying:
+        app.step(1 / 60); n += 1
+        assert n < 60 * 5
+    assert n > 60 and app.state == "result" and app.state_t < 0.1
+    app.step(1 / 60)
+    app.close()
+    app = play("--no-replay")
+    assert not app.replaying
+    app.close()
+    import run
+    assert run.parse(["--no-replay"]).no_replay
+
+
+def test_one_player_only_unless_asked_for_two():
+    """A second person who raises their hands stays a bystander: nothing waits for them."""
+    app = _shell_with_player_one()
+    assert not app.two_players and not app.p2_open
+    run_app(app, 0.5, [key(pygame.K_o)])
+    run_app(app, 3.5, [key(pygame.K_i), key(pygame.K_l)])     # onto the play area, join pose held
+    assert app.lock2.state == "idle" and app.player2 is None and not app.two
+    assert app.crowd.count == 1 and app.lock.state == "active"
+    app.close()
+    import run
+    assert run.parse(["--two-players"]).two_players and not run.parse([]).two_players
