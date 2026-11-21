@@ -3,6 +3,28 @@
 What changed on the shell screens (everything between games) and why. Newest first.
 Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
 
+## Round 5: two players and recorded rounds
+
+Built on the engine thread's second player lock and demo tapes (contract 3).
+
+- **Inviting a second player.** While one player is in the menu (or on the
+  result or hello screen), anyone else in view gets "PACEL ROKAS: SPĒLĒ
+  LĪDZI!" over their figure (quieter, every other second, so it doesn't nag
+  the person choosing), and while they hold the pose a ring in the second
+  player's light blue fills around their head with "TURI!". Their name shows
+  bottom left in that colour.
+- **Covers of games two can play** carry an "X2" tag that lights up in the
+  second player's colour when two are ready. Cover size now follows the number
+  of games (7 games fit at 41x55 instead of dropping to 36x48).
+- **Result for two**: each player's own score in their colour under the joint
+  score; the board shows "A+B" names on one line and the score on the next,
+  4 entries, so 17-letter pair names fit. "CITI GAIDA RINDĀ!" (others are
+  waiting) appears when the installation's turn limit is reached.
+- **Recorded rounds on the attract screen.** After the carousel has gone round
+  once, a recorded round plays in a frame, with the game, who played and their
+  score under it, while the amber figure on the right moves exactly as that
+  player did. Then the carousel comes back.
+
 ## Round 4: a reason for one more go
 
 - **Result screen says how close it was**: "LĪDZ TAVAM LABĀKAJAM: 50" (to
