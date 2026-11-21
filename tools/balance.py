@@ -139,7 +139,7 @@ def balodis(level, seed):
             glide = 1.0
         g.update(DT, flap=flap, glide=glide, squat=g.fat >= 6 and rng.random() < 0.02)
         t += DT
-    return t - core.CRASH_TIME, g.score, dict(metres=g.metres, by=g.crash_by)
+    return t - (core.HOME_TIME if g.won else core.CRASH_TIME), g.score, dict(metres=g.metres, home=g.won, by=g.crash_by or "-")
 
 
 def piles(level, seed):

@@ -17,7 +17,7 @@ SOUNDS = {            # rule event -> (engine sound, volume); the rest get juice
     "publika": ("coin", 0.8),
     "zagle": ("hurt", 0.6),
 }
-RANKS = ((600, "rank.gailis"), (300, "rank.jumtu"), (100, "rank.pagalma"), (0, "rank.zvirbulis"))
+RANKS = ((core.GOAL_M, "rank.gailis"), (300, "rank.jumtu"), (100, "rank.pagalma"), (0, "rank.zvirbulis"))
 
 
 def _h(n: int) -> int:
@@ -245,7 +245,20 @@ class JumtaBalodis(Game):
                 fx.sparks(x + 6, y - 2, pal.white, 8)
             if r.crash_by == "kakis":
                 ctx.sound("meow", 0.7, pitch=-3)     # the cat got it
-        if r.state != "play" and not self.landed and r.y >= r.floor_at(PIGEON_X) - 4.5:
+        if "vadi" in r.events:                       # into the wires: thrown back down, a couple of seeds lost
+            ctx.sound("thud", 0.5)
+            ctx.sound("miss", 0.4)
+            fx.break_combo()
+            fx.shake(0.12)
+            fx.burst(x, y - 6, pal.plaster, n=6, speed=50, life=0.6, size=1, gravity=120, fade_to=pal.concrete)
+        if "majas" in r.events:                      # the rooster: bread delivered
+            ctx.sound("fanfare")
+            ctx.sound("coo", 0.8)
+            fx.confetti()
+            fx.flash(pal.amber, 0.25, 90)
+            fx.ring(x, y, 4, 40, pal.amber, 0.6)
+            fx.bump("score")
+        if r.state in ("crash", "done") and not r.won and not self.landed and r.y >= r.floor_at(PIGEON_X) - 4.5:
             self.landed = True
             ctx.sound("thud", 0.7)
             fx.dust(x, r.y + 4, n=10, width=16)
@@ -326,8 +339,9 @@ class JumtaBalodis(Game):
         img = ctx.image
         self._backdrop(g)
 
-        # the golden rooster: always ahead, never reached
+        # the golden rooster: ahead all the way, and at the end of Vecrīga it is there
         rx = 236 + 56 * math.exp(-r.metres / 350.0)
+        rx = min(rx, PIGEON_X + 22 + max(0.0, core.GOAL_M * core.PX_PER_M - r.dist))
         pygame.draw.polygon(lo, pal.verdigris, [(rx - 7, ROOF_Y), (rx - 4, 96), (rx - 2, 92), (rx, 50),
                                                 (rx + 2, 92), (rx + 4, 96), (rx + 7, ROOF_Y)])
         pygame.draw.rect(lo, pal.dark(pal.verdigris), (rx - 5, 96, 10, 3))
@@ -511,7 +525,7 @@ class JumtaBalodis(Game):
         r, img = self.r, self.ctx.image
         x, y = PIGEON_X, r.y
         size = 20 * (1 + 0.04 * r.fat)
-        if r.state != "play":
+        if r.state != "play" and not r.won:
             t = r.crash_t
             g.sprite(img("balodis_apdullis.png"), x, y, h=size, angle=-20 * min(1.0, t * 3))
             for i in range(3):                                           # stars round the head
@@ -614,7 +628,14 @@ class JumtaBalodis(Game):
             if int(r.t * 2.5) % 2 == 0:
                 g.text(ctx.t("start.flap"), W // 2, 120, pal.amber, scale=2, align="center", shadow=pal.balsam)
             g.text(ctx.t("start.glide"), W // 2, 148, pal.plaster, align="center", shadow=pal.balsam)
-        if r.state != "play":
+        if r.won:
+            pygame.draw.rect(g.lo, pal.balsam, (0, 88, W, 32))
+            pygame.draw.rect(g.lo, pal.amber, (0, 88, W, 1))
+            pygame.draw.rect(g.lo, pal.amber, (0, 119, W, 1))
+            g.text(ctx.t("home.title"), W // 2, 92, pal.amber, align="center", layer="hd")
+            if r.home_t > 0.9:
+                g.text(ctx.t("home.hat" if r.ushanka else "home.bread"), W // 2, 105, pal.plaster, align="center", layer="hd")
+        elif r.state != "play":
             why = r.crash_by or "jumts"
             if why == "jumts" and r.zone == "tilts":
                 why = "tilts"
