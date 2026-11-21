@@ -142,6 +142,14 @@ BUILTIN = {
     # a cat that disapproves: a sliding nasal "mee-ow"
     "meow": lambda p: seq(voice(520 * p, 0.12, "saw", 0.16, f1=820 * p, attack=0.03, vib=0.04),
                           voice(820 * p, 0.28, "saw", 0.16, f1=430 * p, vib=0.06, decay=0.2)),
+    "coo": lambda p: seq(voice(330 * p, 0.12, "sine", 0.35, f1=400 * p, attack=0.03, vib=0.05),
+                         voice(400 * p, 0.22, "sine", 0.3, f1=300 * p, vib=0.08, decay=0.12)),
+    "shutter": lambda p: seq(voice(3000 * p, 0.02, noise=1.0, vol=0.3, decay=0.006), rest(0.04),
+                             voice(1800 * p, 0.03, noise=1.0, vol=0.25, decay=0.01)),
+    "chatter": lambda p: seq(*(voice(f * p, 0.07, "tri", 0.18, f1=f * 1.15 * p, vib=0.05, decay=0.05)
+                               for f in (420, 520, 380, 600, 450))),
+    "giggle": lambda p: seq(*(voice(f * p, 0.06, "sine", 0.25, f1=f * 1.2 * p, decay=0.04)
+                              for f in (900, 1100, 950, 1200))),
     "cheer": lambda p: mix(voice(900 * p, 1.1, noise=1.0, vol=0.22, attack=0.25, decay=0.6),
                            *(voice(f * p, 0.9, "saw", 0.04, f1=f * 1.25 * p, attack=0.2, vib=0.05,
                                    decay=0.5) for f in (330, 392, 466, 523))),

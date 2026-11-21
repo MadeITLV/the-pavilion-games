@@ -179,6 +179,7 @@ class JumtaBalodis(Game):
             fx.shake(0.12)
         if "rajons" in r.events:
             ctx.sound("bell", 0.6)
+            ctx.sound("coo", 0.5)                    # the pigeon is pleased with the new district
             self._zone_banner()
 
         # a present that landed somewhere other than a car: a small splat
@@ -242,6 +243,8 @@ class JumtaBalodis(Game):
                      fade_to=pal.concrete)
             if r.crash_by in ("kaija", "kakis"):
                 fx.sparks(x + 6, y - 2, pal.white, 8)
+            if r.crash_by == "kakis":
+                ctx.sound("meow", 0.7, pitch=-3)     # the cat got it
         if r.state != "play" and not self.landed and r.y >= r.floor_at(PIGEON_X) - 4.5:
             self.landed = True
             ctx.sound("thud", 0.7)

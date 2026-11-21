@@ -522,5 +522,5 @@ class GodaSardze(Game):
 
 #          rules sound -> (engine sound, volume)
 SOUND = {"call": ("blip", 0.9), "reached": ("hit", 0.6), "held": ("coin", 0.8), "fail": ("miss", 1.0),
-         "out": ("lose", 1.0), "change": ("fanfare", 1.0), "turists": ("blip", 0.25), "berns": ("jump", 0.3),
-         "balodis": ("jump", 0.2), "zibspuldze": ("hit", 0.3)}
+         "out": ("lose", 1.0), "change": ("fanfare", 1.0), "turists": ("chatter", 0.45), "berns": ("giggle", 0.45),
+         "balodis": ("coo", 0.55), "zibspuldze": ("shutter", 0.6)}
