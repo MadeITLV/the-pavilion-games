@@ -21,7 +21,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 - `tools/digitize_tramvajs.py`: Pēdējais tramvajs' night blocks, kiosk, skyline, cobbles, crate, bricks and moose.
 - `tools/digitize_homes.py`: Dīvāns' sofa, cushion, cat, boxes, pram, bicycle, lamp shade, door and landing
   window, and Rīta rosme's panel house (a Lasnamäe block rebuilt around the game's windows), courtyard and radio.
-- `tools/digitize_mikrins.py`: Mikriņš' street (the white minibus, the old sedans, the tram, the potholes,
+- `tools/digitize_mikrins.py`: Mikriņš' street (the white minibus, the GAZ-21 Volgas, the tram, the potholes,
   the "H" stop sign, the house fronts and the spires on the horizon).
 - `tools/digitize_rooftops.py`: Jumta balodis' scenery (tile roofs, brick chimneys, the grannies' plastered walls,
   courtyards, the river under the bridge, the far skylines and the near cumulus puffs).
@@ -92,7 +92,6 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `58f451b8ee77b512` | Krakow Church and carriages | amanderson2 | https://farm3.staticflickr.com/2089/2133431250_5f26b2b2c4_o.jpg |
 | `5b327d5afeb001c3` | I am planning to have a Nature Table in my house for little nick knacks like these. When I go out for my walk or run now, I keep my eye open for treasures to bring home for our table. | feli* | https://www.flickr.com/photos/absolut_feli/10472737784 |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
-| `5dd6d76d3a402eef` | 1957 olds 88 rear | jim simonson | https://c8.staticflickr.com/1/14/16974233_7e7670eccf_o.jpg |
 | `652ae6572f100bea` | Red Balloons | Kendall | https://www.flickr.com/photos/kendallsentertaininglife/3551551191 |
 | `66971d46b0209da9` | Yellow & Green Retractable Awning | European Rolling Shutters | https://www.flickr.com/photos/ersshading/16992654531 |
 | `66f893feb1a13409` | Snow reptile | islandjoe | https://www.flickr.com/photos/islandjoe/3226240019 |
@@ -116,6 +115,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `a79445d4edb4125d` | Minnemynt fra Kroningen 1906 - 2 kroner (Advers) | Municipal Archives of Trondheim | https://www.flickr.com/photos/trondheim_byarkiv/9208397006 |
 | `aa085b73c1df05f1` | Shattuck_32203, Silver Gull, Broulee, NSW | Steve Shattuck | https://www.flickr.com/photos/steve_shattuck/3817538270 |
 | `aac82b823eb7d098` | South Molton | Gavin Mackintosh | https://www.flickr.com/photos/gavinmackintosh/8286816927 |
+| `aca0707ff28643ea` | GAZ M-21 Wolga | Robby Schulze | https://c3.staticflickr.com/7/6204/6137564354_30de17b032_o.jpg |
 | `acbef071c62c9698` | mushroom | garycycles | https://www.flickr.com/photos/garycycles3/4985425227 |
 | `aef1a42597adc655` | 2012-09-20 14-16-35 - 0001_resize | Peter Long | https://www.flickr.com/photos/peterlong/8007531835 |
 | `b63a5763d1a2b6c3` | Loose formation fly-by | mill56 | https://www.flickr.com/photos/dmrcollection/3240058230/ |

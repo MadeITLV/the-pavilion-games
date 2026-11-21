@@ -9,7 +9,7 @@ tools/digitize_games.py --scenery and left alone):
 
   hd sprites, 4 pixels per lo unit, drawn with g.sprite:
     mikrins.png        the white minibus from behind (45 x 44 lo units, as rules.BUS_HALF)
-    zigulis_0..3.png   an old sedan from behind in four paints (cropped to the car: its width is th.half * 2)
+    zigulis_0..3.png   a GAZ-21 Volga from behind in four paints (cropped to the car: its width is th.half * 2)
     tramvajs.png       a red and cream tram head-on (cropped to the tram)
     bedre.png          a water-filled pothole (cropped to the hole)
   lo layers, scaled by the game once per size and cached:
@@ -42,7 +42,7 @@ CONCRETE = (142, 140, 132)
 PLASTER = (239, 230, 207)
 
 VAN = "test/80a565efffd3c695"         # a white Mercedes Vito from behind
-SEDAN = "test/5dd6d76d3a402eef"       # a 1957 Oldsmobile from behind
+SEDAN = "test/aca0707ff28643ea"       # a GAZ-21 Volga from the rear three-quarter
 TRAMCAR = "test/989532067e3483bb"     # a Toronto streetcar head-on, red and cream like a Riga Tatra
 POTHOLE = "test/035c2cfd1aaed54a"     # Toronto potholes
 STOP = "test/03390446d74c6576"        # a Berlin "H" stop sign
@@ -115,9 +115,10 @@ def white_balance(rgba, box, level=0.97):
     return Image.fromarray(arr.clip(0, 255).astype(np.uint8))
 
 
-def recolour(rgba, paint, window):
-    """Paint a black car another colour: the dark, colourless bodywork takes the paint,
-    chrome, lamps and the rear window (box as fractions of the cut-out) keep theirs."""
+def recolour(rgba, paint, keep=(), body_box=None):
+    """Paint a black car another colour: the dark, colourless bodywork takes the paint;
+    chrome, lamps and the boxes in keep (fractions of the cut-out: glass, tyres) keep theirs.
+    Inside body_box (the bodywork, no bumper) the sky's reflections are painted too."""
     arr = np.array(rgba).astype(np.float32)
     h, w = arr.shape[:2]
     rgb = arr[..., :3] / 255.0
@@ -125,21 +126,79 @@ def recolour(rgba, paint, window):
     sat = rgb.max(-1) - rgb.min(-1)
     body = np.clip((0.42 - lum) * 6, 0, 1) * np.clip((0.25 - sat) * 6, 0, 1)
     ys, xs = np.mgrid[0:h, 0:w]
-    x0, x1, y0, y1 = window
-    glass = (xs > x0 * w) & (xs < x1 * w) & (ys > y0 * h) & (ys < y1 * h)
-    body[glass] = 0
-    shade = np.clip(0.42 + lum * 2.4, 0, 1.25)[..., None]
+    if body_box:
+        x0, x1, y0, y1 = body_box
+        inside = (xs > x0 * w) & (xs < x1 * w) & (ys > y0 * h) & (ys < y1 * h)
+        sheen = np.clip((0.85 - lum) * 6, 0, 1) * np.clip((0.38 - sat) * 6, 0, 1)
+        body = np.where(inside, np.maximum(body, sheen), body)
+    for x0, x1, y0, y1 in keep:
+        body[(xs > x0 * w) & (xs < x1 * w) & (ys > y0 * h) & (ys < y1 * h)] = 0
+    # a black car's paint is all reflections: shade the new paint mostly by the broad
+    # light and shade, keeping a little of the detail
+    broad = np.array(Image.fromarray((lum * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(6))) / 255.0
+    shade = np.clip(0.55 + (broad * 0.7 + lum * 0.3) * 2.0, 0, 1.25)[..., None]
     col = np.array(paint, np.float32)[None, None, :] / 255.0 * shade
     arr[..., :3] = (rgb * (1 - body[..., None]) + col * body[..., None]) * 255
     return Image.fromarray(arr.clip(0, 255).astype(np.uint8))
 
 
+def coeffs(dst, src):
+    """PIL perspective coefficients taking output points dst to photo points src."""
+    a, b = [], []
+    for (x, y), (u, v) in zip(dst, src):
+        a += [[x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]]
+        b += [u, v]
+    return np.linalg.solve(np.array(a, float), np.array(b, float)).tolist()
+
+
+def squared(im, quad, size):
+    """The four-cornered patch quad (fractions, clockwise from top left) warped flat to size."""
+    W, H = im.size
+    w, h = size
+    src = [(x * W, y * H) for x, y in quad]
+    return im.transform(size, Image.PERSPECTIVE, coeffs([(0, 0), (w, 0), (w, h), (0, h)], src), Image.BICUBIC)
+
+
+def volga_rear():
+    """The Volga is photographed from its rear left corner. Its tail (fins, lamps,
+    boot and bumper) is one plane and is warped square; the rear window is warped
+    from its near half and mirrored. The number plate is painted out, the tyres
+    under the bumper painted in, and the outline is cut by hand."""
+    im = ps.photo(SEDAN)
+    low = squared(im, [(0.055, 0.345), (0.35, 0.345), (0.37, 0.665), (0.02, 0.605)], (400, 170))
+    half = squared(im, [(0.287, 0.165), (0.378, 0.165), (0.378, 0.318), (0.283, 0.318)], (140, 80))
+    low = low.filter(ImageFilter.MedianFilter(5))                           # calm the reflections a little
+    glass = Image.new("RGB", (280, 80))
+    glass.paste(half, (0, 0))
+    glass.paste(half.transpose(Image.FLIP_LEFT_RIGHT), (140, 0))
+    cab = Image.new("RGB", (280, 80), (20, 20, 24))                         # the roof, painted like the body
+    pane = Image.new("L", (280, 80), 0)
+    ImageDraw.Draw(pane).polygon([(44, 80), (88, 36), (116, 27), (164, 27), (192, 36), (236, 80)], fill=255)
+    cab.paste(glass, (0, 0), pane)
+    canvas = Image.new("RGB", (420, 290), (205, 205, 205))
+    alpha = Image.new("L", canvas.size, 0)
+    d, da = ImageDraw.Draw(canvas), ImageDraw.Draw(alpha)
+    for x in (45, 315):                                                     # tyres
+        d.rounded_rectangle((x, 220, x + 60, 282), radius=10, fill=(22, 20, 22))
+        da.rounded_rectangle((x, 220, x + 60, 282), radius=10, fill=255)
+    canvas.paste(low, (10, 82))
+    canvas.paste(cab, (70, 14))
+    canvas.paste(canvas.crop((96, 144, 158, 190)), (160, 144))             # the number plate, painted over
+    tail = [(25, 46), (30, 40), (88, 36), (130, 14), (200, 8), (300, 8), (370, 16), (398, 28), (400, 170),
+            (0, 170), (0, 138), (25, 132)]
+    roof = [(0, 80), (25, 60), (75, 24), (112, 13), (168, 13), (205, 24), (255, 60), (280, 80)]
+    da.polygon([(10 + x, 82 + y) for x, y in tail], fill=255)
+    da.polygon([(70 + x, 14 + y) for x, y in roof], fill=255)
+    canvas.putalpha(alpha)
+    return tight(canvas)
+
+
 def cars():
-    rgba = cut(SEDAN, (0.08, 1.0, 0.24, 0.90))
-    rgba = tight(rgba)
+    rgba = volga_rear()
     for i, paint in enumerate(PAINTS):
-        im = recolour(rgba, paint, (0.24, 0.80, 0.03, 0.22))
-        out = ps.digitize(im, (220, 120), (216, 116), colours=18, cell=2, anchor="bottom")
+        im = recolour(rgba, paint, [(0.36, 0.64, 0.04, 0.24), (0.0, 1.0, 0.87, 1.0), (0.03, 0.19, 0.30, 0.62), (0.83, 0.99, 0.28, 0.60)],
+                     body_box=(0.0, 1.0, 0.0, 0.72))
+        out = ps.digitize(im, (220, 160), (216, 156), colours=16, cell=2, anchor="bottom", contrast=1.1)
         tight(out).save(path(f"zigulis_{i}"))
 
 
