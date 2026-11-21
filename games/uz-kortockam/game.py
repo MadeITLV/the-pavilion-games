@@ -9,6 +9,7 @@ import random
 import pygame
 
 from rbg import Game, Result
+from rbg.juice import clamp01, ease_out_back, punch
 
 from . import rules
 from .rules import Round
@@ -56,6 +57,20 @@ class UzKortockam(Game):
         self.neon_dead = -1          # a letter that buzzes out on its own
         self.windows = {}            # panel-block windows switched from the drawn pattern: (row, col) -> lit
         self.window_t = 3.0
+        # body language: drawing only, own random stream
+        self.anim_rng = random.Random(f"kortockas-anim-{ctx.seed}")
+        self.blink, self.next_blink = 0.0, 2.0
+        self.look, self.look_to, self.next_look = 0.0, 0.0, 3.0
+        self.chew = 0.0              # seconds left chewing a seed
+        self.grin = 0.0              # seconds left grinning at a success
+        self.flinch = 0.0            # seconds left of the flinch when a stripe goes
+        self.tire = 0.0              # seconds held without a rest: the legs start to shake
+        self.sweat = []              # drops off the brow: [x, y, vy, age]
+        self.nod = 0.0               # seconds left of the babushka's nod
+        self.bab_ok = False
+        self.flee = []               # bag pigeons leaving: dict(x, y, flip, vx, age)
+        self.copy_t = 0.0            # how long the copycat has been there
+        self.flag_t = -1.0           # how long the flag has stood on the pile
 
     def _tell_flow(self, hits=0, misses=0):
         """Tell the engine's dial how the player is doing. Three misses in a row
@@ -84,6 +99,7 @@ class UzKortockam(Game):
         self.wave = max(0.0, self.wave - dt)
         self._move_bits(dt)
         self._street(dt)
+        self._body(dt)
 
         if self.end_wait is not None:            # a beat on KĀJAS PADEVĀS
             self.end_wait -= dt
@@ -103,6 +119,9 @@ class UzKortockam(Game):
         r.update(dt, self.depth, self.lean, events)
         self._react(events, seeds_before)
 
+        old = self.last_event
+        if old is not None and old is not r.event and old["kind"] == "BALOZI":
+            self._pigeons_leave(old)
         if r.event is not None and r.event is not self.last_event:
             # A new event has begun. Later on, some trams take the high road.
             self.tram_high = r.stage == 3 and self.ctx.rng.random() < 0.5
@@ -132,6 +151,7 @@ class UzKortockam(Game):
 
         self._tell_flow(hits=r.sounds.count("KRAKS"), misses=r.sounds.count("SVITRA"))
         if "KRAKS" in r.sounds:                                  # a seed cracked
+            self.chew = 0.5
             n = fx.combo(window=1.2)
             ctx.sound("crunch", 0.7)
             ctx.combo_sound(n, 0.45)
@@ -152,6 +172,7 @@ class UzKortockam(Game):
             ctx.sound("miss")
             ctx.sound("hurt", 0.6)
             fx.break_combo()
+            self.flinch, self.grin, self.chew = 0.45, 0.0, 0.0
             fx.bad(PX - 12, GROUND - 26)
             fx.hitstop(0.08)
             self._peel_stripe()
@@ -176,6 +197,8 @@ class UzKortockam(Game):
             ctx.sound("coin", 0.7)
             fx.pop("+1", BAG_X + 18, GROUND - 14, pal.amber)
             fx.bump("score")
+        if any(m in r.messages for m in ("NOTUREJIES", "PIEKLAJIGI", "PROM", "PUBLIKA")):
+            self.grin = 0.7
         if "NOTUREJIES" in r.messages:                           # the tram went by
             ctx.sound("power", 0.5)
             fx.ring(PX, GROUND - 30, 4, 30, pal.verdigris, 0.4, 2)
@@ -197,6 +220,61 @@ class UzKortockam(Game):
             ctx.sound("lose")
             fx.shake(0.4)
             fx.dust(PX, GROUND + 4, n=14, width=30)
+
+    # ----------------------------------------------------- body language --
+    def _body(self, dt):
+        """Blinks, glances, chewing, tired legs and the babushka's nod. Drawing only."""
+        k, r = self.anim_rng, self.round
+        self.blink = max(0.0, self.blink - dt)
+        self.next_blink -= dt
+        if self.next_blink <= 0:
+            self.blink = 0.12
+            self.next_blink = k.uniform(1.8, 4.5) if k.random() < 0.85 else 0.22
+        self.next_look -= dt
+        if self.next_look <= 0:                    # a glance round the market now and then
+            self.look_to = k.choice((-1.0, 0.0, 0.0, 1.0))
+            self.next_look = k.uniform(2.0, 5.0)
+        ev = r.event
+        want = ev["side"] * (1 if ev["state"] == "WARN" or ev["kind"] != "VECMAMINA" else 0.5) \
+            if ev and ev["kind"] in ("TRAMVAJS", "VECMAMINA") else (0.8 if ev else self.look_to)
+        self.look += (want - self.look) * min(1.0, dt * 8)
+        for name in ("chew", "grin", "flinch", "nod"):
+            setattr(self, name, max(0.0, getattr(self, name) - dt))
+        if r.phase == "SPELE" and self.depth >= rules.LINE and r.excused == 0:
+            self.tire += dt
+        else:
+            self.tire = max(0.0, self.tire - dt * 4)
+        if self._shake_amp() > 0.55 and k.random() < dt * 1.2 and not r.over:
+            hx = PX + math.sin(self.lean * 0.42) * 30
+            self.sweat.append([hx + k.choice((-6, 6)), GROUND - self._hip_height() - 32, -10.0, 0.0])
+        for d in self.sweat:
+            d[3] += dt
+            d[2] += 160 * dt
+            d[1] += d[2] * dt
+        self.sweat = [d for d in self.sweat if d[3] < 0.6]
+        ok = bool(ev and ev["kind"] == "VECMAMINA" and ev["ok"])
+        if ok and not self.bab_ok:
+            self.nod = 0.9                          # she nods to a polite young man
+        self.bab_ok = ok
+        if r.stage >= 2 or r.over:
+            self.copy_t += dt
+        for f in self.flee:
+            f["age"] += dt
+            f["x"] += f["vx"] * dt
+            f["y"] -= (50 + 60 * f["age"]) * dt
+        self.flee = [f for f in self.flee if f["age"] < 1.2]
+        if self.flag_t >= 0:
+            self.flag_t += dt
+
+    def _shake_amp(self):
+        """0..1: how much the legs shake after a long squat without a rest."""
+        return clamp01((self.tire - 10.0) / 30.0)
+
+    def _pigeons_leave(self, ev):
+        k = self.anim_rng
+        for x, y, flip in self._pigeon_spots(ev):
+            self.flee.append(dict(x=x, y=y, flip=flip, vx=(1 if x >= BAG_X else -1) * k.uniform(50, 90),
+                                  age=k.uniform(0.0, 0.08)))
 
     # --------------------------------------------------------- messages ----
     def _banner(self, key, seconds, color):
@@ -342,8 +420,10 @@ class UzKortockam(Game):
         if r.stage >= 2 or r.over:
             self._copycat(g)
         self._player(g)
+        self._sweat(g)
         if ev and ev["kind"] == "BALOZI":
             self._pigeons(g, ev)
+        self._fleeing(g)
         if ev and ev["kind"] == "VECMAMINA":
             self._babushka(g, ev)
         self._bits(g)
@@ -480,7 +560,12 @@ class UzKortockam(Game):
             col = pal.plaster if i % 3 else pal.concrete
             lo.set_at((int(PILE_X + fx * half), int(base - 1 - fy * h * 0.92)), col)
         if h > 88:                                 # higher than the pavilions: plant the flag
-            g.sprite(self.ctx.image("flag.png"), PILE_X + 3, base - h + 1, anchor="midbottom")
+            if self.flag_t < 0:
+                self.flag_t = 0.0
+            fl = self.ctx.image("flag.png")
+            k = ease_out_back(self.flag_t / 0.4)
+            g.sprite(fl, PILE_X + 3, base - h + 1, h=max(1.0, fl.get_height() / 4 * k), anchor="midbottom",
+                     angle=math.sin(self.clock * 3) * 3)
 
     # ------------------------------------------------------------ people --
     def _hip_height(self):
@@ -494,8 +579,13 @@ class UzKortockam(Game):
         stripes = self.round.stripes
         hip_h = self._hip_height()
         lean = self.lean * 0.42                    # radians
+        amp = self._shake_amp()
+        wob = (math.sin(self.clock * 19) * 0.7 + math.sin(self.clock * 31) * 0.35) * amp
+        hip_h += wob                               # tired legs tremble
+        breath = math.sin(self.clock * 2.6) * 0.45 * (1 + amp)    # and he breathes harder
+        jolt = math.sin(self.flinch * 40) * 2.2 * (self.flinch / 0.45)
         if self.round.over:
-            hip_h, lean = 3.0, 0.0                 # sat down on the pavement
+            hip_h, lean, breath, jolt = 3.0, 0.0, 0.0, 0.0     # sat down on the pavement
 
         def P(x, y):
             return (int(x * s), int(y * s))
@@ -524,9 +614,10 @@ class UzKortockam(Game):
             off = math.sqrt(max(0.0, L * L - d * d / 4))
             return (mx + side * off, my - off * 0.12)
 
-        hip = (PX + math.sin(lean) * 4, GROUND - hip_h)
-        shoulder_c = (hip[0] + math.sin(lean) * 19, hip[1] - math.cos(lean) * 19)
-        head = (shoulder_c[0] + math.sin(lean) * 9, shoulder_c[1] - math.cos(lean) * 9)
+        hip = (PX + math.sin(lean) * 4 + wob * 0.4, GROUND - hip_h)
+        shoulder_c = (hip[0] + math.sin(lean) * 19, hip[1] - math.cos(lean) * 19 - breath)
+        head = (shoulder_c[0] + math.sin(lean) * 9 + jolt, shoulder_c[1] - math.cos(lean) * 9 - breath * 0.4
+                - (0.8 if self.grin > 0 else 0) + 0.6 * math.sin(self.chew * 40) * (self.chew > 0))
 
         # shadow
         sh = pygame.Surface((int(44 * s), int(8 * s)), pygame.SRCALPHA)
@@ -575,6 +666,10 @@ class UzKortockam(Game):
             elif self.round.over:
                 elbow = (sh_pt[0] + side * 5, sh_pt[1] + 9)
                 hand = (elbow[0] + side * 4, GROUND - 2)
+            elif abs(self.lean) > 0.25 and side * self.lean < 0:  # the far arm swings out for balance
+                b = clamp01((abs(self.lean) - 0.25) / 0.5)
+                elbow = (sh_pt[0] + side * (5 + 3 * b), sh_pt[1] + 5 - 4 * b)
+                hand = (elbow[0] + side * (3 + 5 * b), elbow[1] + 4 - 7 * b + math.sin(self.clock * 9) * 0.6 * b)
             else:                                                 # resting on the knees
                 kn = knees[side]
                 hand = (kn[0] - side * 1, kn[1] - 3)
@@ -591,21 +686,32 @@ class UzKortockam(Game):
         pygame.draw.ellipse(hd, out, cap.inflate(int(1.2 * s), int(1.2 * s)))
         pygame.draw.ellipse(hd, pal.concrete, cap)
         pygame.draw.rect(hd, out, (int((head[0] - 8.6) * s), int((head[1] - 4.2) * s), int(17.2 * s), int(1.6 * s)))
-        tired = self.round.over or self.round.up_timer > 0.5
+        tired = self.round.over or self.round.up_timer > 0.5 or self.flinch > 0
         for side in (-1, 1):
-            ex, ey = head[0] + side * 2.8, head[1] - 0.6
-            if tired:
+            ex, ey = head[0] + side * 2.8 + self.look * 0.9, head[1] - 0.6
+            if self.blink > 0 and not tired or self.grin > 0 and not tired:   # shut, or smiling, eyes
+                pygame.draw.line(hd, out, P(ex - 1.1, ey + (0.3 if self.grin > 0 else 0)),
+                                 P(ex + 1.1, ey + (0.3 if self.grin > 0 else 0)), max(1, int(0.5 * s)))
+            elif tired:
                 pygame.draw.line(hd, out, P(ex - 1.2, ey - 1), P(ex + 1.2, ey + 1), max(1, int(0.5 * s)))
                 pygame.draw.line(hd, out, P(ex - 1.2, ey + 1), P(ex + 1.2, ey - 1), max(1, int(0.5 * s)))
             else:
                 pygame.draw.circle(hd, out, P(ex, ey), int(0.9 * s))
             pygame.draw.ellipse(hd, (226, 140, 130), (int((ex + side * 1.4 - 1.2) * s), int((ey + 2.0) * s),
                                                       int(2.4 * s), int(1.4 * s)))
-        if self.hand > 0:
+        if self.hand > 0 or self.chew > 0 and int(self.chew * 12) % 2:
             pygame.draw.circle(hd, out, P(head[0], head[1] + 3.6), int(1.1 * s))
+        elif self.grin > 0:                                       # a wide grin
+            pygame.draw.arc(hd, out, (int((head[0] - 3) * s), int((head[1] + 0.6) * s), int(6 * s), int(4 * s)),
+                            math.pi, 2 * math.pi, max(1, int(0.7 * s)))
         else:
             pygame.draw.arc(hd, out, (int((head[0] - 2) * s), int((head[1] + 1.2) * s), int(4 * s), int(3 * s)),
                             math.pi, 2 * math.pi, max(1, int(0.5 * s)))
+
+    def _sweat(self, g):
+        drop = self.ctx.pal.lite(self.ctx.pal.tram, 0.6)
+        for x, y, _, age in self.sweat:
+            g.hd.fill(drop, (int(x * g.scale), int(y * g.scale), max(1, g.scale // 2 + 1), g.scale))
 
     def _copycat(self, g):
         """The pigeon in a tracksuit squats beside you and copies your squat."""
@@ -617,24 +723,46 @@ class UzKortockam(Game):
             if self.round.t >= rules.RANKS[-1][0]:
                 angle = -35                           # it bows to a legend
         bob = math.sin(self.clock * 3) * 0.6
-        g.sprite(self.ctx.image("pigeon_suit.png"), x, GROUND + 5 - up + bob, anchor="midbottom", flip=True,
-                 angle=angle)
+        bob += (math.sin(self.clock * 19) * 0.7) * self._shake_amp()      # its legs shake with yours
+        k = ease_out_back(self.copy_t / 0.35)                             # pops in beside you
+        if k <= 0.05:
+            return
+        g.sprite(self.ctx.image("pigeon_suit.png"), x, GROUND + 5 - up + bob, h=16 * k, anchor="midbottom",
+                 flip=True, angle=angle + math.sin(self.clock * 1.3) * 2 * (1 - self.round.over))
+
+    def _pigeon_spots(self, ev):
+        """Where the bag pigeons sit: (x, y, flip) each."""
+        n = {1: 2, 2: 3, 3: 4}[ev["stage"]]
+        if ev["stage"] == 3:                           # an orderly queue, coins ready
+            return [(BAG_X + 18 + i * 17, GROUND + 9, True) for i in range(n)]
+        return [(BAG_X + (-12, 12, 0)[i], GROUND + (8, 9, -8)[i], BAG_X + (-12, 12, 0)[i] > BAG_X) for i in range(n)]
 
     def _pigeons(self, g, ev):
         late = ev["stage"] == 3
-        n = {1: 2, 2: 3, 3: 4}[ev["stage"]]
         img = self.ctx.image("pigeon.png")
-        for i in range(n):
-            peck = math.sin(self.clock * 9 + i * 1.7) > 0.3
-            if late:                                   # an orderly queue, coins ready
-                x = BAG_X + 18 + i * 17
-                y = GROUND + 9
-                g.sprite(img, x, y, anchor="midbottom", flip=True)
-                g.sprite(self.ctx.image("coin.png"), x - 9, y - 9 + math.sin(self.clock * 6 + i) * 1.5)
+        for i, (x, y, flip) in enumerate(self._pigeon_spots(ev)):
+            t = ev["t"] - i * 0.12                     # they drop in one after another
+            if t <= 0:
+                continue
+            land = ease_out_back(t / 0.3)
+            y -= (1 - min(1.0, t / 0.3)) * 26          # glide down onto the bag
+            flap = math.sin(t * 40) * 18 if t < 0.3 else 0
+            peck = math.sin(self.clock * 9 + i * 1.7) > 0.3 and t > 0.3
+            h = 16 * max(0.3, land)
+            if late:
+                g.sprite(img, x, y, h=h, anchor="midbottom", flip=True, angle=flap)
+                if t > 0.3:
+                    g.sprite(self.ctx.image("coin.png"), x - 9, y - 9 + math.sin(self.clock * 6 + i) * 1.5)
             else:
-                x = BAG_X + (-12, 12, 0)[i]
-                y = GROUND + (8, 9, -8)[i]
-                g.sprite(img, x, y, anchor="midbottom", flip=x > BAG_X, angle=(-18 if x <= BAG_X else 18) * peck)
+                g.sprite(img, x, y, h=h, anchor="midbottom", flip=flip,
+                         angle=flap + (-18 if x <= BAG_X else 18) * peck)
+
+    def _fleeing(self, g):
+        img = self.ctx.image("pigeon.png")
+        for f in self.flee:
+            a = int(255 * (1 - clamp01((f["age"] - 0.7) / 0.5)))
+            g.sprite(img, f["x"], f["y"], h=16 * (1 - 0.3 * clamp01(f["age"])), anchor="midbottom",
+                     flip=f["vx"] > 0, angle=math.sin(f["age"] * 38) * 22, alpha=a)
 
     def _babushka(self, g, ev, back=False):
         total = rules.WARN["VECMAMINA"] + rules.WINDOW["VECMAMINA"]
@@ -655,7 +783,18 @@ class UzKortockam(Game):
             return
         if skating:
             g.sprite(img("skates.png"), x, y + 4, h=7, anchor="midbottom", flip=flip)
-        g.sprite(img("babushka.png"), x, y, h=62, anchor="midbottom", flip=flip)
+        face, tilt = "babushka", (0.0 if skating else math.sin(self.clock * 7) * 2.0 * s)   # a waddle
+        if self.nod > 0:                               # nods twice to a polite young man
+            face = "babushka_prieks"
+            tilt = -s * 7 * abs(math.sin((0.9 - self.nod) * 2 * math.pi / 0.9 * 1.0))
+        elif ev["ok"]:
+            face = "babushka_prieks"
+        elif ev["state"] == "LIVE" and abs(x - PX) < 80:   # still squatting in front of her
+            face = "babushka_dusmas"
+            tilt = math.sin(self.clock * 9) * 3       # shakes her head
+        elif self.blink > 0:
+            face = "babushka_mirkt"
+        g.sprite(img(face + ".png"), x, y, h=62, anchor="midbottom", flip=flip, angle=tilt)
         if cargo == "TIKLINS":
             g.sprite(img("tiklins.png"), x + s * 10, y - 3, h=24, anchor="midbottom")
         elif cargo == "KARPA":

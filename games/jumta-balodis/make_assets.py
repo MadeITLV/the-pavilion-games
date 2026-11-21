@@ -128,7 +128,8 @@ def seed():
 
 def cat():
     # 20 x 22, sits on a chimney, anchor midbottom; paw reaches up
-    for name, paw_up in (("kakis.png", False), ("kakis_kepa.png", True)):
+    for name, paw_up, shut in (("kakis.png", False, False), ("kakis_kepa.png", True, False),
+                               ("kakis_mirkt.png", False, True)):
         c = C(20, 22)
         c.line([(14, 20), (18, 19), (18.5, 15)], BALSAM, 12)                     # tail
         c.line([(14, 20), (18, 19), (18.5, 15)], (84, 80, 86), 6)
@@ -140,8 +141,11 @@ def cat():
                 c.line([(3.6 + dx, 2.8), (3.6 + dx * 1.6, 1.2)], BALSAM, 2)
         c.poly([(5.5, 7), (6.5, 2.5), (9, 5.5)], (84, 80, 86)); c.poly([(11, 5.5), (13.5, 2.5), (14.5, 7)], (84, 80, 86))
         c.ell(5, 4.5, 15, 13, (84, 80, 86))                                       # head
-        c.ell(6.6, 7, 9, 9.6, AMBER); c.ell(11, 7, 13.4, 9.6, AMBER)
-        c.rect(7.5, 7.2, 8.1, 9.4, BALSAM, None); c.rect(11.9, 7.2, 12.5, 9.4, BALSAM, None)
+        if shut:                                                                  # a slow cat blink
+            c.line([(6.6, 8.6), (9, 8.8)], BALSAM, 3); c.line([(11, 8.8), (13.4, 8.6)], BALSAM, 3)
+        else:
+            c.ell(6.6, 7, 9, 9.6, AMBER); c.ell(11, 7, 13.4, 9.6, AMBER)
+            c.rect(7.5, 7.2, 8.1, 9.4, BALSAM, None); c.rect(11.9, 7.2, 12.5, 9.4, BALSAM, None)
         c.poly([(9.4, 10), (10.6, 10), (10, 10.9)], CARMINE, None)
         c.line([(4.5, 10.5), (1.5, 10)], PLASTER, 2); c.line([(15.5, 10.5), (18.5, 10)], PLASTER, 2)
         c.ell(7.5, 15, 12.5, 21.5, PLASTER, None)                                 # bib
@@ -169,22 +173,36 @@ def gull():
 
 
 def sweep():
-    # 14 x 22, stands on a chimney, anchor midbottom
-    c = C(14, 22)
-    c.line([(11.5, 1), (11.5, 16)], BALSAM, 4)                                    # brush pole
-    for a in range(-3, 4):
-        c.line([(11.5, 2.5), (11.5 + a * 0.8, 0.2)], BALSAM, 3)
-    c.rect(3.5, 9, 9.5, 17.5, BALSAM, r=1)                                        # coat
-    c.rect(4, 17, 6.2, 21.6, BALSAM, None); c.rect(6.8, 17, 9, 21.6, BALSAM, None)
-    for y in (10.6, 12.6, 14.6):
-        c.ell(6, y, 7, y + 1, AMBER, None)                                        # lucky buttons
-    c.line([(9, 10.5), (11.5, 12)], BALSAM, 9)
-    c.ell(3.8, 4.4, 9.2, 9.6, SKIN)
-    c.ell(5, 6.2, 5.9, 7.1, BALSAM, None); c.ell(7.2, 6.2, 8.1, 7.1, BALSAM, None)
-    c.d.arc([5 * K, 6.4 * K, 8.2 * K, 8.8 * K], 20, 160, fill=BALSAM, width=3)
-    c.ell(4.4, 7.4, 5.4, 8.2, (150, 140, 135), None)                              # soot
-    c.rect(4, 0.6, 9, 4.6, BALSAM, r=0.3); c.rect(2.6, 4, 10.4, 5.2, BALSAM, r=0.4)  # top hat
-    c.save("slaukis.png")
+    # 14 x 22, stands on a chimney, anchor midbottom. Also a blink and a frame
+    # where he lifts his top hat to a pigeon that touched his buttons.
+    for name, shut, hat_up in (("slaukis.png", False, False), ("slaukis_mirkt.png", True, False),
+                               ("slaukis_sveic.png", False, True)):
+        c = C(14, 22)
+        c.line([(11.5, 1), (11.5, 16)], BALSAM, 4)                                # brush pole
+        for a in range(-3, 4):
+            c.line([(11.5, 2.5), (11.5 + a * 0.8, 0.2)], BALSAM, 3)
+        c.rect(3.5, 9, 9.5, 17.5, BALSAM, r=1)                                    # coat
+        c.rect(4, 17, 6.2, 21.6, BALSAM, None); c.rect(6.8, 17, 9, 21.6, BALSAM, None)
+        for y in (10.6, 12.6, 14.6):
+            c.ell(6, y, 7, y + 1, AMBER, None)                                    # lucky buttons
+        c.line([(9, 10.5), (11.5, 12)], BALSAM, 9)
+        c.ell(3.8, 4.4, 9.2, 9.6, SKIN)
+        if shut:
+            c.line([(5, 6.8), (5.9, 6.8)], BALSAM, 3); c.line([(7.2, 6.8), (8.1, 6.8)], BALSAM, 3)
+        else:
+            c.ell(5, 6.2, 5.9, 7.1, BALSAM, None); c.ell(7.2, 6.2, 8.1, 7.1, BALSAM, None)
+        if hat_up:                                                                # a big grin
+            c.d.arc([4.8 * K, 6.2 * K, 8.4 * K, 8.9 * K], 15, 165, fill=BALSAM, width=5)
+        else:
+            c.d.arc([5 * K, 6.4 * K, 8.2 * K, 8.8 * K], 20, 160, fill=BALSAM, width=3)
+        c.ell(4.4, 7.4, 5.4, 8.2, (150, 140, 135), None)                          # soot
+        if hat_up:                                                                # the hat lifted in his free hand
+            c.line([(3.8, 11), (1.6, 6.5)], BALSAM, 8)
+            c.rect(0.4, 0.4, 4.6, 3.8, BALSAM, r=0.3); c.rect(-0.6, 3.4, 5.6, 4.6, BALSAM, r=0.4)
+            c.line([(4.4, 4.6), (8.6, 4.5)], BALSAM, 4)                           # hat hair
+        else:
+            c.rect(4, 0.6, 9, 4.6, BALSAM, r=0.3); c.rect(2.6, 4, 10.4, 5.2, BALSAM, r=0.4)  # top hat
+        c.save(name)
 
 
 def rooster():
@@ -262,16 +280,27 @@ def zhiguli():
 
 def granny():
     # 30 x 28, an open window with granny shaking a carpet out of it; anchor center
-    for name, f in (("vecmamina1.png", 0), ("vecmamina2.png", 1)):
+    for name, f in (("vecmamina1.png", 0), ("vecmamina2.png", 1), ("vecmamina_dusmas.png", 2)):
         c = C(30, 28)
         c.rect(6, 1, 24, 15, PLASTER); c.rect(7.6, 2.6, 22.4, 13.4, DAUGAVA)       # window
         c.ell(11, 4.6, 19, 13, SKIN)                                              # face
         c.d.pieslice([10 * K, 3 * K, 20 * K, 12 * K], 180, 360, fill=CARMINE, outline=BALSAM, width=LW)  # kerchief
         c.poly([(13.6, 12), (15, 13.8), (16.4, 12)], CARMINE)
         c.ell(12.8, 8, 13.8, 9, BALSAM, None); c.ell(16.2, 8, 17.2, 9, BALSAM, None)
-        c.line([(12.2, 7), (14.2, 7.6)], BALSAM, 3); c.line([(17.8, 7), (15.8, 7.6)], BALSAM, 3)
-        c.line([(14, 10.8), (16, 10.8)], BALSAM, 3)
+        if f == 2:                                                                # cross: brows down, mouth open
+            c.line([(12.2, 6.6), (14.4, 7.8)], BALSAM, 3); c.line([(17.8, 6.6), (15.6, 7.8)], BALSAM, 3)
+            c.ell(14.2, 10.2, 15.8, 11.8, BALSAM, None)
+        else:
+            c.line([(12.2, 7), (14.2, 7.6)], BALSAM, 3); c.line([(17.8, 7), (15.8, 7.6)], BALSAM, 3)
+            c.line([(14, 10.8), (16, 10.8)], BALSAM, 3)
         c.rect(5, 13.4, 25, 15.4, CONCRETE)                                       # sill
+        if f == 2:                                                                # one hand holds the carpet, one shakes a fist
+            c.line([(9, 14), (9, 16)], SKIN, 10)
+            c.line([(21, 14), (24, 7)], SKIN, 9); c.ell(22.4, 4.2, 26.2, 8, SKIN)
+            c.poly([(6, 15.5), (12, 15.5), (12, 27), (6, 27)], CARMINE)
+            c.line([(6.6, 19), (11.4, 19)], AMBER, 6); c.line([(6.6, 23.5), (11.4, 23.5)], AMBER, 6)
+            c.save(name)
+            continue
         c.line([(9, 14), (9, 16)], SKIN, 10); c.line([(21, 14), (21, 16)], SKIN, 10)
         if f == 0:
             pts = [(6, 15.5), (24, 15.5), (24, 27), (6, 27)]
