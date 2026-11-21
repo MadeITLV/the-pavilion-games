@@ -93,6 +93,7 @@ T["visit"] = "{n}. APMEKLĒJUMS"
 T["join2p"] = "PACEL ROKAS: SPĒLĒ LĪDZI!"
 T["for_two"] = "DIVATĀ"
 T["make_room"] = "CITI GAIDA RINDĀ!"
+T["once_more"] = "VĒLREIZ!"
 T["see_feet"] = "ATKĀP, LAI KAMERA REDZ TAVAS KĀJAS!"
 T["too_near"] = "ATKĀP TĀLĀK NO KAMERAS!"
 T["too_far"] = "NĀC TUVĀK KAMERAI!"
@@ -787,7 +788,9 @@ class App:
             if not b.has("l_hip", "r_hip"):
                 continue
             x, _, z = b.hip
-            if z > ZONE["z_max"]:
+            if not b.complete and z >= ZONE["z_min"]:     # feet out of the picture: can't join
+                word = T["see_feet"]
+            elif z > ZONE["z_max"]:
                 word = T["closer"]
             elif z < ZONE["z_min"]:
                 word = T["back_up"]
@@ -1107,8 +1110,21 @@ class App:
         g.text(T["you"], me_x, floor + 4, pal.amber, align="center")
         if kind not in ("flap", "kick", "stand", "swing"):        # moves with a level worth showing
             ui.meter(g, me_x + 44, 64, 6, 80, a.level, a.on_at)
+        reps = self.sv.get("reps", 0)
+        for r in range(self.PRACTICE_REPS):            # one box per go, ticked as it lands
+            bx = round(me_x + 12 + r * 13)                    # beside the "TU" label
+            pygame.draw.rect(g.lo, pal.balsam, (bx - 1, floor + 3, 11, 11))
+            pygame.draw.rect(g.lo, pal.verdigris if r < reps or done else pal.dark(pal.daugava, 0.3),
+                             (bx, floor + 4, 9, 9))
+        if not done and self.state_t - self.sv.get("rep_t", -9) < 0.6:
+            g.text(T["once_more"], me_x, 52, pal.plaster, align="center", shadow=pal.balsam)
         if not done:
-            if a.fired or a.down or self.enter:
+            landed = (a.fired or a.down) and self.state_t - self.sv.get("rep_t", -9) > 0.35
+            if landed and reps + 1 < self.PRACTICE_REPS and not self.enter:
+                self.sv["reps"], self.sv["rep_t"] = reps + 1, self.state_t     # good, once more
+                self.sound.play("blip")
+                self.ufx.ring(me_x, 100, 4, 36, pal.verdigris, 0.3, 1)
+            elif landed or self.enter:
                 self.sv["done_t"] = self.state_t
                 self.sound.play("hit")
                 self.ufx.good(me_x, 100, text=None)
@@ -1129,6 +1145,8 @@ class App:
                 else:
                     self.begin_round()
                 return
+
+    PRACTICE_REPS = 2        # each move done twice: once can be luck, twice is learnt
 
     def do_play(self, dt):
         g = self.g

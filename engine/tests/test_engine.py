@@ -724,8 +724,11 @@ def test_full_shell_flow():
     pup.mouse_hand = "right"; pup.mouse = tile.rect.center
     run_app(app, 2.5)
     assert app.state == "practice", app.state
+    run_app(app, 0.2, [key(pygame.K_SPACE)]); run_app(app, 0.8, [key(pygame.K_SPACE, False)])
+    assert app.sv["i"] == 0 and app.sv["reps"] == 1, app.sv          # each move twice
     run_app(app, 0.2, [key(pygame.K_SPACE)]); run_app(app, 1.5, [key(pygame.K_SPACE, False)])
     assert app.sv["i"] == 1, app.sv
+    run_app(app, 0.6, [key(pygame.K_DOWN)]); run_app(app, 0.6, [key(pygame.K_DOWN, False)])
     run_app(app, 0.6, [key(pygame.K_DOWN)]); run_app(app, 1.5, [key(pygame.K_DOWN, False)])
     assert app.state == "play", app.state
     # leave mid-round: pause, then come back
