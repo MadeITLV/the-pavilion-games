@@ -1,7 +1,7 @@
 id = "kanala-piles"
 title = "Kanāla pīles"
 cover = "../../covers/kanala-piles.png"
-players = [1, 2]
+players = [1]
 rules = 3
 on_lost = "pause"
 practice = ["TVER", "SASIT"]

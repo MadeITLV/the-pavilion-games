@@ -5,7 +5,7 @@ Each photo is listed there under the Creative Commons Attribution 2.0 licence (C
 https://creativecommons.org/licenses/by/2.0/). The photos were cut out, shrunk, recoloured and reduced to a small
 palette by `tools/photosprite.py`. Which sprite uses which photo is written in `tools/digitize_games.py`, in
 `tools/digitize_scenery.py` (the living backdrops: Baravika's far pines and squirrel, Kanāla pīles' gulls) and in
-`games/tirgus-cirtiens/make_assets.py`. The drifting clouds in Tirgus cirtiens, Jumta balodis, Uz kortočkām, Goda sardze and Mikriņš
+`games/tirgus-cirtiens/make_assets.py`. The drifting clouds in Tirgus cirtiens, Jumta balodis, Uz kortočkām and Goda sardze
 (`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`.
 
 | Open Images id | Title | Author | Source |
