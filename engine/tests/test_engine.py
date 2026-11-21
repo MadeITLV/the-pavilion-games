@@ -879,18 +879,12 @@ def test_move_demos_and_join_hints():
 
 
 def test_join_never_asks_for_feet():
-    """R's room is too small to show feet: a body seen from head to knees can join,
-    and the shell's hint asks for knees, never feet."""
-    from rbg import ui
+    """R's room is too small to show feet (the camera fills ankles in below the knees),
+    so no shell text asks for legs, feet or the whole body."""
     from rbg.app import T as T_
-    from rbg.lock import with_hands
-    b = ui.Demo("point").body()
-    for n in ("l_ankle", "r_ankle"):
-        b.joints.pop(n, None)
-    assert with_hands(b).complete
-    b.joints.pop("l_knee")
-    assert not with_hands(b).complete
-    assert "KĀJ" not in T_["see_feet"] and "CEĻ" in T_["see_feet"]
+    assert "CEĻ" in T_["see_feet"]
+    for k, v in T_.items():
+        assert not any(w in v for w in ("KĀJ", "PĒD", "VISU ĶERMENI")), (k, v)
 
 
 def test_dwell_survives_a_trembling_hand():
