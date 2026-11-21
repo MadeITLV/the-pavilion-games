@@ -9,4 +9,4 @@ Run it: `python engine/run.py --game uz-kortockam`. With the keyboard stand-in: 
 - `tools/make_assets.py` redraws the sprites in `assets/`. `tools/test_rules.py` tests the rules (`python -m pytest tools`).
 - `preview/` has screenshots taken from a scripted round in the real engine with the keyboard stand-in.
 
-Score is seeds times whole seconds held. Lives are the four stripes on the tracksuit.
+Score is seeds times whole seconds held. Every 90 seconds the market closes with a bonus and the night market opens with events closer together; only running out of stripes ends it. Lives are the four stripes on the tracksuit.
