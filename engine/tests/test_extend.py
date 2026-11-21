@@ -774,3 +774,80 @@ def test_frame_meter_counts_screen_and_camera_frames():
     app.overlay = True
     app.step(DT)
     app.close()
+
+
+def _as_webcam(body, torso=0.50, ears=None):
+    """What the camera source makes of a body with no depth: scaled so the torso is
+    half a metre, every joint at one distance. ears: the real ear-to-ear width."""
+    from rbg.frames import Body, dist
+    j = dict(body.joints)
+    if ears:
+        mid_x = (j["l_ear"][0] + j["r_ear"][0]) / 2
+        for n, sign in (("l_ear", -1), ("r_ear", 1)):
+            j[n] = (mid_x + sign * ears / 2, j[n][1], j[n][2])
+    k = torso / dist(body.chest, body.hip)
+    z = body.hip[2] * k
+    return Body(body.track_id, {n: (p[0] * k, p[1] * k, z) for n, p in j.items()}, color=body.color)
+
+
+def test_a_webcam_still_tells_a_child_from_an_adult():
+    from rbg.frames import measures
+    from rbg.lock import PlayerLock, ACTIVE, true_height
+    for scale, ears, lo, hi in ((1.0, 0.145, 1.62, 1.90), (0.72, 0.14, 1.10, 1.40), (0.85, 0.142, 1.35, 1.62)):
+        p = Puppet(scale, z=2.0)
+        p.mouse_hand = None
+        lock = PlayerLock(0, auto=True)
+        t = 0.0
+        while lock.state != ACTIVE:
+            t += 1 / 30
+            lock.update(BodiesFrame(t, [_as_webcam(p.body(), ears=ears)]))
+            assert t < 3
+        real = measures(p.body())["height"]
+        assert lo < lock.height < hi and abs(lock.height - real) < 0.12, (scale, lock.height, real)
+        # the camera's own figure is the same for everyone: that is the problem being solved
+        assert 1.55 < lock.measures["height"] < 1.80
+    # with depth nothing is changed
+    lock = PlayerLock(0, auto=True)
+    p = Puppet(0.72); p.mouse_hand = None
+    t = 0.0
+    while lock.state != ACTIVE:
+        t += 1 / 30
+        lock.update(BodiesFrame(t, [p.body()]))
+    assert lock.height == lock.measures["height"] < 1.40
+    assert true_height([], 1.7) == 1.7
+
+
+def test_bending_forward_on_a_webcam_is_not_a_step_back():
+    from rbg.frames import Body
+    from rbg.inputs import PlayerInput, build_actions
+    from rbg.lock import PlayerLock, ACTIVE
+    p = Puppet(1.0)
+    p.mouse_hand = None
+    lock = PlayerLock(0, auto=True)
+    inp = PlayerInput(build_actions({"actions": {"SOLIS": {"move": "step"}}}))
+    t, fired = 0.0, []
+
+    def feed(grow=1.0):
+        nonlocal t
+        t += 1 / 30
+        b = _as_webcam(p.body())
+        if grow != 1.0:         # the torso looks shorter, so the camera puts the body further away
+            b = Body(b.track_id, {n: (q[0] * grow, q[1] * grow, q[2] * grow) for n, q in b.joints.items()})
+        pf = lock.update(BodiesFrame(t, [b]))
+        if pf is not None and lock.state == ACTIVE:
+            inp.tick(1 / 30, [pf])
+            fired.extend(inp.events)
+        return pf
+
+    for _ in range(30):
+        feed()
+    for i in range(45):         # bend forward: the torso looks up to a quarter shorter
+        pf = feed(1.0 + 0.25 * min(1.0, i / 10))
+    assert pf.flat and abs(pf.distance - pf.base.spot_z) < 0.05 and pf.hip[2] > pf.base.spot_z + 0.5
+    assert not fired, fired
+    # a real step back still reads: the shoulders shrink with everything else
+    p.key(pygame.K_s, True); p.key(pygame.K_s, False)
+    for _ in range(45):
+        p.step(1 / 30)
+        feed()
+    assert [e.action for e in fired] == ["SOLIS"] and inp.value("SOLIS") == -1.0
