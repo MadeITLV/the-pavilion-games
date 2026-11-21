@@ -5,6 +5,7 @@ import random
 
 import pygame
 
+from rbg import juice
 from rbg import Game, Result
 from rbg.juice import clamp01, ease_out_back, punch, squash
 
@@ -248,8 +249,12 @@ class JumtaBalodis(Game):
         if "vadi" in r.events:                       # into the wires: thrown back down, a couple of seeds lost
             ctx.sound("thud", 0.5)
             ctx.sound("miss", 0.4)
+            ctx.sound("static", 0.5)                 # a crackle off the line
             fx.break_combo()
             fx.shake(0.12)
+            fx.hitstop(0.04)
+            fx.sparks(x + 4, y - 8, pal.amber, 10, 110)
+            fx.flash(pal.plaster, 0.06, 60)
             fx.burst(x, y - 6, pal.plaster, n=6, speed=50, life=0.6, size=1, gravity=120, fade_to=pal.concrete)
         if "majas" in r.events:                      # the rooster: bread delivered
             ctx.sound("fanfare")
@@ -257,7 +262,17 @@ class JumtaBalodis(Game):
             fx.confetti()
             fx.flash(pal.amber, 0.25, 90)
             fx.ring(x, y, 4, 40, pal.amber, 0.6)
+            fx.ring(x, y, 2, 70, pal.plaster, 0.9)
             fx.bump("score")
+            self.peal = 0                            # church bells ring us home, one note at a time
+        if r.won and r.state == "play" and r.home_t < core.HOME_TIME:
+            notes = (0, 4, 7, 12, 7, 12)
+            due = int(r.home_t / 0.45)
+            if getattr(self, "peal", 99) <= due and self.peal < len(notes):
+                ctx.sound("bell", 0.45, pitch=notes[self.peal])
+                if self.peal % 2 == 0:
+                    fx.sparks(x + 12, y - 10, pal.amber, 6, 60)
+                self.peal += 1
         if r.state != "play" and not self.landed and r.y >= r.floor_at(PIGEON_X) - 4.5:
             self.landed = True
             ctx.sound("thud", 0.7)
@@ -631,10 +646,16 @@ class JumtaBalodis(Game):
                 g.text(ctx.t("start.flap"), W // 2, 120, pal.amber, scale=2, align="center", shadow=pal.balsam)
             g.text(ctx.t("start.glide"), W // 2, 148, pal.plaster, align="center", shadow=pal.balsam)
         if r.won and r.state == "play" and r.home_t < core.HOME_TIME:
-            pygame.draw.rect(g.lo, pal.balsam, (0, 88, W, 32))
-            pygame.draw.rect(g.lo, pal.amber, (0, 88, W, 1))
-            pygame.draw.rect(g.lo, pal.amber, (0, 119, W, 1))
-            g.text(ctx.t("home.title"), W // 2, 92, pal.amber, align="center", layer="hd")
+            k = juice.ease_out_back(min(1.0, r.home_t / 0.5, (core.HOME_TIME - r.home_t) / 0.3))          # the band swings in
+            half = int(16 * max(0.0, k))
+            pygame.draw.rect(g.lo, pal.balsam, (0, 104 - half, W, half * 2))
+            pygame.draw.rect(g.lo, pal.amber, (0, 104 - half, W, 1))
+            pygame.draw.rect(g.lo, pal.amber, (0, 103 + half, W, 1))
+            for i in range(0, W, 12):                                   # bunting along the band
+                pygame.draw.polygon(g.lo, (pal.carmine, pal.plaster)[(i // 12) % 2],
+                                    [(i, 104 - half), (i + 10, 104 - half), (i + 5, 104 - half + 5)])
+            g.text(ctx.t("home.title"), W // 2, 92, pal.amber, align="center", layer="hd",
+                   scale=max(0.5, k))
             if r.home_t > 0.9:
                 g.text(ctx.t("home.hat" if r.hat_home else "home.bread"), W // 2, 105, pal.plaster, align="center", layer="hd")
         elif r.state != "play":

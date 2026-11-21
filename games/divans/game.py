@@ -15,10 +15,6 @@ W, H = rules.W, rules.H
 CEIL, FLOOR = rules.CEIL, rules.FLOOR
 HEIGHT = 96                         # screen units a standing player is tall
 STAND = {1: (160,), 2: (rules.SPAN[2][0], rules.SPAN[2][1])}
-SOFA = (158, 60, 52)
-SOFA_DARK = (112, 38, 40)
-CUSHION = (226, 178, 96)
-CAT = (64, 58, 62)
 PAINT = (104, 150, 132)             # the lower half of every stairwell wall
 
 
@@ -35,6 +31,7 @@ class Divans(Game):
         self.note = ("", 0.0, ctx.pal.plaster)
         self.loose = []                                # [x, y, vx, vy, spin]: cushions knocked off
         self.stray = None                              # [x, dir]: the cat on the floor after it slid off
+        self.fitted = {}                               # photo sprites stretched to a thing's box, by size
 
     def format_score(self, n):
         return str(n)
@@ -162,15 +159,12 @@ class Divans(Game):
         pygame.draw.rect(lo, pal.concrete, (0, FLOOR, W, H - FLOOR))
         pygame.draw.rect(lo, pal.dark(pal.concrete, 0.3), (0, FLOOR, W, 2))
         off = self.scroll
+        window, door = self.ctx.image("logs.png"), self.ctx.image("durvis.png")
         for i in range(-1, 4):                                                               # landing windows between the doors
             n = int(off // 140) + i
             x = n * 140 - off + 130
             if -40 < x < W + 10 and n >= 0:
-                pygame.draw.rect(lo, pal.dark(pal.plaster, 0.35), (x - 2, 52, 34, 40))       # the frame
-                pygame.draw.rect(lo, pal.lite(pal.tram, 0.5), (x, 54, 30, 36))              # daylight
-                pygame.draw.rect(lo, pal.lite(pal.tram, 0.75), (x, 54, 30, 10))
-                pygame.draw.rect(lo, pal.dark(pal.plaster, 0.35), (x + 14, 54, 2, 36))      # the cross bar
-                pygame.draw.rect(lo, pal.dark(pal.plaster, 0.35), (x, 70, 30, 2))
+                lo.blit(window, (round(x) - 2, 52))                                         # a photographed landing window
                 pygame.draw.rect(lo, pal.plaster, (x - 4, 92, 38, 3))                       # the sill
                 if n % 3 == 1:                                                              # someone's geranium
                     pygame.draw.rect(lo, pal.brick, (x + 4, 85, 7, 7))
@@ -181,12 +175,10 @@ class Divans(Game):
             n = int(off // 140) + i
             x = n * 140 - off + 60
             if -40 < x < W + 10 and n >= 0:
-                pygame.draw.rect(lo, pal.dark(pal.brick, 0.45), (x - 1, 90, 32, FLOOR - 90))
-                pygame.draw.rect(lo, pal.dark(pal.brick, 0.2), (x + 1, 92, 28, FLOOR - 92))
-                pygame.draw.rect(lo, pal.dark(pal.brick, 0.32), (x + 4, 106, 22, 18), 1)     # padded panel
-                pygame.draw.rect(lo, pal.dark(pal.brick, 0.32), (x + 4, 128, 22, 26), 1)
+                pygame.draw.rect(lo, pal.dark(pal.brick, 0.6), (x - 1, 90, 32, FLOOR - 90))  # the frame
+                lo.blit(door, (round(x), 91))                                               # a photographed flat door
                 lo.fill(pal.balsam, (x + 14, 102, 2, 2))                                     # the peephole
-                pygame.draw.rect(lo, pal.amber, (x + 24, 130, 3, 3))
+                pygame.draw.rect(lo, pal.amber, (x + 3, 131, 3, 3))                         # the handle
                 pygame.draw.rect(lo, pal.dark(pal.brick, 0.6), (x - 2, FLOOR - 1, 34, 2))    # a doormat
                 g.text(str(1 + n % 20 + 3 * (n // 3)), x + 15, 92, pal.plaster, align="center")
                 pygame.draw.rect(lo, pal.dark(PAINT, 0.15), (x + 34, 118 + n % 4 * 5, 6, 3))   # scuffs in the paint
@@ -209,35 +201,38 @@ class Divans(Game):
         pygame.draw.rect(lo, pal.dark(pal.brick, 0.3), (0, H - 13, W, 3))
         pygame.draw.rect(lo, pal.lite(pal.brick, 0.15), (0, H - 13, W, 1))                    # worn shiny by hands
 
+    @staticmethod
+    def _shear(g, img, lx, rx, yl, yr, top):
+        """Blit img (an hd sprite spanning lo x lx..rx) sheared, not rotated, along the
+        line from (lx, yl) to (rx, yr): one lo column at a time, each dropped to the
+        line, so the shape keeps the rules' upright thickness at any tilt.
+        top: where the sprite's top edge sits, in lo units from the line."""
+        k, hd = g.scale, g.hd
+        step, h = k, img.get_height()
+        x0 = round(lx * k)
+        slope = (yr - yl) / (rx - lx)
+        for sx in range(0, img.get_width(), step):
+            y = yl + slope * ((sx + step / 2) / k) + top
+            hd.blit(img, (x0 + sx, round(y * k)), (sx, 0, step, h))
+
     def _sofa(self, g):
-        r, k, hd, pal = self.round, g.scale, g.hd, g.pal
+        r = self.round
         jolt = math.sin(self.clock * 70) * 2.0 * (r.shake / 0.5) if r.shake > 0 else 0.0
-        lx, rx = r.lx - 8, r.rx + 8
+        lx, rx = r.lx - 9, r.rx + 9                    # the photographed sofa, arms and all (as drawn before)
         yl, yr = r.y_at(lx) + jolt, r.y_at(rx) + jolt
         T = rules.THICK
-
-        def quad(x0, x1, up, down, col):
-            y0 = yl + (yr - yl) * (x0 - lx) / (rx - lx)
-            y1 = yl + (yr - yl) * (x1 - lx) / (rx - lx)
-            pygame.draw.polygon(hd, col, [(x0 * k, (y0 + up) * k), (x1 * k, (y1 + up) * k),
-                                          (x1 * k, (y1 + down) * k), (x0 * k, (y0 + down) * k)])
-        quad(lx - 1, rx + 1, -T - 7, T + 1, pal.balsam)                    # outline
-        quad(lx, rx, -T - 6, -T + 2, SOFA_DARK)                            # the back
-        quad(lx, rx, -T + 2, T, SOFA)                                      # the seat
-        quad(lx, lx + 7, -T - 2, T, SOFA_DARK)                             # arm rests
-        quad(rx - 7, rx, -T - 2, T, SOFA_DARK)
-        seat = (rx - lx - 20) / rules.CUSHIONS
-        for i in range(r.cushions):                                        # the cushions still on it
-            x0 = lx + 10 + i * seat
-            quad(x0 + 1, x0 + seat - 1, -T - 1, -T + 5, CUSHION)
-            quad(x0 + 1, x0 + seat - 1, -T + 4, -T + 5, pal.dark(CUSHION, 0.3))
-        for x in (lx + 4, rx - 6):                                         # little feet
-            quad(x, x + 2, T, T + 3, pal.balsam)
+        self._shear(g, self.ctx.image("divans_%d.png" % self.n), lx, rx, yl, yr, -T - 7)
+        cushion = self.ctx.image("spilvens.png")       # 15 x 12 lo, leaning on the back
+        cw = cushion.get_width() / g.scale
+        seat = (rx - lx - 22) / rules.CUSHIONS
+        for i in range(r.cushions):
+            cx = lx + 11 + (i + 0.5) * seat
+            a, b = cx - cw / 2, cx + cw / 2
+            ya = yl + (yr - yl) * (a - lx) / (rx - lx)
+            yb = yl + (yr - yl) * (b - lx) / (rx - lx)
+            self._shear(g, cushion, a, b, ya, yb, -T - 7)
         for x, y, _, _, spin in self.loose:
-            img = pygame.Surface((int(seat * k), 6 * k), pygame.SRCALPHA)
-            img.fill(CUSHION)
-            img = pygame.transform.rotate(img, spin)
-            hd.blit(img, img.get_rect(center=(x * k, y * k)))
+            g.sprite(cushion, x, y, h=12, angle=spin)
         if r.cat_on:
             cx, cy = r.cat_xy()
             self._cat(g, cx, cy - 7 + jolt, sit=abs(r.tilt) <= rules.CAT_HOLD, face=-1 if r.tilt > 0 else 1)
@@ -245,22 +240,30 @@ class Divans(Game):
             self._cat(g, self.stray[0], FLOOR, sit=False, face=self.stray[1])
 
     def _cat(self, g, x, y, sit, face):
-        """A small cat, feet at (x, y). Sitting when the sofa is level, hanging on when it is not."""
-        k, hd = g.scale, g.hd
-
-        def box(dx, dy, w, h, col=CAT):
-            pygame.draw.rect(hd, col, pygame.Rect((x + dx) * k, (y + dy) * k, w * k, h * k))
+        """The photographed cat, feet at (x, y). Sitting when the sofa is level, walking
+        (or hanging on) when it is not."""
         if sit:
-            box(-4, -7, 8, 7); box(-3, -12, 6, 5); box(-3, -14, 2, 2); box(1, -14, 2, 2)
-            box(4, -3, 4, 2)
-            box(-2, -10, 1, 1, (226, 200, 90)); box(1, -10, 1, 1, (226, 200, 90))
+            g.sprite(self.ctx.image("kakis_sez.png"), x, y + 0.5, h=16, anchor="midbottom", flip=face < 0)
         else:
-            step = int(self.clock * 8) % 2
-            box(-6, -6, 12, 5); box(5 * face - 2, -10, 5, 5)
-            box(5 * face - 2, -12, 2, 2); box(5 * face + 1, -12, 2, 2)
-            box(-6 * face - 1, -9, 2, 4)                                   # tail up
-            box(-5 + step, -1, 2, 2); box(3 - step, -1, 2, 2)
-            box(5 * face + (1 if face > 0 else -1), -8, 1, 1, (226, 200, 90))
+            hop = 0.5 * (int(self.clock * 8) % 2)                          # a step
+            g.sprite(self.ctx.image("kakis_iet.png"), x, y + 0.5 - hop, h=15, anchor="midbottom", flip=face > 0)
+
+    def _fit(self, g, name, x, top, w, bottom, red):
+        """A photo sprite stretched to exactly the box x..x+w, top..bottom (its outline on
+        the box's edges), flashing red when hit. Kept by size, so it is scaled once."""
+        k = g.scale
+        size = (max(1, round(w * k)), max(1, round((bottom - top) * k)))
+        key = (name, size, red)
+        img = self.fitted.get(key)
+        if img is None:
+            if len(self.fitted) > 48:
+                self.fitted.clear()
+            img = pygame.transform.scale(self.ctx.image(name), size)
+            if red:
+                img = img.copy()
+                img.fill((255, 96, 96, 255), special_flags=pygame.BLEND_RGBA_MULT)
+            self.fitted[key] = img
+        g.hd.blit(img, (round(x * k), round(top * k)))
 
     def _things(self, g):
         """Everything in the way, on the hd layer in front of the players."""
@@ -274,9 +277,7 @@ class Divans(Game):
             ink = pal.carmine if red else pal.balsam
             if th.kind == "LAMPA":
                 box(x + w / 2 - 0.5, CEIL, 1, th.top - CEIL - 8, ink)
-                box(x - 1, th.top - 9, w + 2, 7, ink)
-                box(x, th.top - 8, w, 5, pal.dark(pal.verdigris, 0.2))
-                box(x + 3, th.top - 3, w - 6, 3, pal.amber)
+                self._fit(g, "lampa.png", x - 1, th.top - 9, w + 2, th.top, red)
             elif th.kind == "CAURULE":
                 box(x - 1, CEIL, w + 2, th.top - CEIL, ink)
                 box(x, CEIL, w, th.top - CEIL - 1, pal.concrete)
@@ -291,38 +292,11 @@ class Divans(Game):
                     box(px, CEIL + 7, w / 4 - 1, drop, ink)
                     box(px + 1, CEIL + 7, w / 4 - 3, drop - 1, cols[i])
             elif th.kind == "KASTES":
-                h = FLOOR - th.bottom
-                box(x - 1, th.bottom - 1, w + 2, h + 1, ink)
-                box(x, th.bottom, w, h, (196, 150, 96))
-                box(x, th.bottom + h / 2, w, 1, ink)
-                box(x + w / 2 - 1, th.bottom, 2, h, (226, 200, 150))
+                self._fit(g, "kastes.png", x, th.bottom, w, FLOOR, red)
             elif th.kind == "RATI":
-                h = FLOOR - th.bottom
-                tub = max(12.0, h * 0.4)
-                box(x + 2, th.bottom + 8, w - 6, tub, ink)                 # the tub
-                box(x + 3, th.bottom + 9, w - 8, tub - 2, pal.tram)
-                box(x + 2, th.bottom, w / 2, 10, ink)                      # the hood
-                box(x + 3, th.bottom + 1, w / 2 - 2, 8, pal.lite(pal.tram, 0.3))
-                box(x + w - 4, th.bottom + 1, 2, tub + 6, ink)             # the handle
-                box(x + w - 9, th.bottom + 1, 6, 2, ink)
-                for lx_ in (x + 7, x + w - 9):                             # the frame down to the wheels
-                    box(lx_, th.bottom + 8 + tub, 1.5, h - tub - 14, ink)
-                for wx in (x + 4, x + w - 12):
-                    pygame.draw.circle(hd, ink, (round((wx + 4) * k), round((FLOOR - 5) * k)), round(5 * k))
-                    pygame.draw.circle(hd, pal.concrete, (round((wx + 4) * k), round((FLOOR - 5) * k)), round(2 * k))
-            elif th.kind == "RITENIS":
-                h = FLOOR - th.bottom
-                rad = min(h / 2 - 1, w / 4)
-                for wx in (x + rad + 1, x + w - rad - 1):
-                    pygame.draw.circle(hd, ink, (round(wx * k), round((FLOOR - rad - 1) * k)), round(rad * k), round(1.5 * k))
-                a, b, top = x + rad + 1, x + w - rad - 1, th.bottom + 3
-                for p0, p1 in (((a, FLOOR - rad), (a + 8, top)), ((a + 8, top), (b - 4, top)),
-                               ((b - 4, top), (b, FLOOR - rad)), ((a, FLOOR - rad), (b - 10, FLOOR - rad)),
-                               ((b - 10, FLOOR - rad), (b - 4, top))):
-                    pygame.draw.line(hd, pal.carmine if not red else pal.amber, (p0[0] * k, p0[1] * k),
-                                     (p1[0] * k, p1[1] * k), round(1.5 * k))
-                box(a + 5, th.bottom, 7, 2, ink)                           # saddle
-                box(b - 6, th.bottom, 2, 4, ink)
+                self._fit(g, "rati.png", x, th.bottom, w, FLOOR, red)
+            elif th.kind == "RITENIS":                                     # stood up on its back wheel
+                self._fit(g, "ritenis.png", x, th.bottom, w, FLOOR, red)
             elif th.kind == "DURVIS":
                 frame = pal.dark(pal.brick, 0.35)
                 box(x - 1, CEIL, w + 2, th.top - CEIL + 1, ink)

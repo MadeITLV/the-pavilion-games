@@ -2,6 +2,46 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 11: Jumta balodis comes home
+
+Reaching the golden rooster now feels like an arrival: the band swings in with
+bunting, the title grows in with a bounce, a wide ring and confetti go off, and
+church bells ring the pigeon home one note at a time with sparks off the rooster.
+Flying into the wires crackles (the `static` built-in), sparks and flashes briefly
+instead of a plain thud.
+## Round 10x: Dīvāns and Rīta rosme get photographed homes
+
+Dīvāns: the sofa is now an old fringed two-seater from a photo, recoloured to the
+game's red and made long and low (arms kept, seat stretched, back pressed down). It
+is sheared, one lo column at a time, along the line between the carrying hands, so
+it tilts with them and keeps exactly the upright thickness the rules use. The
+mustard cushions, the cat (a black cat sitting, a walking one when it slides or
+strays), the boxes, the pram (piled with boxes up to its height in the rules), a
+bicycle stood up on its back wheel and the lamp shade are digitized photos, each
+stretched to the exact box of its obstacle and flashing red when hit. The doors and
+landing windows of the stairwell are photographed too. The washing, the pipe and
+the doorway stay drawn.
+
+Rīta rosme: the house is a real panel block (Lasnamäe), rebuilt panel by panel from
+one photo so every window sits where the game puts its neighbours; their glass is
+left open and the lit or dark pane and the neighbour are drawn behind it. The
+courtyard grass and paved strip come from the same photo, and the radio on its
+sill is an old transistor radio that still bounces, rattles and shows static on
+its speaker during STOP!. Made by `tools/digitize_homes.py`.
+## Round 10m: Mikriņš drives down a photographed street
+
+Mikriņš' street is now digitized photographs instead of block art
+(`tools/digitize_mikrins.py`, photos in CREDITS.md). The minibus is a white van
+seen from behind (given a rear window for the passengers' heads), still leaning,
+rattling and jumping as before; the cars are one old sedan from behind in four
+paints, the tram a red and cream streetcar head-on, the potholes a real
+water-filled pothole, and both kerbs' stops get a round "H" plate on a taller
+post, above the heads of the people waiting (who stay drawn). Each picture is
+drawn exactly as wide as the rules' th.half, so what you see is what you steer
+around. House fronts are photographed facades, scaled once per size step and
+kept, and real old-town spires stand on the horizon. The steering wheel and
+hubcap counter moved to the hd layer so passing traffic never covers them.
+
 ## Round 9b: Rīta rosme's STOP! moment
 
 When the radio crackles, it now sounds like it (new built-in `static`), rattles
