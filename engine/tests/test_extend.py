@@ -299,6 +299,7 @@ def _shell_with_player_one():
 def test_second_player_joins_plays_and_leaves():
     from rbg.lock import ACTIVE, LOST, IDLE
     app = _shell_with_player_one()
+    app.two_players = True              # off unless started with --two-players
     assert not app.two and app.p2_open
     run_app(app, 1.0, [key(pygame.K_o)])                 # someone walks up, beside the play area
     assert app.crowd.count == 1 and app.lock2.state == IDLE
@@ -345,6 +346,7 @@ def test_second_player_joins_plays_and_leaves():
 def test_two_named_players_share_a_board_and_first_leaving_frees_both():
     from rbg.lock import ACTIVE, IDLE
     app = _shell_with_player_one()
+    app.two_players = True
     app.player.name, app.player.guest = "ANNA", False
     app.player.profile_id = app.store.create_profile("ANNA", app.lock.measures)
     run_app(app, 0.2, [key(pygame.K_o)])
@@ -554,15 +556,20 @@ def test_stats_tool_reads_the_journal():
 
 def test_render_scale_for_big_displays():
     from rbg.render import pick_render_scale, G
-    assert pick_render_scale((1280, 720)) == (4, 1)
-    assert pick_render_scale((1920, 1080)) == (6, 1)
-    assert pick_render_scale((1728, 1117)) == (5, 1)           # a laptop: as before
-    assert pick_render_scale((3840, 2160)) == (6, 2)           # 4K: drawn at 1080p, shown twice
-    assert pick_render_scale((2560, 1440)) == (4, 2)
-    assert pick_render_scale((1920, 1080), cap=3) == (3, 2)    # --render-scale 3 on a slow machine
-    assert pick_render_scale((3200, 1800)) == (5, 2)
-    assert pick_render_scale((2240, 1260)) == (6, 1)           # 7 fits; 6 leaves a thin border
-    assert pick_render_scale((200, 100)) == (1, 1)
+    from rbg.render import pick_display
+    assert pick_render_scale((1280, 720)) == (4, False)
+    assert pick_render_scale((1512, 982)) == (4, False)         # a laptop: drawn at full size, bars round it
+    assert pick_render_scale((1920, 1080)) == (4, True)         # drawn at 720p, the graphics card fills the screen
+    assert pick_render_scale((3840, 2160)) == (4, True)         # 4K costs the same
+    assert pick_render_scale((1920, 1080), cap=6) == (6, False) # --render-scale 6 on a fast machine
+    assert pick_render_scale((1920, 1080), cap=3) == (3, True)  # --render-scale 3 on a slow one
+    assert pick_render_scale((200, 100)) == (1, False)
+    assert pick_display([(1512, 982), (2560, 1440)]) == 1       # the external monitor wins
+    assert pick_display([(2560, 1440), (1512, 982)]) == 0
+    assert pick_display([(1920, 1080), (1920, 1080)]) == 1      # equal: the one listed after the built-in
+    assert pick_display([(1512, 982), (2560, 1440)], 0) == 0    # --display 0
+    assert pick_display([(1512, 982)], 3) == 0
+    assert pick_display([]) == 0
     # the quick way of putting the picture on the screen gives the very same pixels
     win = pygame.display.set_mode((1280, 720))
     shots = []
@@ -1015,3 +1022,16 @@ def test_the_result_screen_opens_with_the_replay():
     app.close()
     import run
     assert run.parse(["--no-replay"]).no_replay
+
+
+def test_one_player_only_unless_asked_for_two():
+    """A second person who raises their hands stays a bystander: nothing waits for them."""
+    app = _shell_with_player_one()
+    assert not app.two_players and not app.p2_open
+    run_app(app, 0.5, [key(pygame.K_o)])
+    run_app(app, 3.5, [key(pygame.K_i), key(pygame.K_l)])     # onto the play area, join pose held
+    assert app.lock2.state == "idle" and app.player2 is None and not app.two
+    assert app.crowd.count == 1 and app.lock.state == "active"
+    app.close()
+    import run
+    assert run.parse(["--two-players"]).two_players and not run.parse([]).two_players

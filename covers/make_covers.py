@@ -856,6 +856,43 @@ def divans():
     return finish(c, 'divans', hd)
 
 
+def mikrins():
+    c = Cv('concrete')
+    c.s(0, 0, SW, 22, 'tram'); c.s(0, 16, SW, 6, 'amber')          # sky, low sun
+    for x, w, h in ((6, 12, 6), (26, 8, 9), (48, 14, 5), (70, 9, 8), (84, 10, 5)):
+        c.s(x, 22 - h, w, h, 'daugava')                             # the old town far ahead
+    c.s(0, 22, SW, 46, 'concrete')
+    for x, colr in ((0, 'brick'), (78, 'verdigris')):               # houses on both sides
+        c.s(x, 24, 18, 22, 'balsam'); c.s(x + 1, 25, 16, 21, colr)
+        c.s(x + 4, 29, 4, 5, 'daugava'); c.s(x + 10, 29, 4, 5, 'amber')
+    frame(c, ["MIKRIŅŠ"], 'amber', 'balsam', 'daugava', 'plaster', "GROZI STŪRI", 'amber',
+          'balsam', 'carmine', 'plaster')
+
+    def hd(L, d):
+        road = col(dark('concrete', 0.35))
+        d.polygon([(196, 92), (228, 92), (420, 272), (4, 272)], fill=road)
+        d.line([(196, 92), (4, 272)], fill=WHITE, width=5); d.line([(228, 92), (420, 272)], fill=WHITE, width=5)
+        for y0, y1 in ((104, 116), (134, 156), (184, 222)):
+            d.line([(212, y0), (212, y1)], fill=WHITE, width=3 + (y0 - 100) // 30)
+        x, y, w, h = 150, 132, 124, 124                             # the minibus, from behind
+        d.ellipse([x - 8, y + h - 8, x + w + 8, y + h + 10], fill=col(dark('balsam', 0.2)))
+        d.rectangle([x - 4, y - 4, x + w + 4, y + h + 2], fill=INK)
+        d.rectangle([x, y, x + w, y + h - 6], fill=col('plaster'))
+        d.rectangle([x, y + 66, x + w, y + 80], fill=col('amber'))
+        d.rectangle([x + 12, y + 12, x + w - 12, y + 56], fill=INK)
+        d.rectangle([x + 16, y + 16, x + w - 16, y + 52], fill=col('daugava'))
+        for i, hx in enumerate((x + 26, x + 50, x + 78)):           # heads in the window
+            d.rectangle([hx, y + 32 - (i % 2) * 4, hx + 14, y + 52], fill=col(lite('plaster', 0.1)))
+            d.rectangle([hx, y + 28 - (i % 2) * 4, hx + 14, y + 34 - (i % 2) * 4], fill=INK)
+        for lx in (x + 6, x + w - 20):
+            d.rectangle([lx, y + 86, lx + 14, y + 100], fill=col('carmine'))
+            d.rectangle([lx - 2, y + h - 8, lx + 18, y + h + 6], fill=INK)
+        d.rectangle([x + 40, y + 88, x + w - 40, y + 104], fill=INK)
+        person(d, 'guard', 366, 212, 2.6, 'carmine', 'balsam', shoes='balsam')    # somebody waving at the kerb
+        sparkle(d, 392, 150, 10, WHITE)
+    return finish(c, 'mikrins', hd)
+
+
 if __name__ == "__main__":
     bigs = [f() for f in (tramvajs, balodis, tirgus, piles, kortockam, baravika)]
     sheet = Image.new('RGB', (3 * 480 + 4 * 24, 2 * 640 + 3 * 24), P['balsam'])
@@ -866,3 +903,4 @@ if __name__ == "__main__":
     lastekas()
     rita_rosme()
     divans()
+    mikrins()

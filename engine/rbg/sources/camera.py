@@ -330,13 +330,24 @@ class CameraSource(Source):
              + (", pose from the infrared picture" if pic == "infrared" else ""))
 
     def _open_webcam(self):
-        _say(f"opening camera {self.camera}")
-        cap = self.cv2.VideoCapture(self.camera)
+        from . import cameras
+        cams = cameras.mac_cameras() if MAC else None
+        try:
+            number = cameras.resolve(self.camera, cams)
+        except ValueError as e:
+            raise CameraError(str(e)) from None
+        name = f" ({cams[number][1]})" if cams and 0 <= number < len(cams) else ""
+        _say(f"opening camera {number}{name}")
+        if cams is not None and number >= len(cams):
+            raise CameraError(cameras.why_not(number, cams, None))
+        cap = cameras.open_mac(number, self.cv2) if cams else self.cv2.VideoCapture(number)
+        if getattr(cap, "error", None):
+            _say(f"camera {number}: {cap.error}")
         try:
             cap.set(self.cv2.CAP_PROP_BUFFERSIZE, 1)     # the newest picture, not a queue of old ones
         except Exception:
             pass
-        ok = cap.isOpened()
+        opened = ok = cap.isOpened()
         if ok:
             ok = False
             end = time.time() + 5.0
@@ -344,10 +355,13 @@ class CameraSource(Source):
                 ok, _ = cap.read()
         if not ok:
             cap.release()
-            raise CameraError(f"cannot open camera {self.camera}.\n" +
-                              (WEBCAM_HELP_MAC if MAC else
-                               "  Check it is plugged in and not used by another program, "
-                               "or try --camera 1."))
+            if MAC:
+                raise CameraError(cameras.why_not(number, cams, cameras.mac_permission()))
+            raise CameraError(f"cannot open camera {number}"
+                              + (" (it opened but gave no pictures)" if opened else "") + ".\n"
+                              "  Check it is plugged in and not used by another program, "
+                              "or see --list-cameras.")
+        self.camera = number
         self.cap = cap
         self.status["stream"] = (f"{int(cap.get(self.cv2.CAP_PROP_FRAME_WIDTH))}x"
                                  f"{int(cap.get(self.cv2.CAP_PROP_FRAME_HEIGHT))}")

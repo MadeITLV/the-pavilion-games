@@ -10,7 +10,8 @@ Needs [uv](https://docs.astral.sh/uv/); it fetches Python 3.11 or newer itself.
 
 ```
 uv sync                                  # make .venv (add --extra camera or --extra realsense)
-uv run engine/run.py                     # full shell: join, menu, game, results
+uv run engine/run.py                     # full shell: join, menu, game, results (full screen, biggest display)
+uv run engine/run.py --windowed          # the same in a 1280x720 window
 uv run engine/run.py --game baravika     # straight into one game
 uv run engine/run.py --check             # load and validate every game
 ```
@@ -46,6 +47,7 @@ pure rules module with its own tests. `games/paraugs` is a tiny example to copy.
 | Lāstekas | `cd games && uv run pytest lastekas` |
 | Rīta rosme | `cd games && uv run pytest rita-rosme` |
 | Dīvāns | `cd games && uv run pytest divans` |
+| Mikriņš | `cd games && uv run pytest mikrins` |
 
 `uv run tools/balance.py` lets bots play every game and prints round length and
 score by skill; run it before and after changing a rule. `uv run tools/shot.py GAME`

@@ -18,7 +18,7 @@ from .inputs import PlayerInput
 from .juice import FX
 from .loader import discover, GameError
 from .moments import Moments, pick as pick_moment
-from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, ZONE, ZONE2_HALF_WIDTH, in_zone, join_pose, place
+from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, ZONE, ZONE2_HALF_WIDTH, in_zone, join_pose, place, with_hands
 from .palette import pal
 from .render import G
 from .sound import Sound
@@ -164,28 +164,32 @@ class App:
     def __init__(self, args, source):
         self.args = args
         self.source = source
-        flags = pygame.FULLSCREEN if args.fullscreen else 0
-        size = (0, 0) if args.fullscreen else args.window
         pygame.init()
         pygame.display.set_caption("Rīgas spēļu zāle")
         self.window = None
         if args.fullscreen:
-            # a very big display: draw at a size the processor can fill 60 times a
-            # second and let the graphics card enlarge it in whole steps
-            from .render import pick_render_scale
+            # full screen on the chosen display (the biggest one unless --display says);
+            # on a big display draw at a size the processor fills 60 times a second
+            # and let the graphics card enlarge it to the whole screen
+            from .render import pick_render_scale, pick_display
             try:
-                desktop = pygame.display.get_desktop_sizes()[0]
-                scale, times = pick_render_scale(desktop, getattr(args, "render_scale", None) or 6)
-                if times > 1:
+                sizes = pygame.display.get_desktop_sizes()
+                d = pick_display(sizes, getattr(args, "display", None))
+                scale, gpu = pick_render_scale(sizes[d], getattr(args, "render_scale", None) or 4)
+                if gpu:
                     self.window = pygame.display.set_mode((LO_W * scale, LO_H * scale),
-                                                          pygame.FULLSCREEN | pygame.SCALED)
-                    print(f"display {desktop[0]}x{desktop[1]}: drawing at {LO_W * scale}x{LO_H * scale}, "
-                          f"shown {times} times enlarged")
-            except (pygame.error, IndexError, AttributeError) as e:
-                print("scaled full screen not available, drawing at full size:", e, file=sys.stderr)
+                                                          pygame.FULLSCREEN | pygame.SCALED, display=d)
+                else:
+                    self.window = pygame.display.set_mode((0, 0), pygame.FULLSCREEN, display=d)
+                print(f"full screen on display {d} of {len(sizes)} ({sizes[d][0]}x{sizes[d][1]}): "
+                      f"drawing at {LO_W * scale}x{LO_H * scale}" + (", enlarged by the graphics card" if gpu else ""))
+            except (pygame.error, IndexError, AttributeError, TypeError) as e:
+                print("full screen on the chosen display not available:", e, file=sys.stderr)
                 self.window = None
-        if self.window is None:
-            self.window = pygame.display.set_mode(size, flags)
+            if self.window is None:
+                self.window = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        else:
+            self.window = pygame.display.set_mode(args.window)
         ww, wh = self.window.get_size()
         self.g = G(max(1, min(ww // LO_W, wh // LO_H)))
         self.g.crt = getattr(args, "crt", "soft")
@@ -208,6 +212,7 @@ class App:
         self.lock = PlayerLock(0, auto=bool(self.direct))
         # the second player: joins with the same pose once the first is in, between rounds
         self.want_two = bool(self.direct) and getattr(args, "players", 1) == 2
+        self.two_players = bool(getattr(args, "two_players", False)) or getattr(args, "players", 1) == 2
         self.lock2 = PlayerLock(1, auto=self.want_two, x_min=-ZONE2_HALF_WIDTH, x_max=ZONE2_HALF_WIDTH)
         self.locks = [self.lock, self.lock2]
         self.player2 = None
@@ -481,7 +486,11 @@ class App:
     # ---- the second player ---------------------------------------------------
     @property
     def p2_open(self):
-        """True while a second person may join: the first is in and no round is on."""
+        """True while a second person may join: the first is in and no round is on.
+        Never, unless the program was started with --two-players: the games are for
+        one player, and a second body is then a bystander like any other."""
+        if not self.two_players:
+            return False
         if self.direct:
             return self.want_two and self.lock.state == ACTIVE and self.state == "wait"
         return self.lock.state == ACTIVE and self.state not in ("play", "practice", "attract", "name")
@@ -825,7 +834,7 @@ class App:
             if not b.has("l_hip", "r_hip"):
                 continue
             x, z = place(b)          # real metres: a webcam puts a child too far away
-            if not b.complete and z >= ZONE["z_min"]:     # feet out of the picture: can't join
+            if not with_hands(b).complete and z >= ZONE["z_min"]:     # feet out of view: can't join
                 word = T["see_feet"]
             elif z > ZONE["z_max"]:
                 word = T["closer"]
@@ -860,7 +869,7 @@ class App:
             x, z = place(b)
             if z < ZONE["z_min"]:
                 hint = T["too_near"]
-            elif not b.complete:
+            elif not with_hands(b).complete:
                 hint = T["see_feet"]
             elif z > ZONE["z_max"]:
                 hint = T["too_far"]

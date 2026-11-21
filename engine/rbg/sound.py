@@ -150,6 +150,10 @@ BUILTIN = {
                                for f in (420, 520, 380, 600, 450))),
     "giggle": lambda p: seq(*(voice(f * p, 0.06, "sine", 0.25, f1=f * 1.2 * p, decay=0.04)
                               for f in (900, 1100, 950, 1200))),
+    "honk": lambda p: seq(mix(voice(392 * p, 0.12, "square", 0.14, duty=0.4), voice(494 * p, 0.12, "square", 0.12, duty=0.4)),
+                          rest(0.05),
+                          mix(voice(392 * p, 0.2, "square", 0.14, duty=0.4, decay=0.15),
+                              voice(494 * p, 0.2, "square", 0.12, duty=0.4, decay=0.15))),
     "cheer": lambda p: mix(voice(900 * p, 1.1, noise=1.0, vol=0.22, attack=0.25, decay=0.6),
                            *(voice(f * p, 0.9, "saw", 0.04, f1=f * 1.25 * p, attack=0.2, vib=0.05,
                                    decay=0.5) for f in (330, 392, 466, 523))),

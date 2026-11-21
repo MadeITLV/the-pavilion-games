@@ -20,6 +20,61 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 16: Pēdējais tramvajs forgives what the camera sees late
+
+Played Tramvajs through the webcam noise with a bot that presses jump at the perfect
+moment, and one that presses 0.15 s early.
+
+- Finding: the jump window was about 0.15 s either side of perfect. On the clean
+  picture the perfect bot reached the depot 7 times in 8 and the early one never. On the
+  webcam picture it was the other way round: perfect timing tripped on every obstacle,
+  because the camera sees a jump about 0.15 s after it starts.
+- Change: the hare may be inside an obstacle for 0.14 s (`LATE`) before it trips, and
+  time on the way up does not count. The same grace covers a squat under a hanging thing.
+- After: both bots reach the depot 8 times in 8 on both pictures.
+- Jumta balodis could not be checked this way: the keyboard stand-in flaps too slowly to
+  fly it, even on a clean picture. It needs a person at a camera.
+
+## Round 15: Mikriņš retuned against a noisy webcam picture
+
+Played Mikriņš through the engine's webcam noise (`NoisySource`, 90 ms late, jitter,
+dropped frames) with a driver that also reacts a quarter of a second late, like a person.
+
+- Finding: with the wheel setting how fast the minibus moves sideways, the late picture
+  made the driver weave and crash 3 to 5 times a shift.
+- Change: the wheel now sets where the minibus is. Straight is the middle of the street,
+  turned right is the kerb, and it stays there while held (`REACH` 1.3, `FOLLOW` 8).
+- Also: the crash box is narrower than the drawn minibus (`BUS_HIT` 0.115 against 0.15),
+  the street is a little slower, people get in from 0.55 out (was 0.62), and the gap
+  kept clear around people at the kerb is longer.
+- After: the same late driver on the noisy picture finishes 4 or 5 shifts in 6 with 1 to
+  4 crashes while the dial pushes the speed up. Rules-only bots: first-timer 60 s / 890,
+  middling 920, master 940.
+- Not checkable here: Dīvāns in a closed loop, because the keyboard stand-in cannot hold
+  a hand at a chosen height. Its ends ease toward the hands (`EASE` 14), which takes the
+  jitter out.
+
+## Round 14: Mikriņš, the first steering game
+
+Research note: holding an imaginary wheel is the gesture people try at a camera without
+being told, and the engine's `steer` move had no game. It is read from the angle between
+the two hands in the flat picture, so it suits the webcam.
+
+- New game `games/mikrins/`: drive a route minibus down a cobbled Riga street, seen from
+  behind. One control, the wheel in the air.
+- People wave at the right kerb and jump in if the minibus passes along it. Pickups in a
+  row pay more. Potholes shake a passenger out, cars and trams cost one of three hubcaps.
+- Fairness is built into the street: close traffic never takes more than two of four
+  lanes, and nothing is at the kerb just when people are.
+- After 60 s the last stop pays for passengers aboard and hubcaps left.
+- A cheer from the people watching is a green wave: traffic pulls over for 4 s.
+- Bot table at first (dial at 0.4): first-timer 38 s / 190, middling 60 s / 1025, master
+  60 s / 985. Retuned in round 15. A driver who never touches the wheel lasts a median
+  of 30 s or more. Ranks at
+  200/500/800/1050.
+- To check on a real camera: `full` (35 degrees of wheel for full lock) and `TURN` (1.25
+  street widths a second), and whether first-timers find the kerb without being told.
+
 ## Round 13: a freeze moment, shouting neighbours, webcam check
 
 - Rīta rosme: once a round, in the middle of a lively exercise, the radio crackles and
