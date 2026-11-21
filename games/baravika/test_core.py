@@ -79,6 +79,17 @@ def test_fly_agaric_empties_basket_and_swaps_sides():
     assert r.score == POINTS["baravika"]
 
 
+def test_jars_in_the_cellar_are_safe_from_a_fly_agaric():
+    r = fresh()
+    for _ in range(3):                    # 3 jars picked: 2 go to the cellar, 1 stays in the basket
+        put(r, "baravika")
+        squat(r)
+    assert r.sealed == 20 and r.basket_points == 10 and r.score == 30
+    put(r, "musmire")
+    squat(r)
+    assert r.score == 20 and r.basket == 0
+
+
 def test_wormy_and_junk_score_nothing():
     r = fresh()
     put(r, "tarpaina")

@@ -35,6 +35,7 @@ end_lives = "VISS UZ GRĪDAS!"
 purr = "MURR"
 clang = "DZINKT"
 dropped = "ZEMĒ!"
+oops = "NEKAS, VĒLREIZ!"
 
 [combo]
 2 = "DUBULTCIRTIENS!"

@@ -32,6 +32,7 @@ SQUAT_PICK = 0.45            # depth needed for a pick
 SQUAT_LAZY = 0.20
 BASKET_CAP = 30
 FULL_BONUS = 20
+SEAL_AT = 20                 # this many points in the basket become jars in the cellar, safe from a fly agaric
 POINTS = {"baravika": 10, "gailenes": 6, "milzis": 50}
 ITEMS = {"baravika": 1, "gailenes": 3}
 TRIP_S = 5.0
@@ -83,6 +84,7 @@ class Rules:
         self.score = 0
         self.basket = 0              # mushrooms in the basket
         self.basket_points = 0       # what a fly agaric would cost
+        self.sealed = 0              # points already put away as jars
         self.has_giant = False
         self.counts = {"baravika": 0, "gailenes": 0, "musmire": 0, "tarpaina": 0}
         self.found = []              # junk from the moss, in order
@@ -260,6 +262,11 @@ class Rules:
             self.counts[k] += 1
             self.say(k, x=x, y=y - 40, color="amber", life=1.0)
             self.sfx("plink3" if k == "gailenes" else "plink")
+            if self.basket_points >= SEAL_AT:
+                self.basket_points -= SEAL_AT
+                self.sealed += SEAL_AT
+                self.say("pagraba", y=84, color="verdigris", life=1.6, n=SEAL_AT // 10)
+                self.sfx("klik")
         elif k == "musmire":
             self.counts["musmire"] += 1
             self.score -= self.basket_points

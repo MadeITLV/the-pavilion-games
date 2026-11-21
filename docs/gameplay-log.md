@@ -20,6 +20,35 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 2: bots, then balance from their numbers
+
+`tools/balance.py` plays every game's pure rules with three crude bots (a first-timer
+who gets 62% of things right and reacts late, an average player at 85%, a master at 98%)
+and prints round length and score. The bots are not people, but they compare a rule
+before and after. Median round in seconds, first-timer / average / master:
+
+| Game | Before | After | What changed |
+| --- | --- | --- | --- |
+| Tirgus cirtiens | 11 / 19 / 55 | 27 / 51 / 60 | Five crates instead of three, drops are free for the first 14 s, a finished order brings a crate back |
+| Pēdējais tramvajs | 21 / 81 / endless | 43 / 122 / 126 | The first three obstacles cost no carrot, the first stop comes after 14 s (then every 20 s), every stop gives a carrot back, and stop 5 is the depot: the round is won |
+| Jumta balodis | 17 / 40 / 27 | 22 / 49 / 53 | Wider gaps at the start (88 instead of 74), a new hat in every district. The pigeon bot flies badly, so trust these least |
+| Baravika | 90 / 90 / 65 | same | Score of the weakest tenth of first-timers went from 0 to 4,6 jars: every 2 jars are put in the cellar, where a fly agaric cannot reach |
+| Kanāla pīles | 60 | 60 | Nothing: fixed length, scores 34 / 59 / 80 spread well |
+| Uz kortočkām | 43 / 72 / 126 | same | Nothing: the legs end the round |
+
+The two findings that mattered:
+
+- **Tirgus threw first-timers out after 11 seconds.** Three crates and every dropped good
+  costing one is the fruit-chopping convention, but in public it means most people never
+  reach second 30, let alone the sale.
+- **Pēdējais tramvajs had no end.** A good player could hold the screen for ten minutes
+  while a queue watched. Now the fifth stop is the depot: the conductor gives up, the hare
+  rides home, and there is a bonus for carrots left (PRĒMIJA +800 at best). A round is
+  at most about two minutes, and the game finally has a punchline that pays off its title.
+
+Still to check on the real camera: whether 62% is a fair guess for a first-timer, and the
+talons height (`TOKEN_JUMP`), which assumes the jump detector's rise.
+
 ## Round 1: deeper rules in four games
 
 **Tirgus cirtiens, customer orders.** The dish recipes existed but were invisible, so
@@ -56,7 +85,6 @@ set the threshold), anything in Baravika and Uz kortočkām (next round, with nu
 
 ## Ideas waiting
 
-- Bots that play each game at three skill levels, to measure round length and score spread.
 - A warm-up game built from moves no game uses yet (hands_up, arms_out, kick, lean together).
 - Two-player rules for each game, once the engine runs two players.
 - Bystander effects: people standing behind the player change the scene.
