@@ -84,6 +84,8 @@ class Divans(Game):
                 if not info["free"]:
                     self.loose.append([x, y - 8, -60.0, -140.0, 0.0])
                     self.ctx.sound("hurt", 0.6)
+                    line = t("neighbour.n%d" % (r.bumps % 5))      # a neighbour has something to say
+                    fx.pop(line, min(W - 70, max(70, x + 40)), 150, pal.plaster, 1.0, life=1.8, rise=6)
             elif kind == "stuck":
                 fx.bad(x, y, t("say.bump"))
                 fx.shake(0.5)

@@ -20,6 +20,19 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 13: a freeze moment, shouting neighbours, webcam check
+
+- Rīta rosme: once a round, in the middle of a lively exercise, the radio crackles and
+  the music cuts out: STOP! Whoever stands still for 2.6 s (after 0.7 s to notice) gets
+  40 points for discipline, then the exercise carries on where it stopped. It is the
+  freeze-dance moment that makes a group laugh. The round is now 67 s.
+- Dīvāns: a bump that costs a cushion gets a line from a neighbour (KLUSĀK TUR!, MAN
+  BĒRNS GUĻ!). The players now wear the engine's dressed figures.
+- Webcam check of timing in all games: every game reads either levels (squat, lean,
+  poses, hand positions) or free-timed fires, and Tramvajs already forgives a late jump.
+  Nothing needs a frame-exact move. The engine's webcam table says quick moves lose 2 to
+  5% of fires, which the Rīta rosme norms absorb (the dial lowers them after a weak set).
+
 ## Round 12: Dīvāns, a game two people play together
 
 Research note: in every two-player game so far the players stand side by side and keep
