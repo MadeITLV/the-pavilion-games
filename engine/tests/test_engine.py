@@ -821,6 +821,22 @@ def test_dwell_survives_a_trembling_hand():
     assert d.hover == "b" and d.progress < 0.1
 
 
+def test_coach_shows_the_moves_after_misses():
+    """Three misses in a row bring a small demonstration up in the corner for a few seconds."""
+    pygame.mouse.get_focused = lambda: False
+    app = make_app("paraugs")
+    run_app(app, 1.0)
+    assert app.state == "play"
+    assert app.sv.get("coach_t", 0) <= 0
+    for _ in range(3):
+        app.flow.miss()
+    run_app(app, 0.5)
+    assert app.sv["coach_t"] > 0, app.sv
+    run_app(app, 5.0)
+    assert app.sv["coach_t"] <= 0
+    app.close()
+
+
 def test_see_through_people():
     """Everyone in view is drawn as a see-through figure over the menu screens:
     the player amber, a bystander grey. Not in a game unless asked for."""
