@@ -82,6 +82,20 @@ out and repainted in the game's blue with its saloon lit, and the street is real
 cobbles with the rails in them. The PIENS neon, the ledges the pigeons sit on and
 the doors stay drawn. Everything is built once and blitted; the block is only
 recomposed when a light changes.
+## Round 10x: Pēdējais tramvajs walks a photographed street
+
+The night street behind the hare is now digitized photographs instead of flat
+blocks (`tools/digitize_tramvajs.py`). The far skyline is a real roofline with a
+spire, a chimney and a tower, cut out of its sky and sunk into the night. The
+apartment blocks are five photographed façades (a 1929 Siemensstadt block, Le
+Corbusier's Unité, a panel block, a school, a yard at night) turned to night
+blues, their glass lit amber pane by pane; the window flicker in `ambient.py` now
+finds those panes in the photo and switches a handful at a time. The kiosk is a
+real green wooden booth with its glazing lit; the pavement is wet granite setts.
+The crate, the heap of stones and the moose (now a real one crossing a road, its
+legs long enough for the hare to duck under) are photo sprites too. The lamp posts,
+rails and tram wire stay drawn lines, and the tram itself stays drawn: its windows
+hold the swaying passengers and the conductor at fixed places.
 
 ## Round 9: the scenes make their own noises
 

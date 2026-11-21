@@ -43,7 +43,8 @@ HEIGHT = {
                          babushka_dusmas=62, tiklins=24, paklajs=12),
 }
 SKIP = {"backdrop", "fons_majas", "fons_tali", "iela", "makoni",     # full-screen lo backdrops stay as drawn
-        "kasete"}                                                       # made by tools/digitize_forest.py now
+        "kasete",                                                       # made by tools/digitize_forest.py now
+        "kaste", "apmale", "alnis"}                                     # Pēdējais tramvajs: tools/digitize_tramvajs.py
 
 # game -> sprite -> photo and how it sits on the sprite's canvas.
 #   fit: part of the canvas (w, h fractions) the subject is scaled into; anchor center/bottom

@@ -17,6 +17,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
   and the child's balloon and the tourist's camera.
 - `tools/digitize_lastekas.py`: Lāstekas' facade (a palace front under a grey sky), icicles, snow heap and knitted hats.
 - `tools/digitize_kortockam.py`: Uz kortočkām's panel block, pavilions, tram and wet cobbled street.
+- `tools/digitize_tramvajs.py`: Pēdējais tramvajs' night blocks, kiosk, skyline, cobbles, crate, bricks and moose.
 - `games/tirgus-cirtiens/make_assets.py`: Tirgus cirtiens' goods.
 
 | Open Images id | Title | Author | Source |
@@ -27,6 +28,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `08b3c320192522bd` | grass2 | Thanasis Anastasiou | https://c6.staticflickr.com/4/3405/3440241803_006b1fb521_o.jpg |
 | `08d83762a3d0a5c2` | Things are starting to green up fast here in Texas. | Mike P. | https://www.flickr.com/photos/ncmichael2k3/16965546575 |
 | `10640e5a9704050e` | Dresden mit Frauenkirche | Dirk Vorderstraße | https://c7.staticflickr.com/8/7459/10566265365_752704c324_o.jpg |
+| `150d97334649f96f` | Tampere raudteejaam | Lauri Oherd | https://www.flickr.com/photos/lauri_/8081950538 |
 | `15af9b72490c2251` | Watermelon. | Henrique Yasuda | https://www.flickr.com/photos/henriquetyds/12854773935/ |
 | `183bbe471e68c820` | bear scratches in tree | Jimmie | https://www.flickr.com/photos/jimmiehomeschoolmom/4814516065 |
 | `1a2a2ac059b13bf9` | 2007-05-07 | Guillaume Baviere | https://www.flickr.com/photos/84554176@N00/509846933 |
@@ -38,23 +40,32 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `2764aa3121d1ede9` | DDR-Musikkassetten | Andreas Petersell | https://www.flickr.com/photos/petersell/14100194486 |
 | `287909df1719f47e` | There was a random zucchini in the Litigation Support area... #7thfloorballin | amber {♚} | https://www.flickr.com/photos/atlantica/20523220695 |
 | `2a28a6dbfeeed164` | Squirrel turning | Richard North | https://www.flickr.com/photos/richardnorth/6884451876 |
+| `30272be4b215c07d` | hugo häring, siemensstadt housing, 1929 | seier+seier | https://www.flickr.com/photos/seier/2565057817 |
+| `312953fd455deea8` | Craigroyston High School, Muirhouse | Denna  Jones | https://www.flickr.com/photos/dennajones/4406607685 |
 | `34f2b37f1d5618e1` | tree | Sheila in Moonducks | https://www.flickr.com/photos/aspis7/5075169756 |
+| `351effda5aef584c` | IMG_2191 | EvinDC | https://www.flickr.com/photos/evmaroon/2942456066 |
 | `35ef0e05052d6c63` | Tramways of Prague | sergejf | https://www.flickr.com/photos/sergejf/8706867707 |
 | `3a959dcaa12481df` | Pacific_cod_-_cropped | GrrlScientist | https://www.flickr.com/photos/30540563@N08/12835232793/ |
+| `3c9a8acb5a091cc1` | United habitation - Le Corbusier | Steve Tiesdell Legacy Collection | https://www.flickr.com/photos/steve_tiesdell_legacy/8775813773 |
 | `3cb2aced760142e7` | Carnations | Elizabeth McClay | https://www.flickr.com/photos/emcclay/4588289250 |
+| `40df031fa97a66f0` | Moose!  Wild Moose! | Bob Keefer | https://www.flickr.com/photos/rkeefer/166000590 |
 | `473015509db3da2c` | Tallinn | Petr Magera | https://c5.staticflickr.com/9/8511/8374161944_e5e82d3e30_o.jpg |
 | `49503fe11acb5f7a` | Potato Mickey | KateMonkey | https://www.flickr.com/photos/katemonkey/4639647687 |
 | `4a7ce6fc500d9432` | Obelisk | Christine Wagner | https://www.flickr.com/photos/christine-wagner/15875108540 |
+| `4d05c5eff296f5da` | Untitled | mi) | https://www.flickr.com/photos/46695600@N03/8110651680 |
+| `4d6d17f9ed60e02b` | Mount Vernon-Woodward Opera House (CORF) | Ohio Redevelopment Projects - ODSA | https://www.flickr.com/photos/63837784@N08/5955627670 |
 | `4ebfa52f6d06a18c` | Leifheit's Soehnle Silvia kitchen scale | Leifheit International USA | https://www.flickr.com/photos/mediacenterleifheitusa/6880646611 |
 | `50cc2a357615670e` | Grund | Boyko Blagoev | https://c7.staticflickr.com/4/3869/14881461343_8fe76faf85_o.jpg |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
 | `652ae6572f100bea` | Red Balloons | Kendall | https://www.flickr.com/photos/kendallsentertaininglife/3551551191 |
 | `66971d46b0209da9` | Yellow & Green Retractable Awning | European Rolling Shutters | https://www.flickr.com/photos/ersshading/16992654531 |
 | `66f893feb1a13409` | Snow reptile | islandjoe | https://www.flickr.com/photos/islandjoe/3226240019 |
+| `671b6dff28ea8e65` | Early emptiness | Satish Krishnamurthy | https://www.flickr.com/photos/unlistedsightings/2467803812 |
 | `68e5366037a672d9` | Jew's Ear | OakleyOriginals | https://www.flickr.com/photos/oakleyoriginals/3569013292 |
 | `73a1ffb704222608` | Cut Flowers | Shaun Battick | https://www.flickr.com/photos/sbat65/6444908947 |
 | `787157682055e26b` | Clouds | TannerWilliamTackett:) | https://www.flickr.com/photos/30439330@N07/4596870049 |
 | `7961ba41eee9eedd` | Athyrium filix-femina var. cyclosorum (lady fern) | oliveoligarchy | https://www.flickr.com/photos/oliveoligarchy/8033809525 |
+| `87fc9b26afb5b4f2` | Afdeling Olst | Paul Downey | https://www.flickr.com/photos/psd/39689255 |
 | `8ab1fd8fa38b5ade` | Glacier National Park | Kevin McCarthy | https://www.flickr.com/photos/kevin1024/4883997617 |
 | `910757a9e87e9bc9` | IMGP2169 | Mike Levad | https://www.flickr.com/photos/47995839@N00/3886815995 |
 | `9679db4e52bc6bd2` | Seaweed Texture | L.C. Nøttaasen | https://www.flickr.com/photos/magnera/3407048154 |
@@ -73,6 +84,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `cccb74cb779e583d` | The Wall | Tripp | https://c6.staticflickr.com/2/1332/1029750589_6ffd8fdc5b_o.jpg |
 | `cd8b201d73fe64dd` | Colegio Pies Descalzos | Corona Mejora Tu Vida CORONA | https://www.flickr.com/photos/disenoyarquitectura/4707723782 |
 | `cf7514ac8da0b6fd` | Split Oak Basket | Bob | https://www.flickr.com/photos/mullica/9599145637 |
+| `d437e9434d4ff032` | Innergård | Erik Söderström | https://www.flickr.com/photos/mescon/2974867823 |
 | `d5e88c84f58b9a82` | Water off a duck's back | Paul Albertella | https://www.flickr.com/photos/paulspace/86203474 |
 | `d8db7f5a7bbba0d8` | icicle with falling drop | Stephen Morris | https://www.flickr.com/photos/nonlin/5366519545 |
 | `dc34490c5dbef787` | Paddington Railway Station | Nick | https://www.flickr.com/photos/34517490@N00/6969641831 |
