@@ -34,6 +34,18 @@ SCRIPTS = {
     "wave": (2.6, [(0.2, K.K_v, True), (2.2, K.K_v, False)], None),
     "hands_up": (2.6, [(0.3, K.K_u, True), (2.1, K.K_u, False)], None),
     "hands_low": (2.6, [(0.3, K.K_b, True), (2.1, K.K_b, False)], None),
+    "run": (2.6, [(0.2, K.K_t, True), (2.3, K.K_t, False)], None),
+    "clap": (1.6, [(0.3, K.K_c, True), (0.35, K.K_c, False)], None),
+    "one_leg": (3.0, [(0.3, K.K_z, True), (2.5, K.K_z, False)], None),
+    "reach": (3.0, [(0.3, K.K_h, True), (1.2, K.K_h, False), (1.7, K.K_y, True), (2.6, K.K_y, False)],
+              None),
+    "step": (3.6, [(0.3, K.K_w, True), (1.2, K.K_s, True), (2.1, K.K_s, True), (3.0, K.K_w, True)],
+             None),
+    "still": (3.4, [(0.1, K.K_t, True), (1.0, K.K_t, False)], None),       # run, then freeze
+    "energy": (2.4, [(0.1, K.K_t, True), (0.5, K.K_c, True), (0.55, K.K_c, False),
+                     (1.4, K.K_c, True), (1.45, K.K_c, False), (2.2, K.K_t, False)], None),
+    "steer": (3.4, [(0.2, K.K_PERIOD, True), (1.4, K.K_PERIOD, False), (1.7, K.K_COMMA, True),
+                    (2.9, K.K_COMMA, False)], None),
 }
 FLOOR_Y = -1.0 + 0.08          # the puppet's ankle height when standing, metres
 DEMO_HEIGHT = 1.75             # the puppet's height, metres
@@ -72,6 +84,7 @@ class Demo:
                 for key in list(p.keys):
                     p.key(key, False)
                 p.lane = 0
+                p.zlane = 0
             self.t = t1 % self.period
             if self.path:
                 p.mouse = self._mouse(self.t)
