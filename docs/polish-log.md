@@ -2,6 +2,40 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 3: living backdrops (Baravika, Kanāla pīles, Pēdējais tramvajs)
+
+A still backdrop makes a busy screen feel like a menu. Each of these three
+games now has a few slow, small things moving behind the play. They sit on
+the lo layer under every sprite (or are small hd sprites drawn before the
+round's own), never cross a lane, and draw from their own `random.Random`,
+never `ctx.rng`. Bot rounds give the same scores as before, seed for seed.
+Each game keeps this in its own `ambient.py`, which `game.py` ticks in
+`update` and draws between the backdrop layers. Drawing costs 0.1 to 0.3 ms
+more per frame at 1280x720, and a whole frame stays near 5 ms.
+
+- **Baravika**: the far forest wall is now a digitized photo of a real pine
+  wood, hazed toward the forest's night blue so it stays behind the drawn
+  trunks. Pine boughs hang from the top edge and sway, three slanted light
+  shafts slowly brighten and fade with dust motes in them, pine needles and
+  the odd leaf tumble down, and a red squirrel (also from a photo) bounds
+  along the far forest floor every half minute, stopping once to look at you.
+- **Kanāla pīles**: the backdrop's sky is cut out once so clouds drift behind
+  the far houses, with a dusk glow over the roofs. Windows go on and off, one
+  flickers blue with a TV, the water glints (warmer under the far wall, where
+  the windows reflect), a cyclist or a walker passes behind the railing, and a
+  gull (digitized photo) stands on the far wall, turns, takes off over the
+  roofs and later lands somewhere else. Another one glides past high now and then.
+- **Pēdējais tramvajs**: stars twinkle in the far layer. In the house layer
+  windows go on and off, both street lamps throw a cone of light and one of
+  them buzzes and stutters, and now and then a boxy car with headlights drives
+  the far lane behind the tracks. Each round also picks its weather: drizzle
+  with rain rings on the near pavement, light snow or a clear night. Nothing
+  lands where you run, so nothing looks like a puddle you have to jump.
+  Everything moves with the layer it belongs to, so the parallax stays right.
+
+The photo pieces come from `tools/digitize_scenery.py` (Open Images, CC BY
+2.0, in CREDITS.md) and are 0.5 to 13 KB each.
+
 ## Round 2: every game reacts to every move
 
 Each game's adapter now turns what happens into effects and sound through
