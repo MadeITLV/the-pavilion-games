@@ -3,6 +3,14 @@
 What changed on the shell screens (everything between games) and why. Newest first.
 Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
 
+## Round 12: no feet needed
+
+R's room is too small for the camera to see feet. The engine thread now fills
+in ankles below the knees, so the shell's "why can't I join" hint only fires
+when the knees are missing and says "ATKĀP, LAI KAMERA REDZ TAVUS CEĻUS!".
+A test (`test_join_never_asks_for_feet`) keeps any hint from asking for legs
+or feet again.
+
 ## Round 11: single player only
 
 R decided to stay with single-player games. The shell no longer invites a
