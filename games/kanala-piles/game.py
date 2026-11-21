@@ -11,6 +11,7 @@ import pygame
 from rbg import Game, Result
 
 from . import rules
+from .ambient import CanalLife
 from .rules import Round
 
 U = 4.0                                   # rules units per lo unit
@@ -38,6 +39,7 @@ class KanalaPiles(Game):
         self.last_n = None
         self.hurry = False
         self.wake_t = 0.0
+        self.life = CanalLife(ctx)                # backdrop life, its own random stream
 
     def format_score(self, n):
         one = n % 10 == 1 and n % 100 != 11
@@ -46,6 +48,7 @@ class KanalaPiles(Game):
     # ------------------------------------------------------------ update
     def update(self, dt, inp):
         r = self.round
+        self.life.tick(dt)
         lunges = set()
         for side, hand in SIDES.items():
             p = inp.pointer(side)
@@ -212,7 +215,8 @@ class KanalaPiles(Game):
     def draw(self, g):
         r, ctx, pal = self.round, self.ctx, g.pal
         img = ctx.image
-        g.lo.blit(img("backdrop.png"), (0, 0))
+        self.life.backdrop_layer(g)               # the backdrop, with clouds, windows, glints, a cyclist
+        self.life.birds(g)
 
         # the granny and her bread
         if r.granny_x is not None and r.bread:

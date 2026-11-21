@@ -3,15 +3,19 @@
 The digitized sprites are made from photographs in the [Open Images](https://storage.googleapis.com/openimages/web/index.html) dataset.
 Each photo is listed there under the Creative Commons Attribution 2.0 licence (CC BY 2.0,
 https://creativecommons.org/licenses/by/2.0/). The photos were cut out, shrunk, recoloured and reduced to a small
-palette by `tools/photosprite.py`. Which sprite uses which photo is written in `tools/digitize_games.py` and in
+palette by `tools/photosprite.py`. Which sprite uses which photo is written in `tools/digitize_games.py`, in
+`tools/digitize_scenery.py` (the living backdrops: Baravika's far pines and squirrel, Kanāla pīles' gulls) and in
 `games/tirgus-cirtiens/make_assets.py`. The drifting clouds in Tirgus cirtiens, Jumta balodis and Uz kortočkām
 (`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`.
 
 | Open Images id | Title | Author | Source |
 | --- | --- | --- | --- |
 | `15af9b72490c2251` | Watermelon. | Henrique Yasuda | https://www.flickr.com/photos/henriquetyds/12854773935/ |
+| `1f9e442ffc11ccde` | Seagull | Tim McNamara | https://www.flickr.com/photos/33911344@N03/13946524642 |
+| `2263d178d6c14c60` | Senda en Pinares de Duruelo | Amio Cajander | https://www.flickr.com/photos/10209472@N03/3295448563 |
 | `251f404fa9b400f7` | Green Vinyl Overboot/Black Vinyl Overboot (GVO/BVO) | Program Executive Office Soldier | https://www.flickr.com/photos/peosoldier/4997098118 |
 | `287909df1719f47e` | There was a random zucchini in the Litigation Support area... #7thfloorballin | amber {♚} | https://www.flickr.com/photos/atlantica/20523220695 |
+| `2a28a6dbfeeed164` | Squirrel turning | Richard North | https://www.flickr.com/photos/richardnorth/6884451876 |
 | `3a959dcaa12481df` | Pacific_cod_-_cropped | GrrlScientist | https://www.flickr.com/photos/30540563@N08/12835232793/ |
 | `49503fe11acb5f7a` | Potato Mickey | KateMonkey | https://www.flickr.com/photos/katemonkey/4639647687 |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
@@ -22,6 +26,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in `
 | `a79445d4edb4125d` | Minnemynt fra Kroningen 1906 - 2 kroner (Advers) | Municipal Archives of Trondheim | https://www.flickr.com/photos/trondheim_byarkiv/9208397006 |
 | `acbef071c62c9698` | mushroom | garycycles | https://www.flickr.com/photos/garycycles3/4985425227 |
 | `c7d1b8d77ca90b86` | Fruits de Saison 2 | B. Carlson | https://www.flickr.com/photos/bcinfrance/403675289 |
+| `cc2cd347c10183c5` | Seagulls | Just some dust | https://www.flickr.com/photos/craigallen/11759147595 |
 | `cf7514ac8da0b6fd` | Split Oak Basket | Bob | https://www.flickr.com/photos/mullica/9599145637 |
 | `d5e88c84f58b9a82` | Water off a duck's back | Paul Albertella | https://www.flickr.com/photos/paulspace/86203474 |
 | `dc70d4ba179015ea` | Mallard - Male (Anas platyrhynchos) | Hafiz Issadeen | https://www.flickr.com/photos/yimhafiz/3672460350 |
