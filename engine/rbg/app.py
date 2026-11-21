@@ -17,7 +17,7 @@ from .frames import LO_W, LO_H
 from .inputs import PlayerInput
 from .juice import FX
 from .loader import discover, GameError
-from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, ZONE2_HALF_WIDTH, in_zone, join_pose
+from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, ZONE, ZONE2_HALF_WIDTH, in_zone, join_pose
 from .palette import pal
 from .render import G
 from .sound import Sound
@@ -93,6 +93,10 @@ T["visit"] = "{n}. APMEKLĒJUMS"
 T["join2p"] = "PACEL ROKAS: SPĒLĒ LĪDZI!"
 T["for_two"] = "DIVATĀ"
 T["make_room"] = "CITI GAIDA RINDĀ!"
+T["see_feet"] = "ATKĀP, LAI KAMERA REDZ TAVAS KĀJAS!"
+T["too_near"] = "ATKĀP TĀLĀK NO KAMERAS!"
+T["too_far"] = "NĀC TUVĀK KAMERAI!"
+T["to_middle"] = "NOSTĀJIES PA VIDU!"
 for _k, _v in T.items():
     assert not font.unsupported(_v.replace("{name}", "").replace("{s}", "").replace("{n}", "")), _k
 
@@ -613,6 +617,15 @@ class App:
     # ---- attract and joining ---------------------------------------------
     CAROUSEL_STEP = 4.0             # seconds each game stays in front on the attract screen
 
+    def cached(self, what, *a, **kw):
+        """A store lookup made once per screen visit: screens draw 60 times a
+        second, the scores they show only change between screens."""
+        memo = self.sv.setdefault("_q", {})
+        key = (what, a, tuple(sorted(kw.items())))
+        if key not in memo:
+            memo[key] = getattr(self.store, what)(*a, **kw)
+        return memo[key]
+
     def demo(self, kind, slot=0, phase=0.0):
         """A looping move demonstration, kept between frames and stepped once a frame."""
         store = self.__dict__.setdefault("_demos", {})
@@ -652,12 +665,12 @@ class App:
         for _, spec, rect in sorted(items, key=lambda it: -it[0]):
             self.draw_cover(spec, rect, lit=spec is front)
         g.text(front.title, LO_W / 2, 114, pal.plaster, align="center", shadow=pal.balsam)
-        rows = self.store.board(front.id, front.rules, "1p", 1)
+        rows = self.cached("board", front.id, front.rules, "1p", 1)
         if rows:
             line = T["record"].format(s=f"{rows[0]['name']} {front.format_score(rows[0]['score'])}")
             g.text(line, LO_W / 2, 126, pal.amber, align="center", shadow=pal.balsam)
             # today's best: a target a visitor can still beat
-            today = self.store.board(front.id, front.rules, "1p", 1, since=self.midnight())
+            today = self.cached("board", front.id, front.rules, "1p", 1, since=self.midnight())
             if today and today[0]["id"] != rows[0]["id"]:
                 line = T["today"].format(s=f"{today[0]['name']} {front.format_score(today[0]['score'])}")
                 g.text(line, LO_W / 2, 138, pal.verdigris, align="center", shadow=pal.balsam)
@@ -705,6 +718,8 @@ class App:
         pygame.draw.rect(g.lo, pal.balsam, (0, LO_H - 14, LO_W, 14))
         if self.lock.state == ENROLLING:
             self.draw_bar(T["hold"], self.lock.progress)
+        elif self.framing_hint():
+            g.text(self.framing_hint(), LO_W / 2, LO_H - 12, pal.carmine, align="center")
         elif int(self.state_t * 2) % 3:
             g.text(T["join"], LO_W / 2, LO_H - 12, pal.amber, align="center")
         self.draw_callouts()
@@ -790,6 +805,41 @@ class App:
     def do_wait(self, dt):
         self.backdrop(self.direct.title)
         self.g.text(T["wait"], LO_W / 2, 84, pal.plaster, align="center")
+        if self.framing_hint():
+            self.g.text(self.framing_hint(), LO_W / 2, 100, pal.carmine, align="center")
+
+    def framing_hint(self):
+        """Why someone the camera sees cannot join: the feet are out of the picture (the
+        usual case with a laptop camera at arm's length), too near, too far, or off to the
+        side. None while nobody is seen or the person stands right."""
+        if self.lock.state not in (IDLE, ENROLLING) or self.source.name in ("keyboard", "replay"):
+            return None
+        bodies = self.last_bodies.bodies if self.last_bodies else []
+        bodies = [b for b in bodies if b.has("l_hip", "r_hip")]
+        hint = None
+        if bodies:
+            b = min(bodies, key=lambda b: b.hip[2])
+            x, _, z = b.hip
+            if z < ZONE["z_min"]:
+                hint = T["too_near"]
+            elif not b.complete:
+                hint = T["see_feet"]
+            elif z > ZONE["z_max"]:
+                hint = T["too_far"]
+            elif abs(x) > ZONE["half_width"]:
+                hint = T["to_middle"]
+        # show a hint once it has held for a moment, and keep it a moment after
+        now = self.now
+        if hint:
+            if getattr(self, "_hint_since", None) is None:
+                self._hint_since = now
+            if now - self._hint_since >= 0.7:
+                self._hint, self._hint_t = hint, now
+        else:
+            self._hint_since = None
+        if getattr(self, "_hint", None) and now - self._hint_t < 0.7:
+            return self._hint
+        return None
 
     def enter_hello(self):
         if self.sv.get("name"):
@@ -806,7 +856,7 @@ class App:
             return
         g.text(T["hello"].format(name=name), LO_W / 2, 60, pal.plaster, scale=2,
                align="center", shadow=pal.balsam)
-        row = self.store.profile_by_name(name)
+        row = self.cached("profile_by_name", name)
         if row is not None:
             g.text(T["visit"].format(n=(row["visits"] or 1) + 1), LO_W / 2, 86, pal.amber,
                    align="center", shadow=pal.balsam)
@@ -900,10 +950,10 @@ class App:
             spec = self.specs[hov[1]]
             sc = 2 if font.text_width(spec.title, 2) < LO_W - 8 else 1
             g.text(spec.title, LO_W / 2, 100, pal.plaster, scale=sc, align="center", shadow=pal.balsam)
-            rec = self.store.record(spec.id, spec.rules)
+            rec = self.cached("record", spec.id, spec.rules)
             line = T["record"].format(s=spec.format_score(rec)) if rec is not None else T["no_scores"]
             g.text(line, LO_W / 2, 124, pal.amber, align="center")
-            pb = self.store.personal_best(self.player.profile_id, spec.id, spec.rules)
+            pb = self.cached("personal_best", self.player.profile_id, spec.id, spec.rules)
             if pb is not None:
                 g.text(T["best"].format(s=spec.format_score(pb)), LO_W / 2, 134, pal.verdigris,
                        align="center")
@@ -1249,7 +1299,7 @@ class App:
         if res.title:
             g.text(res.title, 10, y, pal.amber)
             y += 12
-        place = self.store.place(self.sv["rid"])
+        place = self.cached("place", self.sv["rid"])
         if not self.player.guest or place <= 10:
             if self.sv["new_record"] and int(self.state_t * 3) % 2:
                 g.text(T["new_record"], 10, y, pal.carmine, shadow=pal.plaster)
@@ -1284,7 +1334,7 @@ class App:
         pygame.draw.rect(g.lo, pal.dark(pal.daugava, 0.3), (186, 28, 132, 112))
         g.text(T["records"], 252, 31, pal.amber, align="center")
         pair = self.mode == "2p"            # "A+B" names are long: name and score on two lines
-        rows = self.store.board(spec.id, spec.rules, self.mode, 4 if pair else 8)
+        rows = self.cached("board", spec.id, spec.rules, self.mode, 4 if pair else 8)
         for i, r in enumerate(rows):
             c = pal.amber if r["id"] == self.sv["rid"] else pal.plaster
             yy = 44 + i * (24 if pair else 12)

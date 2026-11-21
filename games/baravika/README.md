@@ -12,7 +12,7 @@ Keys: Left/Right step a lane, hold Down to squat, hold B for both hands low.
 
 ## Rules
 
-- A round is 90 seconds, or ends early when the basket holds 30 mushrooms (GROZS PILNS, +2 jars).
+- A round is 75 seconds, or ends early when the basket holds 30 mushrooms (GROZS PILNS, +2 jars).
 - Baravika is 1 jar. Gailenes come three to a squat, 0,6 jars. The score is stored in tenths of a jar.
 - Every 2 jars' worth in the basket is put away in the cellar and is safe. Mušmire empties the basket (not the cellar), then for 5 seconds left and right are swapped, the pines sway and the mushrooms have faces.
 - A tārpaina baravika shows a waving worm as it gets close. Picking it scores nothing.

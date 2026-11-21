@@ -196,6 +196,10 @@ def _hz(semis_from_a4):
     return 440.0 * 2 ** (semis_from_a4 / 12)
 
 
+def _compose_bytes(mood, seed):
+    return compose(mood, seed).tobytes()
+
+
 def compose(mood="bouncy", seed=0, hurry=False):
     """Returns 16-bit mono PCM of a 16-bar loop: an A section, then a B
     section that climbs to another chord, thins the tune out and busies the
@@ -664,15 +668,32 @@ class Sound:
         if not self.music_on:
             return
 
+        # Composing is pure Python, nearly a second a loop. In a thread it holds the
+        # interpreter lock and starves the camera's pose thread for the first ten or
+        # twenty seconds (0.6 pictures a second at start). A separate process does not.
+        todo = [(m, sd) for m, sd in moods if (m, sd, False) not in self._music_cache]
+
         def work():
-            for mood, seed in moods:
-                key = (mood, seed, False)
-                if key in self._music_cache:
-                    continue
-                try:
-                    s = pygame.mixer.Sound(buffer=compose(mood, seed).tobytes())
-                except Exception:
-                    return
-                with self._lock:
-                    self._music_cache[key] = s
+            pool = None
+            try:
+                import concurrent.futures as cf
+                import multiprocessing as mp
+                pool = cf.ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn"))
+                jobs = [(m, sd, pool.submit(_compose_bytes, m, sd)) for m, sd in todo]
+                results = ((m, sd, j.result()) for m, sd, j in jobs)
+            except Exception:
+                results = ((m, sd, _compose_bytes(m, sd)) for m, sd in todo)
+            try:
+                for mood, seed, pcm in results:
+                    key = (mood, seed, False)
+                    if key in self._music_cache:
+                        continue
+                    snd = pygame.mixer.Sound(buffer=pcm)
+                    with self._lock:
+                        self._music_cache[key] = snd
+            except Exception:
+                return
+            finally:
+                if pool is not None:
+                    pool.shutdown(wait=False, cancel_futures=True)
         threading.Thread(target=work, daemon=True).start()

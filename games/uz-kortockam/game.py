@@ -293,9 +293,13 @@ class UzKortockam(Game):
             return self._banner("say." + key, 6.0, pal.amber)
         if key == "VECMAMINA":
             return self._banner("say." + key, 5.0, pal.amber)
-        good = key in ("AIZIET", "NOTUREJIES", "PIEKLAJIGI", "PROM", "PUBLIKA")
-        long = 2.2 if key == "KAJAS_PADEVAS" else 1.3
-        if key == "KAJAS_PADEVAS" or not (self.banner[0] == "say.KAJAS_PADEVAS"):
+        good = key in ("AIZIET", "NOTUREJIES", "PIEKLAJIGI", "PROM", "PUBLIKA", "SLEDZAS")
+        last = ("KAJAS_PADEVAS", "SLEDZAS")
+        long = 2.2 if key in last else 1.3
+        if key == "SLEDZAS":
+            self.ctx.sound("fanfare")
+            self.ctx.fx.confetti()
+        if key in last or self.banner[0] not in ("say.KAJAS_PADEVAS", "say.SLEDZAS"):
             self._banner("say." + key, long, pal.verdigris if good else pal.carmine)
 
     # -------------------------------------------------------- particles ----

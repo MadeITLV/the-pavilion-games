@@ -71,3 +71,9 @@ def test_a_cheering_crowd_tosses_seeds():
     assert r.cheer() and not r.cheer()
     r.update(DT, 1.0)
     assert r.seeds == n + rules.CHEER_SEEDS and "PUBLIKA" in r.messages
+
+def test_the_market_closes_and_whoever_is_still_down_has_won():
+    r = Round(3); run(r, rules.CLOSING + 5, policy=perfect)
+    assert r.over and r.won and int(r.t) == int(rules.CLOSING)
+    assert r.score == r.seeds * int(rules.CLOSING) + rules.CLOSING_BONUS * r.stripes
+    assert r.result()["rank"] == "r4" and r.result()["won"]

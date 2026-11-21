@@ -1,0 +1,10 @@
+id = "rita-rosme"
+title = "Rīta rosme"
+cover = "../../covers/rita-rosme.png"
+players = [1, 2]
+rules = 1
+on_lost = "pause"
+practice = []            # a figure on the notice board shows every exercise as the radio calls it
+
+[score]
+format = "{n}"

@@ -1,0 +1,117 @@
+"""Rule tests for Rīta rosme. Run: cd games && uv run pytest rita-rosme"""
+import importlib.util
+import os
+import random
+
+_spec = importlib.util.spec_from_file_location("rr_rules", os.path.join(os.path.dirname(__file__), "rules.py"))
+rules = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(rules)
+Round = rules.Round
+DT = 1 / 60
+
+
+def to_work(r, key=None):
+    """Run to the start of the next counted exercise, optionally forcing which one it is."""
+    while not (r.phase == "CALL"):
+        r.update(DT)
+    if key:
+        r.order[r.slot] = key
+        r.key = key
+        r.norm = rules.EXERCISES[key][1]
+    while r.phase == "CALL":
+        r.update(DT)
+    assert r.phase == "WORK"
+
+
+def test_the_programme_warms_up_rests_in_the_middle_and_never_repeats():
+    for seed in range(200):
+        o = rules.programme(random.Random(seed))
+        assert len(o) == rules.SLOTS == len(set(o))
+        assert o[0] in rules.WARM and o[4] in rules.REST
+        assert all(o[i] in rules.HARD for i in (1, 3, 5, 6))
+
+
+def test_nothing_counts_while_the_radio_is_still_talking():
+    r = Round(1)
+    while r.phase != "CALL":
+        r.update(DT)
+    r.update(DT, [{"fired": {r.key}}])
+    assert r.score == 0
+
+
+def test_reps_pay_and_the_norm_pays_extra_once():
+    r = Round(1)
+    to_work(r, "LEC")
+    for n in range(r.norm + 2):
+        r.update(DT, [{"fired": {"LEC"}}])
+        for _ in range(15):
+            r.update(DT, [{}])
+    assert r.scores[0] == rules.REP * (r.norm + 2) + rules.NORM_BONUS
+    assert r.norms == [1]
+
+
+def test_the_wrong_move_and_a_double_count_pay_nothing():
+    r = Round(1)
+    to_work(r, "LEC")
+    r.update(DT, [{"fired": {"SASIT"}}])
+    assert r.score == 0
+    r.update(DT, [{"fired": {"LEC"}}])
+    r.update(DT, [{"fired": {"LEC"}}])                 # the same jump seen twice
+    assert r.score == rules.REP
+
+
+def test_swaying_counts_each_change_of_side():
+    r = Round(1)
+    to_work(r, "SVERIES")
+    for lean in (-0.6, -0.6, 0.6, 0.1, 0.6, -0.5):
+        r.update(DT, [{"lean": lean}])
+    assert int(r.reps[0]) == 3
+
+
+def test_a_hold_counts_seconds_only_while_it_is_held():
+    r = Round(1)
+    to_work(r, "STARKIS")
+    for _ in range(int(2.5 / DT)):
+        r.update(DT, [{"one_leg": 1.0}])
+    for _ in range(int(1.0 / DT)):
+        r.update(DT, [{"one_leg": 0.0}])
+    assert int(r.reps[0]) == 2 and r.scores[0] == 2 * rules.REP
+
+
+def test_a_lively_courtyard_doubles_what_a_rep_is_worth():
+    r = Round(1)
+    to_work(r, "SASIT")
+    for _ in range(int(4 / DT)):
+        r.update(DT, [{}], yard=1.0)
+    assert r.mult > 1.9
+    r.update(DT, [{"fired": {"SASIT"}}], yard=1.0)
+    assert r.scores[0] in (19, 20)
+
+
+def test_the_free_programme_counts_anything_and_then_the_round_ends():
+    r = Round(2)
+    while r.phase != "FREE":
+        r.update(DT)
+    r.update(DT, [{"fired": {"LEC", "SASIT"}}])
+    assert r.scores[0] == 2 * rules.FREE_REP
+    for _ in range(int(20 / DT)):
+        r.update(DT)
+    assert r.done
+
+
+def test_two_players_count_their_own_reps():
+    r = Round(1, players=2)
+    to_work(r, "SASIT")
+    r.update(DT, [{"fired": {"SASIT"}}, {}])
+    r.update(DT, [{}, {}])
+    assert r.scores == [rules.REP, 0] and r.result()["by"] == [rules.REP, 0]
+
+
+def test_a_round_is_about_a_minute_and_the_same_seed_gives_the_same_programme():
+    r = Round(3)
+    t = 0.0
+    while not r.done:
+        r.update(DT)
+        t += DT
+    assert 55 < t < 75
+    assert Round(3).order == Round(3).order
