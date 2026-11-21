@@ -4,6 +4,7 @@ inside its own make_assets.py).
 
   python3 tools/digitize_games.py [game ...] [--drawn ROOT]
   python3 tools/digitize_games.py --scenery [game ...]
+  python3 tools/digitize_games.py game --only sprite,sprite
 
 Each game's make_assets.py draws its sprites. This pass then
   * replaces the objects and animals listed in PHOTOS with digitized photographs,
@@ -42,11 +43,31 @@ HEIGHT = {
     "uz-kortockam": dict(seed=5, cat=12, skapis=74, skates=7, babushka=62, babushka_mirkt=62, babushka_prieks=62,
                          babushka_dusmas=62, tiklins=24, paklajs=12),
 }
-SKIP = {"backdrop", "fons_majas", "fons_tali", "iela", "makoni"}      # full-screen lo backdrops stay as drawn
+SKIP = {"backdrop", "fons_majas", "fons_tali", "iela", "makoni",      # full-screen lo backdrops stay as drawn
+        # Jumta balodis' photo scenery layers (tools/digitize_rooftops.py): lo pixels already, never re-gridded
+        "jumts", "skurstenis", "siena", "pagalms", "upe", "tals_agenskalns", "tals_vecriga",
+        "makonis0", "makonis1", "makonis2"}
 
 # game -> sprite -> photo and how it sits on the sprite's canvas.
 #   fit: part of the canvas (w, h fractions) the subject is scaled into; anchor center/bottom
 #   like: take what differs between drawn sprite `like[0]` and this one (a worm, a headband) and lay it on top
+#   place: (x0, y0, x1, y1) sprite pixels: digitize into that part of the canvas only (fit is then of the part)
+#   pin: (fx, fy, x, y, scale): the photo point (fx, fy), as fractions of the whole photo, lands on canvas pixel
+#        (x, y), the photo shrunk by `scale` (sprite pixels per photo pixel). Frames of one animal share a scale
+#        and a pin on the head, so the head stays put while the wings move and the hat sits on it in every frame
+#   grey: take that much colour out of the photo; lift: brighten it
+#   tint: (colour, amount) pull the cut-out toward a palette colour
+#   drop_dark: cut away what is darker than this (0..255), keep the biggest piece, close its holes in a fur shade
+#   eyes: "open" or "shut": a black cat's yellow eyes made big enough to stay, or painted shut
+#   paw: (photo, box, place, rotate): a second cut-out (a raised paw) laid over the first, into `place`
+#   keep_below: keep the drawn sprite from this row down (the rooster's rod and ball)
+#   pale_from: lay on the pale pixels this drawn sprite has and drawn sprite `pale_from` has not
+#        (the wash sparkles on the clean car, the splat on the dirty one)
+FLOCK = "test/b63a5763d1a2b6c3"      # pigeons in flight against a blue sky
+CAT = "test/048c5a3cccc35143"        # a black cat sitting, yellow eyes
+CAR = "test/1cdb03c91439e267"        # a Polski Fiat 125p, the Zhiguli's cousin, side on
+SEED = (0.165, 0.27, 0.285, 0.62)    # one striped sunflower seed out of a heap
+
 PHOTOS = {
     "baravika": {
         "baravika": dict(photo="test/910757a9e87e9bc9", box=(0.253, 0.853, 0.129, 0.817), fit=(0.9, 0.95), anchor="bottom"),
@@ -75,7 +96,40 @@ PHOTOS = {
         "skapis": dict(photo="validation/9afab31afacbba12", box=(0.204, 0.896, 0.091, 0.936), fit=(0.98, 0.99), anchor="bottom"),
         "coin": dict(photo="validation/e762e179faed5749", box=(0.038, 0.939, 0.038, 0.948), fit=(0.92, 0.92)),
     },
-    "jumta-balodis": {},
+    "jumta-balodis": {
+        # one photo of a flock in flight: four birds, four wing beats, all pinned by the beak
+        "balodis_augsa": dict(photo=FLOCK, box=(0.475, 0.665, 0.175, 0.385), pin=(0.657, 0.276, 121, 48, 0.52),
+                              grey=0.35, colours=20),
+        "balodis_leja": dict(photo=FLOCK, box=(0.425, 0.615, 0.505, 0.665), pin=(0.612, 0.522, 121, 48, 0.52),
+                             grey=0.35, colours=20),
+        "balodis_plane": dict(photo=FLOCK, box=(0.285, 0.525, 0.815, 0.965), pin=(0.516, 0.860, 121, 48, 0.52),
+                              grey=0.35, colours=20),
+        "balodis_apdullis": dict(photo=FLOCK, box=(0.115, 0.445, 0.005, 0.245), fit=(0.98, 0.95), grey=0.35,
+                                 colours=20, rotate=25),
+        "cepure": dict(photo="test/5e6d2e9cc6ecd1bd", box=(0.28, 1.0, 0.33, 0.80), place=(100, 24, 124, 46),
+                       fit=(1, 1), anchor="bottom", colours=12, drop_dark=38, tint=((122, 62, 40), 0.35)),
+        "kaija1": dict(photo="test/aa085b73c1df05f1", box=(0.0, 0.76, 0.1, 0.82), flip=True, place=(0, 0, 104, 58),
+                       fit=(0.98, 0.98), colours=14, lift=1.35, grey=0.3),
+        "kaija2": dict(photo="test/4cf969b653a23e31", box=(0.22, 0.86, 0.1, 0.95), place=(0, 6, 104, 64),
+                       fit=(0.98, 0.98), colours=14),
+        "kakis": dict(photo=CAT, box=(0.0, 0.93, 0.07, 0.97), fit=(0.86, 0.9), anchor="bottom", lift=1.25, colour=1.0, colours=24,
+                      eyes="open"),
+        "kakis_mirkt": dict(photo=CAT, box=(0.0, 0.93, 0.07, 0.97), fit=(0.86, 0.9), anchor="bottom", lift=1.25, colour=1.0,
+                            colours=24, eyes="shut"),
+        "kakis_kepa": dict(photo=CAT, box=(0.0, 0.93, 0.07, 0.97), fit=(0.86, 0.9), anchor="bottom", lift=1.25, colour=1.0,
+                           colours=24, eyes="open", paw=("test/017c776a67956dd9", (0.40, 0.64, 0.2, 0.62), (54, 12, 78, 48), -20),
+                           paw_lift=0.5),
+        "gailis": dict(photo="test/2530c0af68019228", box=(0.13, 1.0, 0.0, 1.0), place=(0, 0, 88, 60), fit=(1, 1),
+                       anchor="bottom", keep_below=60, colours=16, contrast=1.3, colour=1.3),
+        "zigulis": dict(photo=CAR, box=(0.085, 0.925, 0.36, 0.69), fit=(0.98, 0.94), anchor="bottom",
+                        pale_from="zigulis_netirs"),
+        "zigulis_netirs": dict(photo=CAR, box=(0.085, 0.925, 0.36, 0.69), fit=(0.98, 0.94), anchor="bottom",
+                               pale_from="zigulis"),
+        "seklina": dict(photo="test/49fc6bf532ed8086", box=SEED, fit=(0.8, 0.92), colours=10, lift=0.7, contrast=1.5),
+        "davana": dict(photo="test/c30b97e7f2118e42", box=(0.6, 0.84, 0.18, 0.42), fit=(0.9, 0.9), colours=10, lift=1.25, grey=0.6),
+        "spalva": dict(photo="test/5b327d5afeb001c3", box=(0.05, 0.8, 0.05, 0.9), fit=(0.98, 0.9), rotate=-52,
+                       lift=4.0, grey=1.0, colours=8),
+    },
 }
 
 
@@ -162,43 +216,172 @@ def difference(base, variant, cell):
     return Image.fromarray(b)
 
 
-def run(game, drawn_root):
+def graded(im, grey=0.0, lift=1.0):
+    """Take colour out of / brighten an RGBA cut-out, alpha kept."""
+    a = im.getchannel("A")
+    rgb = im.convert("RGB")
+    if grey:
+        rgb = ImageEnhance.Color(rgb).enhance(1 - grey)
+    if lift != 1.0:
+        rgb = ImageEnhance.Brightness(rgb).enhance(lift)
+    rgb.putalpha(a)
+    return rgb
+
+
+def cat_eyes(im, how):
+    """A black cat's eyes (what is yellow in the top part of the cut-out) as round discs big enough to
+    survive the shrink: "open" bright yellow, "shut" fur with a pale lid line across."""
+    from scipy import ndimage
+    arr = np.array(im.convert("RGBA")).astype(np.float32)
+    r, g, b, a = arr[..., 0], arr[..., 1], arr[..., 2], arr[..., 3]
+    rows = np.arange(arr.shape[0])[:, None] / arr.shape[0]
+    sat = arr[..., :3].max(-1) - arr[..., :3].min(-1)
+    eye = (r > 150) & (g > 120) & (b < 110) & (np.abs(r - g) < 70) & (sat > 60) & (a > 0) & (rows < 0.4) & (rows > 0.1)
+    eye = ndimage.binary_opening(eye, iterations=1)
+    lab, n = ndimage.label(eye)
+    if not n:
+        return im
+    sizes = ndimage.sum(eye, lab, range(1, n + 1))
+    keep = 1 + np.argsort(sizes)[::-1][:2]
+    yy, xx = np.mgrid[:arr.shape[0], :arr.shape[1]]
+    rad = arr.shape[0] / 30
+    fur = np.median(arr[(a > 0) & (rows < 0.4)][:, :3], axis=0)
+    for cy, cx in ndimage.center_of_mass(eye, lab, keep):
+        disc = (yy - cy) ** 2 + (xx - cx) ** 2 <= (rad * 1.3) ** 2
+        if how == "open":
+            arr[(yy - cy) ** 2 + (xx - cx) ** 2 <= rad * rad, :3] = (255, 232, 20)
+        else:
+            arr[disc, :3] = fur
+            arr[(np.abs(yy - cy) <= rad / 3) & (np.abs(xx - cx) <= rad * 1.2), :3] = (150, 140, 120)
+    return Image.fromarray(arr.clip(0, 255).astype(np.uint8))
+
+
+def cut_from(spec):
+    """The photo's subject cut out, and the crop's top-left corner in photo pixels."""
+    im = ps.photo(spec["photo"])
+    x0, y0, _, _ = crop_rect(im, spec["box"])
+    return ps.largest_part(ps.cutout(crop(im, spec["box"]))), (x0, y0), im.size
+
+
+def pinned(cut, canvas, cell, point, at, scale, colours=24, flip=False, contrast=1.18, colour=1.15):
+    """Digitize `cut` at a fixed scale so that its pixel `point` lands on canvas pixel `at`."""
+    if flip:
+        cut = cut.transpose(Image.FLIP_LEFT_RIGHT)
+        point = (cut.width - 1 - point[0], point[1])
+    cut = ps.grade(cut, contrast, colour)
+    k = scale / cell
+    w, h = max(1, round(cut.width * k)), max(1, round(cut.height * k))
+    arr = np.array(cut).astype(np.float32)
+    arr[..., :3] *= arr[..., 3:4] / 255.0
+    small = np.array(Image.fromarray(arr.clip(0, 255).astype(np.uint8)).resize((w, h), Image.BOX)).astype(np.float32)
+    al = small[..., 3:4].clip(1, 255)
+    small[..., :3] = (small[..., :3] * 255.0 / al).clip(0, 255)
+    small = ps.reduce_colours(Image.fromarray(small.astype(np.uint8)), colours)
+    cw, ch = canvas[0] // cell, canvas[1] // cell
+    out = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+    out.paste(small, (round(at[0] / cell - point[0] * k), round(at[1] / cell - point[1] * k)), small)
+    out = ps.outline(out)
+    return out.resize((cw * cell, ch * cell), Image.NEAREST)
+
+
+def pale_extra(im, other, canvas, cell):
+    """The pale pixels (sparkles, a splat) drawn sprite `im` has where drawn sprite `other` has none."""
+    a = np.array(ps.pixelate(fitted(im, canvas), cell)).astype(np.int32)
+    b = np.array(ps.pixelate(fitted(other, canvas), cell)).astype(np.int32)
+    lum = a[..., :3].mean(-1)
+    pale = (lum > 175) & (a[..., :3].max(-1) - a[..., :3].min(-1) < 70) & (a[..., 3] > 0)
+    changed = np.abs(a - b).sum(-1) > 90
+    out = np.where((pale & changed)[..., None], a, 0).astype(np.uint8)
+    return Image.fromarray(out)
+
+
+def photo_sprite(spec, canvas, cell, drawn, im):
+    cut, (ox, oy), (W, H) = cut_from(spec)
+    if spec.get("cap_red"):
+        cut = redden(cut)
+    if spec.get("gold"):
+        cut = gilded(cut)
+    if spec.get("eyes"):
+        cut = cat_eyes(cut, spec["eyes"])
+    if spec.get("drop_dark"):                  # the dark inside of a hat seen from below
+        from scipy import ndimage
+        arr = np.array(cut)
+        arr[arr[..., :3].mean(-1) < spec["drop_dark"]] = 0
+        arr = np.array(ps.largest_part(Image.fromarray(arr)))
+        solid = arr[..., 3] > 110
+        shut = ndimage.binary_closing(solid, iterations=max(4, solid.shape[0] // 10))
+        hole = ndimage.binary_fill_holes(shut) & ~solid       # the opening: closed with the fur's own shade
+        arr[hole, :3] = (np.median(arr[solid][:, :3], axis=0) * 0.55).astype(np.uint8)
+        arr[hole, 3] = 255
+        cut = Image.fromarray(arr)
+    cut = graded(cut, spec.get("grey", 0.0), spec.get("lift", 1.0))
+    if spec.get("tint"):                       # (colour, amount): pull toward a palette colour
+        c, f = spec["tint"]
+        a = cut.getchannel("A")
+        cut = Image.blend(cut.convert("RGB"), Image.new("RGB", cut.size, c), f)
+        cut.putalpha(a)
+    colours = spec.get("colours", 24)
+    if spec.get("pin"):
+        fx, fy, x, y, scale = spec["pin"]
+        return pinned(cut, canvas, cell, (fx * W - ox, fy * H - oy), (x, y), scale, colours,
+                      flip=spec.get("flip", False), colour=spec.get("colour", 1.15))
+    x0, y0, x1, y1 = spec.get("place", (0, 0) + tuple(canvas))
+    part = (x1 - x0, y1 - y0)
+    fit = spec.get("fit", (0.95, 0.95))
+    out = Image.new("RGBA", canvas, (0, 0, 0, 0))
+    out.paste(ps.digitize(cut, part, (part[0] * fit[0], part[1] * fit[1]), colours, cell=cell,
+                          anchor=spec.get("anchor", "center"), flip=spec.get("flip", False),
+                          rotate=spec.get("rotate", 0), colour=spec.get("colour", 1.15),
+                          contrast=spec.get("contrast", 1.18)), (x0, y0))
+    if spec.get("paw"):
+        ref, box, (px0, py0, px1, py1), rot = spec["paw"]
+        paw, _, _ = cut_from(dict(photo=ref, box=box))
+        paw = graded(paw, 1.0, spec.get("paw_lift", 0.8))
+        pp = (px1 - px0, py1 - py0)
+        out.alpha_composite(ps.digitize(paw, pp, pp, 10, cell=cell, rotate=rot), (px0, py0))
+    if spec.get("keep_below") is not None:
+        y = spec["keep_below"]
+        rod = np.array(ps.pixelate(fitted(im, canvas), cell))
+        arr = np.array(out)
+        arr[y:] = rod[y:]
+        out = Image.fromarray(arr)
+    if spec.get("like"):
+        out.alpha_composite(difference(fitted(drawn[spec["like"][0]], canvas), fitted(im, canvas), cell))
+    if spec.get("pale_from"):
+        out.alpha_composite(pale_extra(im, drawn[spec["pale_from"]], canvas, cell))
+    return out
+
+
+def run(game, drawn_root, only=None):
     src = os.path.join(drawn_root, "games", game, "assets")
     dst = os.path.join(ROOT, "games", game, "assets")
     drawn = {f[:-4]: Image.open(os.path.join(src, f)).convert("RGBA")
              for f in sorted(os.listdir(src)) if f.endswith(".png")}
     for name, im in drawn.items():
-        if name in SKIP:
+        if name in SKIP or (only and name not in only):
             continue
         cell = cell_for(im.height, HEIGHT[game].get(name))
         spec = PHOTOS[game].get(name)
         if spec is None:
             out = ps.pixelate(fitted(im, canvas_for(im.size, cell)), cell)
         else:
-            spec = dict(spec)
-            canvas = canvas_for(im.size, cell)
-            src_im = ps.largest_part(ps.cutout(crop(ps.photo(spec["photo"]), spec["box"])))
-            if spec.get("cap_red"):
-                src_im = redden(src_im)
-            if spec.get("gold"):
-                src_im = gilded(src_im)
-            out = ps.digitize(src_im, canvas, (canvas[0] * spec["fit"][0], canvas[1] * spec["fit"][1]), cell=cell,
-                              anchor=spec.get("anchor", "center"), flip=spec.get("flip", False),
-                              rotate=spec.get("rotate", 0), colour=spec.get("colour", 1.15))
-            if spec.get("like"):
-                extra = difference(fitted(drawn[spec["like"][0]], canvas), fitted(im, canvas), cell)
-                out.alpha_composite(extra)
+            out = photo_sprite(dict(spec), canvas_for(im.size, cell), cell, drawn, im)
         fitted(out, im.size).save(os.path.join(dst, name + ".png"))
         print(f"{game}/{name}: {'photo' if spec else 'drawn'}, pixel {cell}")
-    scenery(game)
+    if not only:
+        scenery(game)
 
 
-def crop(im, box, pad=0.06):
+def crop_rect(im, box, pad=0.06):
     W, H = im.size
     x0, x1, y0, y1 = box
     px, py = (x1 - x0) * pad, (y1 - y0) * pad
-    return im.crop((int(max(0, x0 - px) * W), int(max(0, y0 - py) * H),
-                    int(min(1, x1 + px) * W), int(min(1, y1 + py) * H)))
+    return (int(max(0, x0 - px) * W), int(max(0, y0 - py) * H),
+            int(min(1, x1 + px) * W), int(min(1, y1 + py) * H))
+
+
+def crop(im, box, pad=0.06):
+    return im.crop(crop_rect(im, box, pad))
 
 
 if __name__ == "__main__":
@@ -213,5 +396,10 @@ if __name__ == "__main__":
         for game in args or list(SCENERY):
             scenery(game)
         sys.exit()
+    only = None
+    if "--only" in args:             # just these sprites, e.g. --only kakis,kakis_mirkt
+        i = args.index("--only")
+        only = set(args[i + 1].split(","))
+        del args[i:i + 2]
     for game in args or list(PHOTOS):
-        run(game, drawn_root)
+        run(game, drawn_root, only)

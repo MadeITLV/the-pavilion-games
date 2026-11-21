@@ -2,6 +2,22 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 10y: Jumta balodis' animals and things are photographed too
+
+The pigeon's four frames come from one photo of a flock in flight: four birds
+at four points of the wing beat, all shrunk by the same amount and pinned by the
+beak to the same spot, so the head stays put while the wings move and the fur
+hat (a real ushanka from a market stall) sits on it in every frame; the bread
+in the beak follows. The gulls, a black cat (its yellow eyes enlarged so they
+survive the shrink, painted shut for the blink, a real paw raised for the
+swipe), the rooster on the spire (the drawn rod and ball kept), a Polski Fiat
+125p as the Zhiguli (the drawn wash sparkles and splat laid on), a sunflower
+seed, a meringue as the present and a feather are digitized photos as well,
+all from `tools/digitize_games.py`. Every canvas size and anchor is unchanged.
+The new options there (`pin`, `place`, `eyes`, `paw`, `keep_below`,
+`pale_from`, `drop_dark`, `tint`, `grey`, `lift`, `--only`) are general. The
+rooftop layers are now in its SKIP list, so a rerun leaves them alone.
+
 ## Round 10x: Jumta balodis gets photographed rooftops
 
 The roofs, chimneys and skyline of Jumta balodis were flat drawn blocks. They

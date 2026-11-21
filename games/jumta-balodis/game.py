@@ -556,10 +556,10 @@ class JumtaBalodis(Game):
         if r.ushanka:
             stretched(g, self.fit, img("cepure.png"), x, y, size, ang, sx, sy)
         k = size / 28.0                                                  # bread in the beak
-        ox, oy = 16.5 * k, -4.6 * k
+        ox, oy = 15.5 * k, -1.8 * k       # the photographed birds are pinned with the beak at (121, 48) of 128x112
         a = math.radians(-ang)
         g.sprite(img("maize.png"), x + ox * math.cos(a) - oy * math.sin(a), y + ox * math.sin(a) + oy * math.cos(a),
-                 h=4 * k / 0.714, angle=ang)
+                 h=3 * k / 0.714, angle=ang)
 
     def _cat(self, g, gt, cx):
         """The cat breathes and blinks, swipes as the pigeon comes close, sulks when it
