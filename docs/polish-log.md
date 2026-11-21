@@ -2,6 +2,22 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 10x: Jumta balodis gets photographed rooftops
+
+The roofs, chimneys and skyline of Jumta balodis were flat drawn blocks. They
+are now digitized photos (Open Images, CC BY 2.0), made by
+`tools/digitize_rooftops.py`: a side-on pantile roof that tiles sideways,
+brick chimneys with a stone slab (the shaft fills exactly the gate's 18 units,
+the slab overhangs 2 like the drawn cap did), the grannies' walls as a
+plastered facade with windows and a tile eave, courtyards with a back wall in
+deep shadow, the Daugava under the bridge with long glints, and the near
+clouds as photographed cumulus puffs. The far houses are skylines cut out of
+photos as hazy silhouettes: wooden houses and chimneys in Āgenskalns, half-timbered
+roofs, two spires and a green tower in Vecrīga, a low far bank from the
+bridge; each district's strip starts where the district starts in front.
+Collision shapes are unchanged; every layer is a cached image blitted (with a
+clip) each frame.
+
 ## Round 9: the scenes make their own noises
 
 Between the music and the hits, each game's scene now makes a quiet far-off sound

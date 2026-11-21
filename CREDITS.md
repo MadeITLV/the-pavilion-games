@@ -7,23 +7,34 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in `
 `tools/digitize_scenery.py` (the living backdrops: Baravika's far pines and squirrel, Kanāla pīles' gulls) and in
 `games/tirgus-cirtiens/make_assets.py`. The drifting clouds in Tirgus cirtiens, Jumta balodis, Uz kortočkām, Goda sardze and Mikriņš
 (`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`.
+Jumta balodis' scenery (tile roofs, brick chimneys, the grannies' plastered walls, courtyards, the river under the
+bridge, the far skylines and the near cumulus puffs) is made by `tools/digitize_rooftops.py`.
 
 | Open Images id | Title | Author | Source |
 | --- | --- | --- | --- |
+| `0858c2306f62cf06` | "Verde, amarelo, azul e branco… Forma o pavilhão do meu país…" | José Mauro O. Jr. | https://www.flickr.com/photos/zemaurojr/6998486581 |
+| `11d4d1f7f9d362d8` | Zaanse Schans Wooden Houses | Michela Simoncini | https://www.flickr.com/photos/comunicati/3501800033/ |
+| `1417ea01d9e44bc2` | DSC00313 | Nicholas | https://www.flickr.com/photos/wzdd/3432490903 |
 | `15af9b72490c2251` | Watermelon. | Henrique Yasuda | https://www.flickr.com/photos/henriquetyds/12854773935/ |
 | `1f9e442ffc11ccde` | Seagull | Tim McNamara | https://www.flickr.com/photos/33911344@N03/13946524642 |
+| `20ad238f3bf6a187` | Post Danmark | Tiberiu Ana | https://www.flickr.com/photos/txberiu/7875325192 |
 | `2263d178d6c14c60` | Senda en Pinares de Duruelo | Amio Cajander | https://www.flickr.com/photos/10209472@N03/3295448563 |
 | `251f404fa9b400f7` | Green Vinyl Overboot/Black Vinyl Overboot (GVO/BVO) | Program Executive Office Soldier | https://www.flickr.com/photos/peosoldier/4997098118 |
 | `287909df1719f47e` | There was a random zucchini in the Litigation Support area... #7thfloorballin | amber {♚} | https://www.flickr.com/photos/atlantica/20523220695 |
 | `2a28a6dbfeeed164` | Squirrel turning | Richard North | https://www.flickr.com/photos/richardnorth/6884451876 |
+| `2b3146e7217400ab` | Du vieux avec du nouveaux avec du plastique (Une maison dans Bruxelles) | Stephane Mignon | https://www.flickr.com/photos/topsteph53/5776375506 |
+| `2e764b2b2a052ab6` | Portugal 2013 -  - 002 | Kyle Taylor | https://www.flickr.com/photos/kyletaylor/10887621106 |
 | `3a959dcaa12481df` | Pacific_cod_-_cropped | GrrlScientist | https://www.flickr.com/photos/30540563@N08/12835232793/ |
+| `4728d08f71017579` | Hradcany Square | Robot B | https://www.flickr.com/photos/robotb/2563322888 |
 | `49503fe11acb5f7a` | Potato Mickey | KateMonkey | https://www.flickr.com/photos/katemonkey/4639647687 |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
 | `68e5366037a672d9` | Jew's Ear | OakleyOriginals | https://www.flickr.com/photos/oakleyoriginals/3569013292 |
 | `787157682055e26b` | Clouds | TannerWilliamTackett:) | https://www.flickr.com/photos/30439330@N07/4596870049 |
 | `910757a9e87e9bc9` | IMGP2169 | Mike Levad | https://www.flickr.com/photos/47995839@N00/3886815995 |
 | `9afab31afacbba12` | wardrobe revamp | Sean MacEntee | https://www.flickr.com/photos/smemon/4951453299 |
+| `a73e6849ec90582a` | School chimney pots | raider of gin | https://www.flickr.com/photos/fairerdingo/416449460 |
 | `a79445d4edb4125d` | Minnemynt fra Kroningen 1906 - 2 kroner (Advers) | Municipal Archives of Trondheim | https://www.flickr.com/photos/trondheim_byarkiv/9208397006 |
+| `aac82b823eb7d098` | South Molton | Gavin Mackintosh | https://www.flickr.com/photos/gavinmackintosh/8286816927 |
 | `acbef071c62c9698` | mushroom | garycycles | https://www.flickr.com/photos/garycycles3/4985425227 |
 | `c7d1b8d77ca90b86` | Fruits de Saison 2 | B. Carlson | https://www.flickr.com/photos/bcinfrance/403675289 |
 | `cc2cd347c10183c5` | Seagulls | Just some dust | https://www.flickr.com/photos/craigallen/11759147595 |
