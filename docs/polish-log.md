@@ -10,6 +10,14 @@ the door colour around them) before it is cut out, so a rerun of
 found at full size, so they survive the move onto the pixel grid. The pigeon's
 hat is a 1950s children's flap hat from a museum photo, its ear flaps hanging
 down beside the head, in place of the shapeless pile of fur hats.
+## Round 10n: Mikriņš' cars are Volgas
+
+The cars ahead of the minibus are now a real Soviet GAZ-21 Volga from behind, in
+the same four paints and at the same widths. The photo is taken from the
+car's rear corner: its tail (fins, lamps, boot, bumper) is warped square as one
+plane, the rear window is warped from its near half and mirrored, the number
+plate is painted over, and the sky's reflections on the black paint take the
+new colour too.
 
 ## Round 11: Jumta balodis comes home
 
