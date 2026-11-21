@@ -16,6 +16,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 - `tools/digitize_sardze.py`: Goda sardze's square (lindens, stone monument, granite steps, carnations, cobbles)
   and the child's balloon and the tourist's camera.
 - `tools/digitize_lastekas.py`: Lāstekas' facade (a palace front under a grey sky), icicles, snow heap and knitted hats.
+- `tools/digitize_kortockam.py`: Uz kortočkām's panel block, pavilions, tram and wet cobbled street.
 - `games/tirgus-cirtiens/make_assets.py`: Tirgus cirtiens' goods.
 
 | Open Images id | Title | Author | Source |
@@ -38,6 +39,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `287909df1719f47e` | There was a random zucchini in the Litigation Support area... #7thfloorballin | amber {♚} | https://www.flickr.com/photos/atlantica/20523220695 |
 | `2a28a6dbfeeed164` | Squirrel turning | Richard North | https://www.flickr.com/photos/richardnorth/6884451876 |
 | `34f2b37f1d5618e1` | tree | Sheila in Moonducks | https://www.flickr.com/photos/aspis7/5075169756 |
+| `35ef0e05052d6c63` | Tramways of Prague | sergejf | https://www.flickr.com/photos/sergejf/8706867707 |
 | `3a959dcaa12481df` | Pacific_cod_-_cropped | GrrlScientist | https://www.flickr.com/photos/30540563@N08/12835232793/ |
 | `3cb2aced760142e7` | Carnations | Elizabeth McClay | https://www.flickr.com/photos/emcclay/4588289250 |
 | `473015509db3da2c` | Tallinn | Petr Magera | https://c5.staticflickr.com/9/8511/8374161944_e5e82d3e30_o.jpg |
@@ -59,10 +61,12 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `991af141ad5e7af3` | Odessa Beanie complete | Glen MacLarty | https://www.flickr.com/photos/glenmaclarty/424667956 |
 | `9afab31afacbba12` | wardrobe revamp | Sean MacEntee | https://www.flickr.com/photos/smemon/4951453299 |
 | `a3623d61abcc8fb9` | Eiszapfen | Michael Lehmann | https://www.flickr.com/photos/phoenstudio/8559899990 |
+| `a70fbefc3c442f3e` | Tram, Victoria Parade | pru_mitchell | https://www.flickr.com/photos/pru/8046846288/ |
 | `a79445d4edb4125d` | Minnemynt fra Kroningen 1906 - 2 kroner (Advers) | Municipal Archives of Trondheim | https://www.flickr.com/photos/trondheim_byarkiv/9208397006 |
 | `acbef071c62c9698` | mushroom | garycycles | https://www.flickr.com/photos/garycycles3/4985425227 |
 | `aef1a42597adc655` | 2012-09-20 14-16-35 - 0001_resize | Peter Long | https://www.flickr.com/photos/peterlong/8007531835 |
 | `b95c3949ca123a55` | P1000291.JPG | Shinichi Haramizu | https://farm6.staticflickr.com/4136/4935174320_9ba3e23e42_o.jpg |
+| `bd8d71023f70c98e` | houses | Erich Ferdinand | https://www.flickr.com/photos/erix/12171124 |
 | `c7d1b8d77ca90b86` | Fruits de Saison 2 | B. Carlson | https://www.flickr.com/photos/bcinfrance/403675289 |
 | `cc2cd347c10183c5` | Seagulls | Just some dust | https://www.flickr.com/photos/craigallen/11759147595 |
 | `ccc24c5734983c88` | Pink Granite | S. Rae | https://www.flickr.com/photos/35142635@N05/5474453747 |
@@ -71,10 +75,12 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `cf7514ac8da0b6fd` | Split Oak Basket | Bob | https://www.flickr.com/photos/mullica/9599145637 |
 | `d5e88c84f58b9a82` | Water off a duck's back | Paul Albertella | https://www.flickr.com/photos/paulspace/86203474 |
 | `d8db7f5a7bbba0d8` | icicle with falling drop | Stephen Morris | https://www.flickr.com/photos/nonlin/5366519545 |
+| `dc34490c5dbef787` | Paddington Railway Station | Nick | https://www.flickr.com/photos/34517490@N00/6969641831 |
 | `dc70d4ba179015ea` | Mallard - Male (Anas platyrhynchos) | Hafiz Issadeen | https://www.flickr.com/photos/yimhafiz/3672460350 |
 | `ddf9a97f035f3de3` | IMG_3186.JPG | Scott Chacon | https://www.flickr.com/photos/chacon/223801914 |
 | `de1eabb2a3305ef5` | Schloss Nymphenburg up close | Ben Garrett | https://www.flickr.com/photos/bengarrett77/12432068634 |
 | `e0c0a275bf9cdbff` | Carrots on Epicurean Cutting Board | Didriks | https://www.flickr.com/photos/dinnerseries/15819905341 |
+| `e3f53cfb932ebb82` | Free to use texture/background | tanakawho | https://www.flickr.com/photos/28481088@N00/13656652315 |
 | `e4358aa6077c0a31` | spelt bread | poppet with a camera | https://www.flickr.com/photos/infobunny/6823374137 |
 | `e762e179faed5749` | 1000 Lire San Marino | Nicholas Frisardi | https://www.flickr.com/photos/123711915@N05/14126297652/ |
 | `ed38826632f2ef38` | Piaractus mesopotamicus | Dick Culbert | https://www.flickr.com/photos/92252798@N07/15694301351 |
