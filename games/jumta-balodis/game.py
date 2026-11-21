@@ -9,11 +9,8 @@ from rbg import Game, Result
 from . import core
 from .core import PIGEON_X, ROOF_Y, YARD_Y, W, H
 
-SOUNDS = {            # rule event -> (engine sound, volume)
-    "vicini": ("blip", 0.25), "seklina": ("coin", 0.6), "davana": ("jump", 0.5),
-    "zigulis": ("fanfare", 0.7), "laime": ("fanfare", 0.6), "cepure": ("miss", 0.8),
-    "paklajs": ("hit", 0.4), "kaija": ("blip", 0.5), "bliks": ("lose", 1.0),
-    "rajons": ("coin", 0.4),
+SOUNDS = {            # rule event -> (engine sound, volume); the rest get juice in _react
+    "kaija": ("blip", 0.5),
 }
 RANKS = ((600, "rank.gailis"), (300, "rank.jumtu"), (100, "rank.pagalma"), (0, "rank.zvirbulis"))
 
@@ -28,40 +25,153 @@ class JumtaBalodis(Game):
     def start(self, ctx):
         self.ctx = ctx
         self.r = core.Balodis(seed=ctx.seed or 0)
-        self.banner_t = 0.0
-        self.shake_t = 0.0
+        self.wind = []                # glide streaks: [x, y, length, age]
+        self.wind_t = 0.0
+        self.sparkle_t = 0.0
+        self.landed = False
 
     # ------------------------------------------------------------------ rules
     def update(self, dt, inp):
         r = self.r
         ev = inp.fired("VICINI")
+        flap = ev.strength if ev else None
+        was_started = r.started
+        presents = {id(p): p for p in r.presents}
         r.update(dt,
-                 flap=(ev.strength if ev else None),
+                 flap=flap,
                  glide=inp.level("PLANE"),
                  squat=inp.down("TUPIES"))
-        self.banner_t += dt
-        self.shake_t = max(0.0, self.shake_t - dt)
-        for e in r.events:
-            if e in SOUNDS:
-                name, vol = SOUNDS[e]
-                self.ctx.sound(name, vol)
-            if e == "rajons":
-                self.banner_t = 0.0
-            if e in ("bliks", "cepure"):
-                self.shake_t = 0.25
+        self._react(dt, flap, was_started, presents)
         if r.finished:
             title = next(self.ctx.t(key) for m, key in RANKS if r.metres >= m)
             return Result(r.score, detail=r.details(), title=title)
         return None
 
+    def _react(self, dt, flap, was_started, presents):
+        """Turn this frame's rule events and state changes into game feel."""
+        r, ctx, fx, pal = self.r, self.ctx, self.ctx.fx, self.ctx.pal
+        x, y = PIGEON_X, r.y
+        for e in r.events:
+            if e in SOUNDS:
+                name, vol = SOUNDS[e]
+                ctx.sound(name, vol)
+
+        if r.started and not was_started:
+            self._zone_banner()
+        if "vicini" in r.events:                     # a flap: feathers down, air pushed
+            s = max(0.0, min(1.0, flap or 0.0))
+            ctx.sound("whoosh", 0.15 + 0.3 * s, pitch=round(4 - 6 * s))
+            fx.burst(x - 4, y + 3, pal.plaster, n=2 + round(3 * s), speed=25 + 35 * s, life=0.6,
+                     size=1.0, gravity=40, spread=1.2, angle=math.pi * 0.6, fade_to=pal.concrete)
+            if s > 0.7:
+                fx.dust(x - 2, y + 6, n=3, color=pal.plaster, width=6)
+        if "davana" in r.events:
+            ctx.sound("swish", 0.5)
+            fx.burst(x - 4, y + 6, pal.lite(pal.concrete, 0.4), n=4, speed=30, life=0.35, size=1,
+                     gravity=0, angle=math.pi / 2, spread=1.4)
+        if "paklajs" in r.events:
+            ctx.sound("thud", 0.6)
+            fx.dust(x, y, n=12, color=pal.concrete, width=18)
+            fx.shake(0.12)
+        if "rajons" in r.events:
+            ctx.sound("bell", 0.6)
+            self._zone_banner()
+
+        # a present that landed somewhere other than a car: a small splat
+        hit_cars = "zigulis" in r.events
+        alive = {id(p) for p in r.presents}
+        for pid, p in presents.items():
+            if pid not in alive:
+                floor = r.floor_at(p.x)
+                if not (hit_cars and floor == YARD_Y):
+                    fx.burst(p.x, floor - 2, pal.plaster, n=5, speed=35, life=0.4, size=1, gravity=160)
+
+        # everything the rules announced with a position comes through popups
+        for px, py, txt, age in r.popups:
+            if age != 0.0:
+                continue
+            if txt == f"+{core.SEED_PTS}":                     # a seed eaten
+                n = fx.combo(window=1.2)
+                ctx.sound("pop", 0.45)
+                ctx.combo_sound(n, 0.5)
+                fx.burst(px, py + 8, pal.amber, n=6, speed=45, life=0.4, size=1, gravity=60)
+                fx.ring(px, py + 8, 2, 9, pal.plaster, 0.22)
+                fx.pop(txt, px, py, pal.plaster)
+                if n >= 3:
+                    fx.pop(f"X{n}", px + 12, py - 8, pal.amber, scale=1.0 + min(n, 8) * 0.08, life=0.7)
+                fx.bump("score")
+            elif txt == f"+{core.CAR_PTS}":                    # bullseye on a clean Zhiguli
+                ctx.sound("fanfare", 0.6)
+                ctx.sound("splash", 0.5)
+                fx.good(px, YARD_Y - 10, None, pal.amber)
+                fx.burst(px, YARD_Y - 12, pal.plaster, n=14, speed=60, life=0.6, gravity=200)
+                fx.shake(0.15)
+                fx.pop(txt, px, py, pal.amber, scale=1.6, life=1.1)
+            elif txt == "LAIME":                                # the chimney sweep's luck
+                ctx.sound("chime", 0.7)
+                ctx.sound("power", 0.4)
+                fx.sparks(x, y, pal.amber, 12, 90)
+                fx.ring(x, y, 3, 22, pal.amber, 0.4)
+                fx.burst(x, y, pal.plaster, n=8, speed=40, life=0.7, size=1, gravity=-20)
+                fx.pop(ctx.t("pop.LAIME"), px, py, pal.amber, scale=1.3)
+                fx.bump("score")
+            elif txt == "USANKA":                               # luck spent: only the hat goes
+                ctx.sound("hurt", 0.7)
+                ctx.sound("miss", 0.5)
+                fx.hitstop(0.06)
+                fx.shake(0.3)
+                fx.flash(pal.plaster, 0.1, 80)
+                fx.burst(x, y, pal.plaster, n=10, speed=70, life=0.8, size=1, gravity=60,
+                         fade_to=pal.concrete)
+                fx.pop(ctx.t("pop.USANKA"), px, py, pal.carmine, rise=-10)
+            else:
+                fx.pop(txt if txt.startswith("+") else ctx.t("pop." + txt), px, py, pal.plaster)
+
+        if "bliks" in r.events:                      # the round is over: a real hit
+            ctx.sound("lose", 1.0)
+            ctx.sound("hurt", 0.8)
+            fx.break_combo()
+            fx.bad(x, y)
+            fx.shake(0.25)
+            fx.hitstop(0.12)
+            fx.burst(x, y, pal.plaster, n=16, speed=90, life=1.0, size=1, gravity=50,
+                     fade_to=pal.concrete)
+            if r.crash_by in ("kaija", "kakis"):
+                fx.sparks(x + 6, y - 2, pal.white, 8)
+        if r.state != "play" and not self.landed and r.y >= r.floor_at(PIGEON_X) - 4.5:
+            self.landed = True
+            ctx.sound("thud", 0.7)
+            fx.dust(x, r.y + 4, n=10, width=16)
+            fx.shake(0.15)
+
+        # gliding: faint wind streaks run past the spread wings
+        self.wind_t -= dt
+        if r.gliding and r.state == "play" and self.wind_t <= 0:
+            self.wind_t = 0.06
+            k = fx.rng
+            self.wind.append([x + 10 + k.random() * 30, y - 10 + k.random() * 20, 6 + k.random() * 8, 0.0])
+        for w in self.wind:
+            w[0] -= (r.speed * 2.2) * dt
+            w[3] += dt
+        self.wind = [w for w in self.wind if w[3] < 0.35]
+        # luck shines a little while it lasts
+        self.sparkle_t -= dt
+        if r.luck and r.state == "play" and self.sparkle_t <= 0:
+            self.sparkle_t = 0.18
+            k = fx.rng
+            fx.burst(x + (k.random() - 0.5) * 22, y + (k.random() - 0.5) * 16, pal.amber, n=1,
+                     speed=8, life=0.45, size=1, gravity=-15)
+
+    def _zone_banner(self):
+        r, ctx, fx, pal = self.r, self.ctx, self.ctx.fx, self.ctx.pal
+        fx.banner(ctx.t("zone." + r.zone), pal.amber, scale=2.0, life=2.5, y=36)
+        if r.zone_index > 0:
+            fx.pop(ctx.t("zone.rooster"), W // 2, 62, pal.plaster, life=2.5, rise=4)
+
     # ------------------------------------------------------------------- draw
     def draw(self, g):
         r, pal, lo, ctx = self.r, g.pal, g.lo, self.ctx
         img = ctx.image
-        if self.shake_t > 0:
-            k = int(self.shake_t * 16)
-            g.shake((k % 3) - 1, ((k * 7) % 3) - 1)
-
         self._backdrop(g)
 
         # the golden rooster: always ahead, never reached
@@ -132,11 +242,12 @@ class JumtaBalodis(Game):
         for p in r.presents:
             g.sprite(img("davana.png"), p.x, p.y, h=5)
 
-        self._pigeon(g)
+        streak = pal.lite(pal.plaster, 0.5)
+        for wx, wy, ln, age in self.wind:
+            if int(age * 30) % 3 != 2:
+                pygame.draw.line(lo, streak, (int(wx), int(wy)), (int(wx + ln), int(wy)))
 
-        for x, y, txt, age in r.popups:
-            s = txt if txt.startswith("+") else ctx.t("pop." + txt)
-            g.text(s, int(x), int(y - age * 14), pal.plaster, align="center", shadow=pal.balsam)
+        self._pigeon(g)
 
         self._hud(g)
 
@@ -244,7 +355,8 @@ class JumtaBalodis(Game):
 
     def _hud(self, g):
         r, pal, ctx = self.r, g.pal, self.ctx
-        g.text(ctx.t("hud.score", n=r.score), 4, 3, pal.plaster, shadow=pal.balsam)
+        g.text(ctx.t("hud.score", n=r.score), 4, 3, pal.plaster, shadow=pal.balsam,
+               scale=ctx.fx.bump_scale("score"))
         rec = ctx.record
         if rec:
             g.text(ctx.t("hud.record", n=max(rec, r.score)), W - 4, 3, pal.amber, align="right", shadow=pal.balsam)
@@ -262,10 +374,6 @@ class JumtaBalodis(Game):
             if int(r.t * 2.5) % 2 == 0:
                 g.text(ctx.t("start.flap"), W // 2, 120, pal.amber, scale=2, align="center", shadow=pal.balsam)
             g.text(ctx.t("start.glide"), W // 2, 148, pal.plaster, align="center", shadow=pal.balsam)
-        if r.started and self.banner_t < 2.5 and r.state == "play":
-            g.text(ctx.t("zone." + r.zone), W // 2, 36, pal.amber, scale=2, align="center", shadow=pal.balsam, layer="hd")
-            if r.zone_index > 0:
-                g.text(ctx.t("zone.rooster"), W // 2, 62, pal.plaster, align="center", shadow=pal.balsam, layer="hd")
         if r.state != "play":
             why = r.crash_by or "jumts"
             if why == "jumts" and r.zone == "tilts":
