@@ -15,7 +15,9 @@ All numbers are starting values to be tuned on a real body.
 """
 import random
 
-POSTS = 8                # commands in a full round
+POSTS = 8                # commands in one watch. Watch follows watch until the stars are gone
+WATCH_HARDER = 0.35      # every watch after the first: this much further along "easiest to hardest"
+REACH_MIN = 1.3          # however far along, never less than this to take a pose
 STARS = 3                # lives: the three stars the monument holds up
 READY = 2.2              # seconds before the first command
 REST = 1.6               # seconds of BRĪVI between two commands
@@ -90,7 +92,8 @@ class Round:
         self.held = 0              # holds completed
         self.stone = 0             # of them, stood like stone
         self.done = False
-        self.won = False
+        self.won = False           # changed the guard at least once
+        self.watch = 0             # watches stood to the end
 
         self.reach_left = 0.0
         self.hold_left = 0.0
@@ -130,10 +133,10 @@ class Round:
     def _frac(self):
         """0 at the easiest, 1 at the hardest: later posts are harder, and the
         engine's dial moves the whole round toward what this player manages."""
-        f = (self.post - 1) / max(1, POSTS - 1)
-        if self.flow is None:
-            return f
-        return max(0.0, min(1.0, 0.6 * f + 0.6 * self.flow.level))
+        f = (self.post_in_watch - 1) / max(1, POSTS - 1)
+        if self.flow is not None:
+            f = max(0.0, min(1.0, 0.6 * f + 0.6 * self.flow.level))
+        return min(3.0, f + WATCH_HARDER * self.watch)
 
     def _say(self, key, **fields):
         self.messages.append((key, fields))
@@ -149,15 +152,24 @@ class Round:
     def result(self):
         return {"score": self.score, "rank": rank_for(self.score),
                 "details": {"held": self.held, "stone": self.stone, "stars": self.stars,
-                            "streak": self.best_streak, "changed": self.won, "crowd": self.crowd_wins}}
+                            "streak": self.best_streak, "changed": self.won, "watches": self.watch, "crowd": self.crowd_wins}}
 
     # ---- phases -----------------------------------------------------------
+    @property
+    def post_in_watch(self):
+        return self.post - POSTS * self.watch
+
     def _call(self):
+        if self.post >= len(self.order):                 # a new watch: a new order of poses
+            more = self._order()
+            if more[0] == self.order[-1]:                # never the same pose twice running
+                more[0], more[1] = more[1], more[0]
+            self.order += more
         self.pose = self.order[self.post]
         self.post += 1
         self.phase, self.t = "CALL", 0.0
         lo, hi = REACH
-        self.reach_left = lo + (hi - lo) * self._frac()
+        self.reach_left = max(REACH_MIN, lo + (hi - lo) * self._frac())
         self.in_t = 0.0
         self.crowd = []
         self.sounds.append("call")
@@ -209,16 +221,18 @@ class Round:
             self._rest()
 
     def _rest(self):
-        if self.post >= POSTS and self.stars > 0:
-            self.phase, self.t = "END", 0.0
+        if self.post_in_watch >= POSTS and self.stars > 0:
+            # The guard changes: paid for the watch and for every star still up. Then the
+            # next watch begins, with longer holds and less time to take a pose. There is
+            # no last watch: the round ends when the third star falls.
             self.won = True
+            self.watch += 1
             bonus = CHANGE_POINTS + STAR_POINTS * self.stars
             self.score += bonus
             self._say("change")
             self._say("bonus", n=STAR_POINTS * self.stars)
             self.sounds.append("change")
-        else:
-            self.phase, self.t = "REST", 0.0
+        self.phase, self.t = "REST", 0.0
 
     def _finish_hold(self):
         self.held += 1
@@ -282,7 +296,7 @@ class Round:
             if self.settle <= 0:
                 self.motion_sum += motion
                 self.motion_n += 1
-                limit = MOVE_LIMIT * (WOBBLE if self.pose == "STARKIS" else 1.0)
+                limit = MOVE_LIMIT * (WOBBLE if self.pose == "STARKIS" else 1.0) * max(0.6, 1.0 - 0.08 * self.watch)     # a stricter sergeant every watch
                 self.move_t = self.move_t + dt if motion > limit else 0.0
             if self.out_t >= POSE_OUT:
                 self._lose("broke")
@@ -308,6 +322,7 @@ class Pair:
         rng = rng or random.Random(seed)
         a = Round(rng=rng)
         b = Round(rng=rng, order=a.order)
+        b.order = a.order          # one list: when a new watch adds poses, both guards get the same ones
         a.paced = b.paced = True
         self.rounds = [a, b]
         self.together = 0          # posts both guards held

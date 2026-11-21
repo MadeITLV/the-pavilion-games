@@ -152,7 +152,7 @@ def test_the_order_is_thrown_often_enough_to_finish():
     done = 0
     for seed in range(20):
         r = core.Rules(t, rng=random.Random(seed), tuning=dict(lives=999))
-        while r.state not in ("end", "done"):
+        while r.day == 1:                              # one market day
             r.update(1 / 60)
             for it in list(r.items):                   # a perfect customer cuts everything
                 if it.low and 100 < it.x < 220:
@@ -191,18 +191,21 @@ def test_rolling_goods_are_chopped_low_and_nothing_needs_a_foot():
     assert core.FLOOR_Y <= 152                            # a hand hanging by the thigh is at about 160: in reach
 
 
-def test_round_ends_on_time_with_the_same_score_for_the_same_seed():
-    def run(seed):
-        r = core.Rules(t, rng=random.Random(seed), tuning=dict(lives=999))
+def test_no_last_day_the_same_score_for_the_same_seed_and_only_the_crates_end_it():
+    def run(seed, lives):
+        r = core.Rules(t, rng=random.Random(seed), tuning=dict(lives=lives))
         n = 0
-        while r.state != "done" and n < 60 * 80:
+        while r.state != "done" and n < 60 * 150:
             r.update(1 / 60)
             if n % 20 == 0:
                 r.swing(40, 50, 280, 60)
             n += 1
         return r
-    a, b = run(5), run(5)
-    assert a.state == "done" and a.end_reason == "time"
+    a, b = run(5, 999), run(5, 999)
+    assert a.state == "play" and a.day == 3 and not a.sale        # two sales behind it, still open
+    assert a.difficulty() > 2.0                                   # and harder than on the first day
+    c = run(5, 3)
+    assert c.state == "done" and c.end_reason == "lives"
     assert a.score == b.score > 0 and a.detail() == b.detail()
     assert t(a.rank_key())
 
@@ -210,7 +213,7 @@ def test_round_ends_on_time_with_the_same_score_for_the_same_seed():
 def test_every_string_the_rules_can_ask_for_exists():
     keys = ["go", "sign", "pop.purr", "pop.clang", "pop.dropped", "combo.2", "bumba.ouch",
             "tante.start", "tante.fresh", "tante.dill", "tante.take", "tante.banana", "tante.stroke",
-            "tante.bumba", "tante.end_time", "tante.end_lives", "sale", "tante.sale",
+            "tante.bumba", "tante.end_time", "tante.end_lives", "sale", "tante.sale", "day", "tante.day",
             "hud.order", "hud.double", "pop.oops"]
     keys += ["dish." + name for name, _, _ in core.RECIPES] + [k for _, k in core.RANKS]
     for k in keys:

@@ -3,6 +3,7 @@
 go = "CĒRT!"
 sign = "PĀRTRAUKUMS"
 sale = "IZPĀRDOŠANA!"
+day = "JAUNA DIENA!"
 
 [hud]
 time = "LAIKS {s}"
@@ -28,6 +29,7 @@ bumba = "TĀ IR SVARU BUMBA!"
 bill = "NO JUMS {sum}!"
 order = "VAJAG: {dish}"
 sale = "SLĒDZAM! ŅEM VISU!"
+day = "ATVERAM! ŠODIEN VĒL VAIRĀK!"
 crowd = "PUBLIKAI BANĀNU!"
 end_time = "SANITĀRĀ STUNDA!"
 end_lives = "VISS UZ GRĪDAS!"

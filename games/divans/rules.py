@@ -91,6 +91,8 @@ class Round:
         self.phase = "READY"       # READY -> PLAY -> END, then self.done
         self.t = 0.0
         self.play = 0.0            # seconds of stairwell behind us
+        self.climb = 0.0           # of them, in this house
+        self.houses = 0            # sofas delivered: each next house is faster and tighter
         self.done = False
         self.won = False
         self.ends = [96.0, 96.0]   # y of the left and right end
@@ -117,7 +119,7 @@ class Round:
     # ---- numbers the picture needs -------------------------------------------
     @property
     def left(self):
-        return max(0.0, FLOORS * FLOOR_S - self.play)
+        return max(0.0, FLOORS * FLOOR_S - self.climb)
 
     @property
     def mult(self):
@@ -145,7 +147,7 @@ class Round:
         return self.flow.level if self.flow is not None else 0.4
 
     def speed(self):
-        return 34.0 + 20.0 * self._level()
+        return 34.0 + 20.0 * self._level() + min(90.0, 14.0 * self.houses)
 
     # ---- the stairwell ---------------------------------------------------------
     def _spawn(self):
@@ -154,12 +156,12 @@ class Round:
         kinds = ["LAMPA", "KASTES", "CAURULE", "RATI"]
         if not early:
             kinds += ["VELA", "RITENIS"]
-            if self.floor >= 2:
+            if self.floor >= 2 or self.houses:
                 kinds.append("DURVIS")
         last = self.things[-1].kind if self.things else ""
         kind = self.rng.choice([k for k in kinds if k != last] or kinds)
         side, w, (a, b) = THINGS[kind]
-        deep = 0.25 if early else min(1.0, 0.35 + 0.5 * lv + 0.08 * (self.floor - 1)) * self.rng.uniform(0.6, 1.0)
+        deep = 0.25 if early else min(1.0, 0.35 + 0.5 * lv + 0.08 * (self.floor - 1) + 0.15 * self.houses) * self.rng.uniform(0.6, 1.0)
         top = bottom = None
         if side == "c":
             top = a + (b - a) * deep
@@ -172,7 +174,7 @@ class Round:
         self.seen += 1
         # the next one: far enough that the sofa is clear of this one, closer as it gets harder
         span = self.rx - self.lx
-        gap = span * (1.55 - 0.45 * lv) + w
+        gap = span * max(1.0, 1.55 - 0.45 * lv - 0.08 * self.houses) + w
         if not early and self.rng.random() < 0.25 + 0.25 * lv:
             gap = w + span * self.rng.uniform(0.6, 0.9)       # a pair: both in reach at once, so the sofa tilts
         self.next_x = gap
@@ -233,14 +235,23 @@ class Round:
             self.events.append(("cat_back", *self.cat_xy(), {}))
         self.cat_rode = True
 
-    def _end(self, won):
-        self.phase, self.t, self.won = "END", 0.0, won
-        if won:
-            bonus = HOME_POINTS + CUSHION_POINTS * self.cushions
-            self.score += bonus
-            self.messages.append(("home", {"points": bonus, "cushions": self.cushions}))
-        else:
-            self.messages.append(("stuck", {"floor": self.floor}))
+    def _home(self):
+        """The sofa is in. The next one is already waiting downstairs in the next house,
+        and that stairwell is faster and tighter. Moving day ends when a sofa wedges."""
+        self.won = True
+        self.houses += 1
+        bonus = HOME_POINTS + CUSHION_POINTS * self.cushions
+        self.score += bonus
+        self.messages.append(("home", {"points": bonus, "cushions": self.cushions, "houses": self.houses}))
+        self.floor, self.climb = 1, 0.0
+        self.cat_rode = True
+        if not self.cat_on:
+            self.cat_on, self.cat = True, 0.0
+            self.events.append(("cat_back", *self.cat_xy(), {}))
+
+    def _end(self, won=False):
+        self.phase, self.t = "END", 0.0
+        self.messages.append(("stuck", {"floor": self.floor}))
 
     def cheer(self):
         """The people watching lend a hand: a cushion comes back, or points if none is missing."""
@@ -280,6 +291,7 @@ class Round:
             return
 
         self.play += dt
+        self.climb += dt
         move = self.speed() * dt
         self.next_x -= move
         if self.next_x <= 0 and self.left > 3.0:
@@ -313,7 +325,7 @@ class Round:
                 self.cat_on = self.cat_rode = False
                 self.events.append(("cat_off", x, y, {"side": -1 if self.cat < 0 else 1}))
 
-        if self.play >= self.floor * FLOOR_S and self.floor < FLOORS:
+        if self.climb >= self.floor * FLOOR_S and self.floor < FLOORS:
             self._landing()
         if self.left <= 0:
             self._landing_last()
@@ -323,12 +335,12 @@ class Round:
         self.score += gain
         if self.cat_rode:
             self.cat_floors += 1
-        self._end(True)
+        self._home()
 
     def result(self):
         half = self.score // 2
         return {"score": self.score, "by": [self.score - half, half], "rank": rank_for(self.score),
-                "details": {"floor": self.floor, "home": self.won, "clears": self.clears, "bumps": self.bumps,
+                "details": {"floor": self.floor, "home": self.won, "houses": self.houses, "clears": self.clears, "bumps": self.bumps,
                             "cushions": self.cushions, "cat_floors": self.cat_floors,
                             "best_streak": self.best_streak, "helped": self.helped}}
 

@@ -12,9 +12,10 @@ FLOOR_Y = 150            # where low goods roll: low, but where a hand held down
                          # Nothing in this game asks for feet: the camera may see no lower than the knees
 
 TUNING = dict(
-    round_seconds=60.0,
+    round_seconds=60.0,   # one market day. There is no last day: the round ends when the crates run out
+    max_difficulty=3.0,   # how many days the pace keeps climbing
     lives=5,
-    gentle_seconds=14.0,  # at the start a drop costs nothing: time to find the move
+    gentle_seconds=20.0,  # at the start a drop costs nothing: time to find the move
     gravity=225.0,
     cut_speed=2.0,        # hand speed (arm lengths per second) that cuts; keep equal to swing min_speed
     stroke_min=0.25,      # slower than this the hand is just resting
@@ -140,6 +141,7 @@ class Rules:
         self.order_wait = 0.0           # seconds until the next order is called
         self.last_order = ""
         self.sale = False               # the closing sale is on
+        self.day = 1                    # market days so far: each ends in a sale and the next is busier
         self.crate_back = 0.0           # > 0 while a returned crate is popping in
         self.cheer_cd = 3.0             # seconds until the crowd can earn the next banana
         self.sounds = []                # names to play; game.py drains this every tick
@@ -175,7 +177,8 @@ class Rules:
         self.events.append((what, x, y, info))
 
     def difficulty(self):
-        return min(1.0, self.elapsed / self.k["round_seconds"])
+        """0 at the start, 1 after the first day, and on up: every day is harder than the last."""
+        return min(self.k["max_difficulty"], self.elapsed / self.k["round_seconds"])
 
     # ------------------------------------------------------------ the people watching
     @property
@@ -232,7 +235,7 @@ class Rules:
         n = 1
         if d > 0.15 and self.rng.random() < 0.45 + 0.4 * d:
             n = 2
-        if d > 0.55 and self.rng.random() < 0.35:
+        if d > 0.55 and self.rng.random() < min(0.8, 0.35 * max(1.0, d)):
             n = 3
         bumba_done = False
         if self.sale:
@@ -241,7 +244,7 @@ class Rules:
         want_high = [k for k in self.wanted() if not GOODS[k].get("low") and k not in flying]
         want_low = [k for k in self.wanted() if GOODS[k].get("low")]
         for _ in range(n):
-            p_bumba = 0.0 if self.elapsed < self.k["first_bumba"] or self.sale else 0.10 + 0.14 * d
+            p_bumba = 0.0 if self.elapsed < self.k["first_bumba"] or self.sale else min(0.4, 0.10 + 0.14 * d)
             if not bumba_done and self.rng.random() < p_bumba:
                 self.throw("bumba")
                 bumba_done = True
@@ -257,7 +260,7 @@ class Rules:
         self.sfx("blip")
         self.event("throw", 60, 80)
         lo, hi = 1.7, 1.0
-        self.next_spawn = (lo + (hi - lo) * d) * self.rng.uniform(0.85, 1.15)
+        self.next_spawn = max(0.5, lo + (hi - lo) * d) * self.rng.uniform(0.85, 1.15)
         if self.players == 2:
             self.next_spawn *= self.k["two_gap"]
         self.next_spawn *= self.pace
@@ -373,6 +376,17 @@ class Rules:
         self.event("sale", 160, 60)
         self.next_spawn = 0.3
 
+    def next_day(self):
+        """The sale is over and the stall opens again, busier than yesterday."""
+        self.day += 1
+        self.stats["days"] = self.day
+        self.time_left = self.k["round_seconds"]
+        self.sale = False
+        self.show("day", 1.6)
+        self.say("tante.day", 2.4)
+        self.event("day", 160, 60)
+        self.next_spawn = 1.2
+
     def hit_bumba(self, it):
         self.items.remove(it)
         self.stats["bumbas"] += 1
@@ -428,9 +442,7 @@ class Rules:
         self.time_left -= dt
         self.since_cut += dt
         if self.time_left <= 0:
-            self.time_left = 0
-            self.finish("time")
-            return
+            self.next_day()
 
         if not self.sale and self.time_left <= self.k["sale_seconds"]:
             self.start_sale()

@@ -17,12 +17,12 @@ BODY = {  # what the detectors read in each pose
 }
 
 
-def run(r, seconds, pose=None, motion=0.0, cheer=False, until=None):
+def run(r, seconds, pose=None, motion=0.0, cheer=False, until=None, watches=1):
     said = []
     for _ in range(int(seconds / DT)):
         r.update(DT, BODY[r.pose] if pose is None else pose, motion, cheer)
         said += [k for k, _ in r.messages]
-        if r.done or (until and r.phase == until):
+        if r.done or r.watch >= watches or (until and r.phase == until):
             break
     return said
 
@@ -45,7 +45,8 @@ def test_the_order_starts_easy_never_repeats_and_squats_once_late():
 def test_a_guard_like_stone_changes_the_guard_with_all_stars():
     r = Round(1)
     said = run(r, 120)
-    assert r.done and r.won and r.stars == rules.STARS
+    assert r.won and r.watch == 1 and r.stars == rules.STARS
+    assert r.phase == "REST" and not r.done                # and the next watch is about to begin
     assert r.held == r.stone == rules.POSTS and said.count("stone") == rules.POSTS
     assert "change" in said and "bonus" in said
     assert r.score > 2500 and r.result()["rank"] == "r4"
@@ -121,7 +122,7 @@ def test_the_dial_makes_holds_longer_and_is_told_how_it_went():
 def test_tourists_come_during_holds_and_more_of_them_later():
     r = Round(2)
     seen = []
-    while not r.done:
+    while not r.done and r.watch < 1:
         r.update(DT, BODY[r.pose], 0.0)
         if r.phase == "HOLD" and r.hold_left < 0.1:
             seen.append(sum(c["on"] for c in r.crowd))
@@ -157,7 +158,7 @@ def pair_run(p, seconds, motion=(0.0, 0.0), poses=(None, None)):
     for _ in range(int(seconds / DT)):
         bodies = [(BODY[r.pose] if poses[i] is None else poses[i], motion[i]) for i, r in enumerate(p.rounds)]
         p.update(DT, bodies)
-        if p.done:
+        if all(r.done or r.watch >= 1 for r in p.rounds):      # one watch is enough for these checks
             break
 
 
@@ -178,7 +179,7 @@ def test_two_guards_who_both_hold_get_the_pair_bonus_and_finish_together():
     pair_run(p, 300)
     solo = Round(1)
     run(solo, 300)
-    assert p.done and all(r.won for r in p.rounds)
+    assert all(r.won and not r.done for r in p.rounds)
     assert p.together == rules.POSTS
     assert p.result()["by"][0] >= solo.score + rules.PAIR_POINTS * rules.POSTS - 200
 
@@ -187,6 +188,21 @@ def test_a_dismissed_guard_does_not_stop_the_other_one():
     p = rules.Pair(2)
     pair_run(p, 300, motion=(0.0, rules.MOVE_LIMIT * 3))
     a, b = p.rounds
-    assert p.done and a.won and not b.won and b.stars == 0
+    assert a.won and not a.done and b.done and not b.won and b.stars == 0
     assert a.post == rules.POSTS and p.together == 0
     assert p.result()["score"] == a.score + b.score
+
+
+def test_watch_follows_watch_each_harder_until_the_stars_are_gone():
+    r = Round(4)
+    holds, reaches = [], []
+    for w in range(3):
+        run(r, 200, watches=w + 1, until=None)
+        assert r.watch == w + 1 and not r.done
+        holds.append(r.hold_len)
+        reaches.append(r.reach_left)
+    assert holds == sorted(holds) and holds[-1] > holds[0] + 1.0       # longer holds every watch
+    assert reaches[-1] <= reaches[0] and reaches[-1] >= rules.REACH_MIN
+    assert len(r.order) == 3 * rules.POSTS and all(a != b for a, b in zip(r.order, r.order[1:]))
+    said = run(r, 60, pose={"squat": 0.0, "hands_up": 0.0}, motion=3.0, watches=99)     # only moving ends it
+    assert r.done and r.stars == 0

@@ -143,7 +143,8 @@ class Mikrins(Game):
                 fx.banner(t("say.green"), pal.verdigris, 2.0, 1.6, y=40)
                 self.ctx.sound("power", 0.8)
             elif key == "last_stop":
-                self.note = (t("say.last_stop", points=f["points"]), 9.0, pal.amber)
+                self.note = (t("say.last_stop", points=f["points"]), 3.0, pal.amber)
+                self.ctx.music(hurry=False)                    # and off again: the next run
                 fx.confetti()
                 self.ctx.sound("fanfare")
             elif key == "wreck":

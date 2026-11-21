@@ -14,8 +14,9 @@ It stops for nobody: people at the kerb jump in if you pass close enough.
   * Potholes shake a passenger out. Cars and trams cost a hubcap. There are three;
     with none left the next crash ends the shift.
   * Squeezing past a car by a hair pays a little.
-  * After a minute comes the last stop: every passenger delivered pays, and so does
-    every hubcap still on.
+  * Every minute comes the last stop: every passenger delivered pays, and so does
+    every hubcap still on. Then the next run starts at once, faster than the one before.
+    There is no last run: the shift goes on until the minibus is wrecked.
 
 The street is measured across from -1 (left kerb) to 1 (right kerb), and ahead in z:
 0 is the minibus, things come in at SPAWN_Z and z falls as the street goes by.
@@ -25,7 +26,8 @@ The street is measured across from -1 (left kerb) to 1 (right kerb), and ahead i
 import random
 
 READY, END_CARD = 3.0, 4.0
-SHIFT = 60.0                       # seconds of driving
+SHIFT = 60.0                       # seconds from one last stop to the next: a run of the route
+RUN_FASTER = 0.45                  # every run is this much faster than the first
 SPAWN_Z = 3.2
 BUS_HALF = 0.15                    # half the minibus's width, as drawn and as the driver should think
 BUS_HIT = 0.115                    # half the width that really crashes: a scrape is forgiven
@@ -53,7 +55,7 @@ THINGS = {
 LANES = (-0.55, -0.12, 0.30, 0.72)  # where traffic drives: the rails, two lanes, the kerb lane
 RAILS = LANES[0]                   # where the tram runs
 CLEAR_Z = 1.3                      # traffic this close together ahead never takes more than two lanes
-RANKS = [(0, "r0"), (200, "r1"), (500, "r2"), (800, "r3"), (1050, "r4")]
+RANKS = [(0, "r0"), (300, "r1"), (900, "r2"), (1800, "r3"), (3000, "r4")]
 
 
 def rank_for(score):
@@ -90,7 +92,9 @@ class Round:
         self.drive = 0.0           # seconds driven
         self.dist = 0.0            # street gone by, for the picture
         self.done = False
-        self.won = False
+        self.won = False           # finished at least one run of the route
+        self.runs = 0              # last stops reached
+        self.delivered = 0
         self.x = 0.0               # the minibus across the street
         self.steer = 0.0
         self.stun = 0.0
@@ -119,7 +123,8 @@ class Round:
     # ---- numbers the picture needs -------------------------------------------
     @property
     def left(self):
-        return max(0.0, SHIFT - self.drive)
+        """Seconds to the next last stop."""
+        return max(0.0, SHIFT * (self.runs + 1) - self.drive)
 
     @property
     def cheer_ready(self):
@@ -129,8 +134,9 @@ class Round:
         return self.flow.level if self.flow is not None else 0.4
 
     def speed(self):
-        """Street lengths per second. It picks up through the shift."""
-        return (0.82 + 0.45 * self._level()) * (1.0 + 0.3 * min(1.0, self.drive / SHIFT))
+        """Street lengths per second. It picks up through the first run, and more with every run after."""
+        runs = self.drive / SHIFT
+        return (0.82 + 0.45 * self._level()) * (1.0 + 0.3 * min(1.0, runs) + RUN_FASTER * max(0.0, min(5.0, runs - 1.0)))
 
     # ---- what comes down the street ----------------------------------------------
     def _in_the_way(self, people_z, th, th_z, side=1):
@@ -172,7 +178,7 @@ class Round:
             self.things.append(th)
         else:
             self.things.append(Thing("TRAMVAJS", RAILS, SPAWN_Z))
-        self.next_in = self.rng.uniform(1.0, 1.7) * (1.25 - 0.55 * lv)
+        self.next_in = self.rng.uniform(1.0, 1.7) * (1.25 - 0.55 * lv) * max(0.4, 1.0 - 0.15 * self.runs)     # busier every run
 
     def _people(self):
         far = self.drive >= FAR_FROM and self.last_side > 0 and self.streak >= 2 and self.rng.random() < 0.4 + 0.25 * self._level()
@@ -210,7 +216,7 @@ class Round:
             self.events.append(("crash", th.x, {"kind": th.kind, "free": False, "hubcaps": self.hubcaps}))
         else:
             self.events.append(("wreck", th.x, {"kind": th.kind}))
-            self._end(False)
+            self._end()
 
     def _pass(self, th):
         """th has gone by behind us."""
@@ -236,14 +242,21 @@ class Round:
             self.score += NEAR
             self.events.append(("near", th.x, {"points": NEAR}))
 
-    def _end(self, won):
-        self.phase, self.t, self.won = "END", 0.0, won
-        if won:
-            bonus = DELIVER * self.aboard + HUBCAP_POINTS * self.hubcaps
-            self.score += bonus
-            self.messages.append(("last_stop", {"points": bonus, "aboard": self.aboard, "hubcaps": self.hubcaps}))
-        else:
-            self.messages.append(("wreck", {"aboard": self.aboard}))
+    def _last_stop(self):
+        """The end of the route: everybody out, paid, and straight off on the next run, faster.
+        The shift has no end of its own. It ends when the minibus does."""
+        bonus = DELIVER * self.aboard + HUBCAP_POINTS * self.hubcaps
+        self.score += bonus
+        self.delivered += self.aboard
+        self.runs += 1
+        self.won = True
+        self.messages.append(("last_stop", {"points": bonus, "aboard": self.aboard, "hubcaps": self.hubcaps,
+                                            "runs": self.runs}))
+        self.aboard = 0
+
+    def _end(self):
+        self.phase, self.t = "END", 0.0
+        self.messages.append(("wreck", {"aboard": self.aboard}))
 
     def cheer(self):
         """The people watching call a green wave: the traffic ahead turns off for a while."""
@@ -316,11 +329,11 @@ class Round:
                 self._pass(th)
         self.things = [th for th in self.things if th.tail > -0.6]
         if self.left <= 0:
-            self._end(True)
+            self._last_stop()
 
     def result(self):
         return {"score": self.score, "rank": rank_for(self.score),
-                "details": {"carried": self.carried, "delivered": self.aboard if self.won else 0,
+                "details": {"carried": self.carried, "delivered": self.delivered, "runs": self.runs,
                             "far": self.far,
                             "missed": self.missed, "crashes": self.crashes, "potholes": self.bumps,
                             "hubcaps": self.hubcaps, "best_streak": self.best_streak, "last_stop": self.won,

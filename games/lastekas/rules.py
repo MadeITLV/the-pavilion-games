@@ -25,7 +25,9 @@ FLOOR = 168              # y of the pavement
 SPAN = {1: (96, 224), 2: (48, 272)}     # icicles hang between these x, by number of players
 
 READY = 2.5              # seconds before the first icicle
-ROUND = 60.0             # seconds of play
+ROUND = 60.0             # seconds of one winter. Winters follow each other until the hats run out
+WINTER_HARDER = 0.12     # every winter after the first adds this much to the level
+TOP_LEVEL = 1.8          # and this is as hard as it gets
 THAW = 10.0              # the last seconds: the thaw
 END_CARD = 3.5
 LIVES = 3
@@ -53,7 +55,7 @@ STREAK_N, MAX_MULT = 5, 3        # every 5 in a row with no hit: x2, then x3
 
 SNOW_FIRST = 11.0        # the caretaker starts after this
 SNOW_EVERY = (11.0, 15.0)
-SNOW_W = 70              # width of the heap
+SNOW_W = 46              # width of the heap: one step or a good lean gets a head out from under it
 SNOW_WARN = 1.8          # seconds the shadow shows before the snow lands
 SNOW_LIE = 1.2           # seconds the heap lies on the pavement
 
@@ -126,7 +128,8 @@ class Round:
         self.t = 0.0
         self.left = ROUND
         self.done = False
-        self.won = False           # at least one player saw the spring
+        self.won = False           # at least one player saw a spring
+        self.winter = 0            # winters got through
         self.thaw = False
 
         self.scores = [0] * players
@@ -157,8 +160,10 @@ class Round:
 
     def _level(self):
         if self.flow is not None:
-            return max(0.0, min(1.0, self.flow.level))
-        return min(1.0, 0.1 + 0.7 * self.t / ROUND)
+            base = max(0.0, min(1.0, self.flow.level))
+        else:
+            base = min(1.0, 0.1 + 0.7 * self.t / ROUND)
+        return min(TOP_LEVEL, base + WINTER_HARDER * self.winter)
 
     def mult(self, i):
         m = min(MAX_MULT, 1 + self.streak[i] // STREAK_N)
@@ -219,20 +224,26 @@ class Round:
             if not any(self.alive(k) for k in range(self.n)):
                 self._end(False)
 
-    def _end(self, won):
+    def _spring(self):
+        """A winter is over: every hat still on pays, and the next winter starts, harder.
+        There is no last winter. The round ends when the hats do."""
+        self.won = True
+        self.winter += 1
+        self.thaw = False
+        for i in range(self.n):
+            if self.alive(i):
+                bonus = LIFE_POINTS * self.lives[i]
+                self.scores[i] += bonus
+                self.messages.append(("bonus", {"player": i, "n": bonus}))
+        self.messages.append(("spring", {"winter": self.winter}))
+        for c in self.icicles:
+            c.gone = True
+        self.next = 2.5                                   # a breath of spring before it starts again
+        self.next_snow = max(self.next_snow, 8.0)
+
+    def _end(self, won=False):
         self.phase, self.t = "END", 0.0
-        self.won = won
-        if won:
-            for i in range(self.n):
-                if self.alive(i):
-                    bonus = LIFE_POINTS * self.lives[i]
-                    self.scores[i] += bonus
-                    self.messages.append(("bonus", {"player": i, "n": bonus}))
-            self.messages.append(("spring", {}))
-            for c in self.icicles:
-                c.gone = True
-        else:
-            self.messages.append(("lost", {}))
+        self.messages.append(("lost", {}))
 
     def _icicle(self, c, dt, bodies, grow_s):
         live = [i for i in range(self.n) if self.alive(i) and bodies[i]]
@@ -324,7 +335,7 @@ class Round:
                 self.done = True
             return
 
-        self.left = max(0.0, ROUND - self.t)
+        self.left = max(0.0, ROUND * (self.winter + 1) - self.t)
         self.sun = max(0.0, self.sun - dt)
         self.cheer_cd = max(0.0, self.cheer_cd - dt)
         for i in range(self.n):
@@ -341,10 +352,10 @@ class Round:
         self.next -= dt
         if self.next <= 0 and self.left > 1.2:
             self._spawn(bodies)
-            gap = GAP[0] + (GAP[1] - GAP[0]) * level
+            gap = max(0.3, GAP[0] + (GAP[1] - GAP[0]) * level)
             self.next = gap * (THAW_GAP if self.thaw else 1.0) * self.rng.uniform(0.8, 1.2)
             self.next /= 1.0 + 0.5 * (self.n - 1)        # two players: half as many again
-        grow_s = (GROW[0] + (GROW[1] - GROW[0]) * level) * (0.6 if self.thaw else 1.0)
+        grow_s = max(0.9, GROW[0] + (GROW[1] - GROW[0]) * level) * (0.6 if self.thaw else 1.0)
         for c in self.icicles:
             self._icicle(c, dt, bodies, grow_s)
             if self.phase != "PLAY":
@@ -352,10 +363,10 @@ class Round:
         self.icicles = [c for c in self.icicles if not c.gone]
         self._snow(dt, bodies)
         if self.phase == "PLAY" and self.left <= 0:
-            self._end(True)
+            self._spring()
 
     def result(self):
         return {"score": self.score, "by": list(self.scores), "rank": rank_for(max(self.scores)),
                 "details": {"snapped": self.snaps, "smashed": self.smashes, "hits": self.hits,
                             "near": self.near, "buried": self.buried, "streak": self.best_streak,
-                            "spring": self.won, "hats": list(self.lives), "cheers": self.cheers}}
+                            "spring": self.won, "winters": self.winter, "hats": list(self.lives), "cheers": self.cheers}}

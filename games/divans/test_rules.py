@@ -97,10 +97,10 @@ def test_the_cat_slides_off_a_tilted_sofa_and_comes_back_at_the_landing():
     ev = run(r, 4.0, (120, 60))                   # right end high: the cat goes left
     assert not r.cat_on and ("cat_off" in [e[0] for e in ev]) and [e for e in ev if e[0] == "cat_off"][0][3]["side"] == -1
     score = r.score
-    r.play = rules.FLOOR_S - 0.05
+    r.climb = rules.FLOOR_S - 0.05
     run(r, 0.2)
     assert r.floor == 2 and r.cat_on and r.score == score + rules.FLOOR_POINTS      # no cat bonus for that floor
-    r.play = 2 * rules.FLOOR_S - 0.05
+    r.climb = 2 * rules.FLOOR_S - 0.05
     run(r, 0.2)
     assert r.floor == 3 and r.score == score + 2 * rules.FLOOR_POINTS + rules.CAT_POINTS
 
@@ -108,11 +108,15 @@ def test_the_cat_slides_off_a_tilted_sofa_and_comes_back_at_the_landing():
 def test_five_floors_bring_the_sofa_home():
     r = playing()
     run(r, rules.FLOORS * rules.FLOOR_S + 0.2)
-    assert r.phase == "END" and r.won and r.floor == rules.FLOORS
+    assert r.won and r.houses == 1
+    assert r.phase == "PLAY" and r.floor == 1 and r.left > rules.FLOORS * rules.FLOOR_S - 1     # the next house
     want = rules.FLOORS * (rules.FLOOR_POINTS + rules.CAT_POINTS) + rules.HOME_POINTS + 3 * rules.CUSHION_POINTS
     assert r.score == want, (r.score, want)
     res = r.result()
     assert sum(res["by"]) == res["score"] and res["details"]["cat_floors"] == rules.FLOORS
+    v = r.speed()
+    run(r, rules.FLOORS * rules.FLOOR_S)
+    assert r.houses == 2 and r.speed() > v and not r.done      # and so on, faster every time
 
 
 def test_a_cheer_brings_a_cushion_back_then_waits():
@@ -143,7 +147,7 @@ def test_a_whole_round_is_the_same_twice_and_a_careful_carrier_gets_home():
     def carrier(seed):
         r = Round(seed, flow=Dial())
         log = []
-        while not r.done:
+        while not r.done and r.houses < 1:
             want = rules.carry(r)
             r.update(DT, want)
             log += [e[0] for e in r.events]
