@@ -7,12 +7,13 @@ import time
 import traceback
 import pygame
 
-from . import font
+from . import font, ui
 from .contract import Context, Player, Result
 from .crowd import Crowd
 from .flow import Flow, start_level
 from .frames import LO_W, LO_H
 from .inputs import PlayerInput
+from .juice import FX
 from .loader import discover, GameError
 from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, in_zone, join_pose
 from .palette import pal
@@ -65,6 +66,16 @@ T = {
     "error": "SPĒLES KĻŪDA",
     "back": "ATPAKAĻ",
     "wait": "MEKLĒJU SPĒLĒTĀJU...",
+    "join": "NOSTĀJIES LAUKUMĀ UN PACEL ABAS ROKAS!",
+    "raise": "PACEL ROKAS!",
+    "closer": "NĀC TUVĀK!",
+    "back_up": "PAKĀP ATPAKAĻ!",
+    "middle": "NĀC UZ VIDU!",
+    "hold_on": "TURI!",
+    "do_this": "DARI TĀ!",
+    "you": "TU",
+    "skip_in": "IZLAIŽU...",
+    "now_you": "TAGAD TU!",
 }
 for _k, _v in T.items():
     assert not font.unsupported(_v.replace("{name}", "").replace("{s}", "").replace("{n}", "")), _k
@@ -117,6 +128,7 @@ class App:
         self.window = pygame.display.set_mode(size, flags)
         ww, wh = self.window.get_size()
         self.g = G(max(1, min(ww // LO_W, wh // LO_H)))
+        self.g.crt = getattr(args, "crt", "soft")
         self.sound = Sound(enabled=not args.mute, music=not getattr(args, "no_music", False))
         self.store = Store(args.data)
         every, self.errors = discover(args.games)
@@ -154,6 +166,7 @@ class App:
         self.practiced = set()
         self.game = None
         self.fx = None
+        self.ufx = FX(random.Random())          # bursts and confetti on the shell screens
         self.spec = None
         self.inp = None
         self.dwell = None
@@ -243,6 +256,9 @@ class App:
         self.frames = frames
         self.g.begin()
         getattr(self, "do_" + self.state)(dt)
+        if self.state not in ("play",):
+            self.ufx.update(dt)
+            self.ufx.draw(self.g)
         if self.ghosts == "always" or (self.ghosts == "menu" and self.state not in ("play", "practice")):
             self.draw_ghosts()
         if self.state not in ("play", "practice", "attract", "wait"):
@@ -278,6 +294,8 @@ class App:
         m = self.lock.measures
         matches = self.store.match(m, self.lock.color)
         self.sound.play("coin")
+        self.ufx.burst(LO_W / 2, 80, pal.amber, 24, 110)
+        self.ufx.ring(LO_W / 2, 80, 6, 70, pal.amber, 0.5, 2)
         if not matches:
             self.player = Player(T["guest"], 0, None, True, None)
             self.go("hello", name=None)
@@ -336,24 +354,25 @@ class App:
         for t in d.tiles:
             lit = d.hover == t.id
             if t.kind == "button":
-                pygame.draw.rect(g.lo, pal.amber if lit else pal.tram, t.rect)
-                pygame.draw.rect(g.lo, pal.balsam, t.rect, 1)
-                g.text(t.label, t.rect.centerx, t.rect.centery - 6 * t.scale + 1,
-                       pal.balsam if lit else pal.plaster, scale=t.scale, align="center")
-            if lit and d.progress > 0:
-                w = int(t.rect.w * min(1.0, d.progress))
-                pygame.draw.rect(g.lo, pal.carmine, (t.rect.x, t.rect.bottom - 3, w, 3))
+                r = t.rect.inflate(4, 2) if lit else t.rect
+                pygame.draw.rect(g.lo, pal.dark(pal.tram, 0.45), r.move(0, 2))       # its depth
+                pygame.draw.rect(g.lo, pal.lite(pal.tram, 0.2) if lit else pal.tram, r)
+                if lit:                                   # fills with amber as the hand rests
+                    w = int(r.w * min(1.0, d.progress))
+                    pygame.draw.rect(g.lo, pal.amber, (r.x, r.y, w, r.h))
+                pygame.draw.line(g.lo, pal.lite(pal.tram, 0.35), r.topleft, (r.right - 1, r.top))
+                pygame.draw.rect(g.lo, pal.amber if lit else pal.balsam, r.inflate(2, 2), 1)
+                g.text(t.label, r.centerx, r.centery - 6 * t.scale + 1,
+                       pal.balsam if lit and d.progress > 0.5 else pal.plaster, scale=t.scale,
+                       align="center")
 
     def draw_pointer(self):
         p = self.ptr_inp.pointer()
         if not p.tracked:
             return
-        g = self.g
-        k = g.scale
-        x, y = round(p.x * k), round(p.y * k)
-        pygame.draw.circle(g.hd, pal.balsam, (x, y), 3 * k)
-        pygame.draw.circle(g.hd, pal.amber, (x, y), 2 * k)
-        pygame.draw.circle(g.hd, pal.plaster, (x - k // 2, y - k // 2), max(1, k // 2))
+        d = self.dwell
+        prog = d.progress if d is not None and d.hover is not None else 0.0
+        ui.cursor(self.g, p.x, p.y, prog, self.now)
 
     def backdrop(self, title=None):
         g = self.g
@@ -379,28 +398,123 @@ class App:
             g.text(spec.format_score(r["score"]), x + 150, y + i * 12, c, align="right")
 
     # ---- attract and joining ---------------------------------------------
+    CAROUSEL_STEP = 4.0             # seconds each game stays in front on the attract screen
+
+    def demo(self, kind, slot=0, phase=0.0):
+        """A looping move demonstration, kept between frames and stepped once a frame."""
+        store = self.__dict__.setdefault("_demos", {})
+        key = (kind, slot)
+        d = store.get(key)
+        if d is None:
+            d = store[key] = ui.Demo(kind, phase)
+            d.stepped = self.now
+        if d.stepped != self.now:
+            d.step(max(0.0, min(0.1, self.now - d.stepped)))
+            d.stepped = self.now
+        return d
+
+    def move_kind(self, spec, action):
+        a = (spec.controls.get("actions") or {}).get(action) or {}
+        return a.get("move")
+
+    def draw_carousel(self):
+        """The games slide past one by one, the one in front big, with its record."""
+        g, n = self.g, len(self.specs)
+        f = self.state_t / self.CAROUSEL_STEP
+        whole, frac = int(f), f - int(f)
+        slide = 0.75                                   # last part of each step is the slide
+        ease = 0.0 if frac < slide else (frac - slide) / (1 - slide)
+        ease = ease * ease * (3 - 2 * ease)
+        pos = whole + ease
+        front = self.specs[round(pos) % n]
+        items = []
+        for i, spec in enumerate(self.specs):
+            o = (i - pos + n / 2) % n - n / 2
+            if abs(o) > 1.3:
+                continue
+            k = max(0.62, 1.0 - 0.38 * min(1.0, abs(o)))
+            w, h = round(60 * k), round(80 * k)
+            x = LO_W / 2 + o * 62
+            items.append((abs(o), spec, pygame.Rect(round(x - w / 2), 30 + (80 - h) // 2, w, h)))
+        for _, spec, rect in sorted(items, key=lambda it: -it[0]):
+            self.draw_cover(spec, rect, lit=spec is front)
+        g.text(front.title, LO_W / 2, 114, pal.plaster, align="center", shadow=pal.balsam)
+        rows = self.store.board(front.id, front.rules, "1p", 1)
+        if rows:
+            line = T["record"].format(s=f"{rows[0]['name']} {front.format_score(rows[0]['score'])}")
+            g.text(line, LO_W / 2, 126, pal.amber, align="center", shadow=pal.balsam)
+        return front
+
+    def enter_attract(self):
+        self.sound.music("menu")
+
     def do_attract(self, dt):
         g = self.g
         self.backdrop(T["arcade"])
+        front = None
         if not self.specs:
             g.text(T["no_games"], LO_W / 2, 80, pal.carmine, align="center")
         else:
-            spec = self.specs[int(self.state_t / 5) % len(self.specs)]
-            self.draw_cover(spec, pygame.Rect(22, 34, 72, 96))
-            g.text(spec.title, 106, 36, pal.plaster)
-            g.text(T["records"], 106, 50, pal.amber)
-            self.board_lines(spec, 106, 64)
+            front = self.draw_carousel()
+        # how to join, shown by a figure doing it; and the front game's first move
+        ui.draw_figure(g.lo, self.demo("hands_up").body(), 34, 160, 62, pal.verdigris,
+                       outline=pal.balsam, hands=pal.plaster)
+        if int(self.state_t * 1.5) % 4:
+            ui.callout(g, 34, 94, T["raise"])
+        if front is not None and front.practice:
+            kind = self.move_kind(front, front.practice[0])
+            if kind in ui.SCRIPTS:
+                ui.draw_figure(g.lo, self.demo(kind, slot=1).body(), LO_W - 34, 160, 62, pal.amber,
+                               outline=pal.balsam, hands=pal.plaster)
+        pygame.draw.rect(g.lo, pal.balsam, (0, LO_H - 14, LO_W, 14))
         if self.lock.state == ENROLLING:
             self.draw_bar(T["hold"], self.lock.progress)
         elif int(self.state_t * 2) % 3:
-            g.text(T["join1"], LO_W / 2, 140, pal.plaster, align="center", shadow=pal.balsam)
-            g.text(T["join2"], LO_W / 2, 152, pal.plaster, align="center", shadow=pal.balsam)
+            g.text(T["join"], LO_W / 2, LO_H - 12, pal.amber, align="center")
+        self.draw_callouts()
 
     def draw_bar(self, label, frac):
         g = self.g
-        g.text(label, LO_W / 2, 138, pal.amber, align="center", shadow=pal.balsam)
-        pygame.draw.rect(g.lo, pal.balsam, (80, 153, 160, 10))
-        pygame.draw.rect(g.lo, pal.amber, (82, 155, int(156 * max(0.0, min(1.0, frac))), 6))
+        g.text(label, LO_W / 2 - 40, LO_H - 12, pal.amber, align="center")
+        pygame.draw.rect(g.lo, pal.dark(pal.daugava, 0.3), (LO_W / 2 + 28, LO_H - 11, 84, 8))
+        pygame.draw.rect(g.lo, pal.amber, (LO_W / 2 + 30, LO_H - 9, int(80 * max(0.0, min(1.0, frac))), 4))
+
+    def draw_callouts(self):
+        """A word over each person in view on how to join: come closer, to the
+        middle, raise your hands, hold on. Follows their see-through figure."""
+        bodies = self.last_bodies.bodies if self.last_bodies else []
+        if not bodies or self.lock.state in (ACTIVE, LOST):
+            return
+        g, k = self.g, self.g.scale
+        eased = self.__dict__.get("_ghost_ease", {})
+        from .lock import ZONE
+        for b in bodies[:4]:
+            if len(b.joints) < 4 or "nose" not in b.joints:
+                continue
+            s, p = self.ghost_points(b)
+            if b.track_id in eased and self.now - eased[b.track_id][0] < 0.2:
+                p = eased[b.track_id][1]
+            if "nose" not in p:
+                continue
+            hx, hy = p["nose"][0], p["nose"][1] - 0.16 * s
+            if self.lock.state == ENROLLING and b.track_id == self.lock.track_id:
+                ui.ring(g.hd, (round(hx * k), round((hy + 0.1 * s) * k)), round(0.3 * s * k),
+                        self.lock.progress, pal.verdigris, max(2, k), back=(*pal.balsam, 160))
+                ui.callout(g, hx, hy - 0.2 * s, T["hold_on"], back=pal.verdigris)
+                continue
+            if not b.has("l_hip", "r_hip"):
+                continue
+            x, _, z = b.hip
+            if z > ZONE["z_max"]:
+                word = T["closer"]
+            elif z < ZONE["z_min"]:
+                word = T["back_up"]
+            elif abs(x) > ZONE["half_width"]:
+                word = T["middle"]
+            else:
+                word = T["raise"]
+            if int((self.now + b.track_id * 0.37) * 1.5) % 5:
+                ui.callout(g, hx, hy, word)
 
     def do_wait(self, dt):
         self.backdrop(self.direct.title)
@@ -456,17 +570,18 @@ class App:
 
     # ---- menu --------------------------------------------------------------
     def enter_menu(self):
+        self.sound.music("menu")
         n = max(1, len(self.specs))
         w, h, gap = 48, 64, 5
         if n > 6:
             w, h, gap = 36, 48, 4
         total = n * w + (n - 1) * gap
         x0 = (LO_W - total) // 2
-        tiles = [Tile(("game", i), (x0 + i * (w + gap), 34, w, h), kind="cover")
+        tiles = [Tile(("game", i), (x0 + i * (w + gap), 30, w, h), kind="cover")
                  for i in range(len(self.specs))]
         if self.player and not self.player.guest:
-            tiles.append(Tile("forget", (40, 146, 110, 18), T["forget"]))
-        tiles.append(Tile("quit", (210, 146, 70, 18), T["quit"]))
+            tiles.append(Tile("forget", (4, 150, 92, 18), T["forget"]))
+        tiles.append(Tile("quit", (254, 150, 62, 18), T["quit"]))
         self.dwell = Dwell(tiles)
 
     def do_menu(self, dt):
@@ -476,21 +591,45 @@ class App:
             self.go("attract")
             return
         pick = self.dwell.update(dt, self.ptr_inp.pointer(), self.enter)
+        hov = self.dwell.hover
+        lifted = None
         for t in self.dwell.tiles:
             if t.kind == "cover":
-                self.draw_cover(self.specs[t.id[1]], t.rect, lit=self.dwell.hover == t.id)
+                if self.dwell.hover == t.id:
+                    lifted = t
+                else:
+                    self.draw_cover(self.specs[t.id[1]], t.rect)
+        if lifted is not None:                       # the one pointed at comes forward
+            r = lifted.rect.inflate(round(lifted.rect.w * 0.25), round(lifted.rect.h * 0.25))
+            r.top = max(24, lifted.rect.top - 4)
+            r.left = max(2, min(LO_W - 2 - r.w, r.left))
+            self.draw_cover(self.specs[lifted.id[1]], r, lit=True)
+            if self.dwell.progress > 0:
+                w = int((r.w + 4) * min(1.0, self.dwell.progress))
+                pygame.draw.rect(g.lo, pal.amber, (r.x - 2, r.bottom + 3, w, 3))
         self.draw_tiles()
-        hov = self.dwell.hover
         if isinstance(hov, tuple):
             spec = self.specs[hov[1]]
-            g.text(spec.title, LO_W / 2, 106, pal.plaster, align="center", shadow=pal.balsam)
+            sc = 2 if font.text_width(spec.title, 2) < LO_W - 8 else 1
+            g.text(spec.title, LO_W / 2, 100, pal.plaster, scale=sc, align="center", shadow=pal.balsam)
             rec = self.store.record(spec.id, spec.rules)
             line = T["record"].format(s=spec.format_score(rec)) if rec is not None else T["no_scores"]
-            g.text(line, LO_W / 2, 118, pal.amber, align="center")
+            g.text(line, LO_W / 2, 124, pal.amber, align="center")
             pb = self.store.personal_best(self.player.profile_id, spec.id, spec.rules)
             if pb is not None:
-                g.text(T["best"].format(s=spec.format_score(pb)), LO_W / 2, 130, pal.verdigris,
+                g.text(T["best"].format(s=spec.format_score(pb)), LO_W / 2, 134, pal.verdigris,
                        align="center")
+            # the moves this game asks for, done by small figures
+            kinds = []
+            for a in spec.practice:
+                kd = self.move_kind(spec, a)
+                if kd in ui.SCRIPTS and kd not in kinds:
+                    kinds.append(kd)
+            kinds = kinds[:4]
+            for i, kd in enumerate(kinds):
+                x = LO_W / 2 + (i - (len(kinds) - 1) / 2) * 34
+                ui.draw_figure(g.lo, self.demo(kd, slot=10 + i).body(), x, 171, 28, pal.verdigris,
+                               outline=pal.balsam, hands=pal.plaster)
         else:
             g.text(T["point"], LO_W / 2, 112, pal.concrete, align="center")
         if not self.specs:
@@ -582,32 +721,58 @@ class App:
     def do_practice(self, dt):
         g, spec = self.g, self.spec
         self.inp.tick(dt, self.frames)
-        self.backdrop(T["try"])
+        self.backdrop()
         i = self.sv["i"]
         name = spec.practice[i]
         prompt = spec.strings.get("practice." + name, name)
-        g.text(spec.title, LO_W / 2, 34, pal.concrete, align="center")
-        g.text(prompt, LO_W / 2, 70, pal.plaster, scale=2 if font.text_width(prompt, 2) < 300 else 1,
-               align="center", shadow=pal.balsam)
-        for k in range(len(spec.practice)):
-            c = pal.verdigris if k < i else pal.amber if k == i else pal.concrete
-            pygame.draw.rect(g.lo, c, (LO_W / 2 - len(spec.practice) * 7 + k * 14, 112, 10, 6))
+        kind = self.move_kind(spec, name)
         a = self.inp.actions[name]
-        if self.sv["done_t"] is None:
+        done = self.sv["done_t"] is not None
+        g.text(spec.title + " - " + T["try"], LO_W / 2, 4, pal.concrete, align="center")
+        sc = 2 if font.text_width(prompt, 2) < LO_W - 8 else 1
+        g.text(prompt, LO_W / 2, 18 if sc == 2 else 24, pal.amber if not done else pal.verdigris,
+               scale=sc, align="center", shadow=pal.balsam)
+        for k in range(len(spec.practice)):
+            c = pal.verdigris if k < i or (k == i and done) else pal.amber if k == i else pal.concrete
+            pygame.draw.rect(g.lo, c, (LO_W / 2 - len(spec.practice) * 7 + k * 14, 44, 10, 5))
+        # left: a figure showing the move; right: the player, as in a mirror
+        floor, tall = 154, 88
+        if kind in ui.SCRIPTS:
+            ui.draw_figure(g.lo, self.demo(kind, slot=20 + i).body(), 96, floor, tall, pal.verdigris,
+                           outline=pal.balsam, hands=pal.plaster)
+            g.text(T["do_this"], 96, floor + 4, pal.verdigris, align="center")
+        base = self.lock.base
+        me_x = 224 if kind in ui.SCRIPTS else LO_W / 2
+        if self.last_body is not None and base is not None and self.lock.state == ACTIVE:
+            col = pal.verdigris if done else pal.amber
+            ui.draw_figure(g.lo, self.last_body, me_x, floor, tall, col, ref_x=base.spot_x,
+                           ref_floor=base.ankle_y, ref_height=base.height, outline=pal.balsam,
+                           hands=pal.plaster)
+        g.text(T["you"], me_x, floor + 4, pal.amber, align="center")
+        if kind not in ("flap", "kick", "stand", "swing"):        # moves with a level worth showing
+            ui.meter(g, me_x + 44, 64, 6, 80, a.level, a.on_at)
+        if not done:
             if a.fired or a.down or self.enter:
                 self.sv["done_t"] = self.state_t
                 self.sound.play("hit")
-            elif self.state_t > 8.0:
+                self.ufx.good(me_x, 100, text=None)
+                self.ufx.ring(me_x, 100, 4, 50, pal.verdigris, 0.4, 2)
+            elif self.state_t > 12.0:
                 self.sv["done_t"] = self.state_t
+            elif self.state_t > 7.0:                       # not getting it: we move on soon
+                left = (12.0 - self.state_t) / 5.0
+                g.text(T["skip_in"], LO_W - 6, LO_H - 12, pal.concrete, align="right")
+                pygame.draw.rect(g.lo, pal.concrete, (LO_W - 62, LO_H - 3, round(56 * left), 2))
         else:
-            g.text(T["good"], LO_W / 2, 126, pal.verdigris, scale=2, align="center")
-            if self.state_t - self.sv["done_t"] > 0.6:
+            since = self.state_t - self.sv["done_t"]
+            pop = 2 if since > 0.08 else 3
+            g.text(T["good"], me_x, 52, pal.verdigris, scale=pop, align="center", shadow=pal.balsam)
+            if since > 0.9:
                 if i + 1 < len(spec.practice):
                     self.go("practice", i=i + 1, done_t=None)
                 else:
                     self.begin_round()
                 return
-        self.draw_puppet(LO_W - 44, 150, 0.55)
 
     def do_play(self, dt):
         g = self.g
@@ -660,43 +825,48 @@ class App:
         self.game = None
         new_record = old is None or int(res.score) > old
         self.sound.play("fanfare" if new_record else "coin")
+        if new_record:
+            self.ufx.confetti()
         self.go("result", res=res, rid=rid, new_record=new_record)
 
     # ---- result and name entry ---------------------------------------------
     def enter_result(self):
-        tiles = [Tile("again", (14, 150, 70, 20), T["again"])]
+        tiles = [Tile("again", (8, 146, 92, 24), T["again"])]
         if not self.direct:
-            tiles.append(Tile("other", (90, 150, 84, 20), T["other"]))
-        tiles.append(Tile("quit", (180, 150, 50, 20), T["quit"]))
+            tiles.append(Tile("other", (108, 146, 92, 24), T["other"]))
+        tiles.append(Tile("quit", (250, 146, 64, 24), T["quit"]))
         if self.player.guest and not self.direct:
-            tiles.append(Tile("name", (14, 124, 150, 20), T["enter_name"]))
+            tiles.append(Tile("name", (8, 118, 150, 20), T["enter_name"]))
         self.dwell = Dwell(tiles, delay=1.2)
 
     def do_result(self, dt):
         g, spec, res = self.g, self.spec, self.sv["res"]
         self.backdrop(T["result"])
-        g.text(spec.title, 14, 30, pal.concrete)
-        g.text(spec.format_score(int(res.score)), 14, 44, pal.plaster, scale=3, shadow=pal.balsam)
-        y = 84
+        g.text(spec.title, 10, 30, pal.concrete)
+        shown = spec.format_score(int(res.score))
+        sc = 3 if font.text_width(shown, 3) <= 172 else 2
+        g.text(shown, 10, 44 if sc == 3 else 48, pal.plaster, scale=sc, shadow=pal.balsam)
+        y = 82
         if res.title:
-            g.text(res.title, 14, y, pal.amber)
+            g.text(res.title, 10, y, pal.amber)
             y += 12
         place = self.store.place(self.sv["rid"])
         if not self.player.guest or place <= 10:
             if self.sv["new_record"] and int(self.state_t * 3) % 2:
-                g.text(T["new_record"], 14, y, pal.carmine, shadow=pal.plaster)
+                g.text(T["new_record"], 10, y, pal.carmine, shadow=pal.plaster)
             elif not self.sv["new_record"]:
-                g.text(T["place"].format(n=place), 14, y, pal.verdigris)
+                g.text(T["place"].format(n=place), 10, y, pal.verdigris)
         if self.player.guest and not self.direct:
-            g.text(T["name_hint"], 170, 130, pal.concrete)
-        g.text(T["records"], 196, 30, pal.amber)
-        rows = self.store.board(spec.id, spec.rules, "1p", 6)
+            g.text(T["name_hint"], 10, 106, pal.concrete)
+        pygame.draw.rect(g.lo, pal.dark(pal.daugava, 0.3), (186, 28, 132, 112))
+        g.text(T["records"], 252, 31, pal.amber, align="center")
+        rows = self.store.board(spec.id, spec.rules, "1p", 8)
         for i, r in enumerate(rows):
             c = pal.amber if r["id"] == self.sv["rid"] else pal.plaster
-            g.text(f"{i + 1}.{r['name']}", 196, 44 + i * 12, c)
+            g.text(f"{i + 1}.{r['name']}", 190, 44 + i * 12, c)
             g.text(spec.format_score(r["score"]), 314, 44 + i * 12, c, align="right")
         if not rows:
-            g.text(T["no_scores"], 196, 44, pal.concrete)
+            g.text(T["no_scores"], 252, 70, pal.concrete, align="center")
         pick = self.dwell.update(dt, self.ptr_inp.pointer(), False)
         self.draw_tiles()
         if pick == "again":

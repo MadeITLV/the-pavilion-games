@@ -75,6 +75,10 @@ class TirgusCirtiens(Game):
         g.text(ctx.t("hud.time", s=math.ceil(r.time_left)), 160, 4, tcol, align="center")
         if r.record:
             g.text(ctx.t("hud.record", sum=money(r.record)), 316, 4, pal.daugava, align="right")
+        if r.sale and r.state == "play" and int(self.clock * 5) % 2:
+            g.text(ctx.t("hud.double"), 160, 16, pal.carmine, scale=2, align="center")
+        if r.order and r.state == "play":
+            self.draw_order(g)
 
         # ---- goods in the air, then the counter in front of them
         for it in r.items:
@@ -119,6 +123,21 @@ class TirgusCirtiens(Game):
             g.hd.blit(veil, (0, 0))
         if r.state in ("end", "done"):
             self.draw_sign(g)
+
+    def draw_order(self, g):
+        """The customer's order: a card with what the dish needs. Pieces still
+        missing are faint, pieces already cut are solid."""
+        r, pal, o = self.rules, g.pal, self.rules.order
+        pieces = [(k, i < o["have"][k]) for k, n in o["need"].items() for i in range(n)]
+        w = max(g.text_width(self.ctx.t("hud.order")) + 6, len(pieces) * 18 + 22 + 6)
+        box = pygame.Rect(3, 20, w, 32)
+        pygame.draw.rect(g.lo, pal.balsam, box.inflate(2, 2))
+        pygame.draw.rect(g.lo, pal.plaster, box)
+        g.text(self.ctx.t("hud.order"), box.x + 3, box.y + 1, pal.carmine)
+        for i, (kind, got) in enumerate(pieces):
+            g.sprite(self.ctx.image(f"hd/{kind}.png"), box.x + 11 + i * 18, box.y + 22, h=15,
+                     alpha=255 if got else 80)
+        g.sprite(self.ctx.image(f"hd/{o['name']}.png"), box.right - 12, box.y + 22, h=16, alpha=80)
 
     def draw_sign(self, g):
         """The PĀRTRAUKUMS board slams down on its chains."""

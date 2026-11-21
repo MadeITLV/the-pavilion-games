@@ -13,7 +13,8 @@ FOOT_X = {"left": 135, "right": 185}   # painted foot marks on the floor
 
 TUNING = dict(
     round_seconds=60.0,
-    lives=3,
+    lives=5,
+    gentle_seconds=14.0,  # at the start a drop costs nothing: time to find the move
     gravity=225.0,
     cut_speed=2.0,        # hand speed (arm lengths per second) that cuts; keep equal to swing min_speed
     stroke_min=0.25,      # slower than this the hand is just resting
@@ -22,6 +23,11 @@ TUNING = dict(
     kick_reach=26,        # how far from a foot mark a kick still lands
     low_speed=92.0,       # rolling speed of floor goods
     first_bumba=8.0,      # no kettlebell before this many seconds
+    order_bias=0.45,      # chance that a thrown good is one the order still needs
+    order_pause=1.4,      # seconds between a finished order and the next one
+    sale_seconds=8.0,     # the closing sale: the last seconds of a full round
+    sale_gap=0.55,        # seconds between throws during the sale
+    sale_factor=2,        # prices are multiplied by this during the sale
 )
 
 # price in santīmi, radius in screen units, whether a drop costs a crate
@@ -40,7 +46,8 @@ GOODS = dict(
 HIGH = ["silke", "maize", "kaposts", "biete", "gurkis", "dilles"]
 HIGH_WEIGHTS = [5, 4, 4, 4, 4, 3]
 
-# dish: (ingredients, bonus in santīmi). Checked in this order after every cut.
+# dish: (ingredients, bonus in santīmi). One of them at a time is the customer's
+# order, shown on a card. Cutting what the card asks for fills it.
 RECIPES = [
     ("silke_kazoka", {"silke": 1, "biete": 1, "kartupelis": 1}, 150),
     ("skabeti_kaposti", {"kaposts": 2}, 80),
@@ -49,7 +56,7 @@ RECIPES = [
     ("arbuza_skeles", {"arbuzs": 1}, 50),
 ]
 MAX_DISHES = 5
-RANKS = [(0, "rank.0"), (500, "rank.1"), (1500, "rank.2"), (3000, "rank.3")]
+RANKS = [(0, "rank.0"), (700, "rank.1"), (2500, "rank.2"), (5000, "rank.3")]
 
 
 def money(n):
@@ -126,7 +133,11 @@ class Rules:
         self.items, self.pieces, self.popups = [], [], []
         self.dishes = []                # names, oldest first
         self.dish_pop = 0.0             # > 0 while the newest dish is popping in
-        self.pantry = {}
+        self.order = None               # dict(name, need, have, bonus) or None between orders
+        self.order_wait = 0.0           # seconds until the next order is called
+        self.last_order = ""
+        self.sale = False               # the closing sale is on
+        self.crate_back = 0.0           # > 0 while a returned crate is popping in
         self.sounds = []                # names to play; game.py drains this every tick
         self.banner, self.banner_t = "", 0.0
         self.bubble, self.bubble_t = "", 0.0
@@ -140,7 +151,7 @@ class Rules:
         self.end_reason = ""
         self.trail = []                 # recent fast hand positions: (x, y, age)
         self.banana_times = sorted([self.rng.uniform(16, 26), self.rng.uniform(38, 50)])
-        self.stats = dict(cut=0, dishes=0, bumbas=0, best_combo=0, strokes=0, dropped=0)
+        self.stats = dict(cut=0, dishes=0, bumbas=0, best_combo=0, strokes=0, dropped=0, sale_cut=0)
         self.say("tante.start", 2.2)
 
     # ------------------------------------------------------------ small helpers
@@ -155,6 +166,24 @@ class Rules:
 
     def difficulty(self):
         return min(1.0, self.elapsed / self.k["round_seconds"])
+
+    # ------------------------------------------------------------ orders
+    def take_order(self, name=None):
+        """The next customer wants a dish. name picks it, else any but the last one."""
+        if name is None:
+            name = self.rng.choice([n for n, _, _ in RECIPES if n != self.last_order])
+        need, bonus = next((dict(nd), b) for n, nd, b in RECIPES if n == name)
+        self.order = dict(name=name, need=need, have={k: 0 for k in need}, bonus=bonus)
+        self.last_order = name
+        self.say("tante.order", 2.2, dish=self.t("dish." + name).rstrip("!"))
+        self.sfx("blip")
+
+    def wanted(self):
+        """Kinds the order still lacks, each once per missing piece."""
+        if not self.order:
+            return []
+        o = self.order
+        return [k for k, n in o["need"].items() for _ in range(n - o["have"][k])]
 
     # ------------------------------------------------------------ throwing
     def throw(self, kind):
@@ -179,20 +208,30 @@ class Rules:
         if d > 0.55 and self.rng.random() < 0.35:
             n = 3
         bumba_done = False
+        if self.sale:
+            n = self.rng.choice((2, 2, 3))
+        flying = [i.kind for i in self.items]
+        want_high = [k for k in self.wanted() if not GOODS[k].get("low") and k not in flying]
+        want_low = [k for k in self.wanted() if GOODS[k].get("low")]
         for _ in range(n):
-            p_bumba = 0.0 if self.elapsed < self.k["first_bumba"] else 0.10 + 0.14 * d
+            p_bumba = 0.0 if self.elapsed < self.k["first_bumba"] or self.sale else 0.10 + 0.14 * d
             if not bumba_done and self.rng.random() < p_bumba:
                 self.throw("bumba")
                 bumba_done = True
+            elif want_high and self.rng.random() < self.k["order_bias"]:
+                self.throw(want_high.pop(self.rng.randrange(len(want_high))))
             else:
                 self.throw(self.rng.choices(HIGH, HIGH_WEIGHTS)[0])
-        if self.elapsed > 10 and not any(i.low for i in self.items) and self.rng.random() < 0.3:
-            self.roll(self.rng.choice(["arbuzs", "kartupelis", "kartupelis"]))
+        soon = self.elapsed > (4 if want_low else 10)
+        if soon and not any(i.low for i in self.items) and self.rng.random() < (0.55 if want_low else 0.3):
+            self.roll(want_low[0] if want_low else self.rng.choice(["arbuzs", "kartupelis", "kartupelis"]))
         if self.rng.random() < 0.12 and self.bubble_t <= 0:
             self.say(self.rng.choice(["tante.fresh", "tante.dill", "tante.take"]))
         self.sfx("blip")
         lo, hi = 1.7, 1.0
         self.next_spawn = (lo + (hi - lo) * d) * self.rng.uniform(0.85, 1.15)
+        if self.sale:
+            self.next_spawn = self.k["sale_gap"] * self.rng.uniform(0.85, 1.15)
 
     # ------------------------------------------------------------ player moves
     def swing(self, x0, y0, x1, y1):
@@ -253,7 +292,9 @@ class Rules:
         self.streak = self.streak + 1 if self.since_cut <= self.k["combo_window"] else 1
         self.since_cut = 0.0
         self.stats["best_combo"] = max(self.stats["best_combo"], self.streak)
-        gain = g["price"]
+        gain = g["price"] * (self.k["sale_factor"] if self.sale else 1)
+        if self.sale:
+            self.stats["sale_cut"] += 1
         self.popups.append(Popup("+" + money(gain), it.x, it.y - it.r, "amber" if g.get("bonus") else "plaster"))
         if self.streak == 2:
             gain += 20
@@ -275,25 +316,37 @@ class Rules:
                                      self.rng.uniform(0, 360), self.rng.uniform(-400, 400), self.rng.uniform(0.6, 1.1), h=9, gravity=0.6))
         self.pieces.append(Piece("zvaigzne", it.x, it.y, 0, 0, self.rng.uniform(0, 90), 200, 0.22, h=22, gravity=0.0))
         self.sfx("coin" if g.get("bonus") else "hit")
-        if not g.get("bonus"):
-            self.pantry[it.kind] = self.pantry.get(it.kind, 0) + 1
-            self.cook()
+        o = self.order
+        if o and it.kind in o["need"] and o["have"][it.kind] < o["need"][it.kind]:
+            o["have"][it.kind] += 1
+            if o["have"] == o["need"]:
+                self.cook()
 
     def cook(self):
-        for name, need, bonus in RECIPES:
-            if all(self.pantry.get(k, 0) >= n for k, n in need.items()):
-                for k, n in need.items():
-                    self.pantry[k] -= n
-                self.dishes.append(name)
-                if len(self.dishes) > MAX_DISHES:
-                    self.dishes.pop(0)
-                self.dish_pop = 0.4
-                self.score += bonus
-                self.stats["dishes"] += 1
-                self.show("dish." + name, 1.6)
-                self.popups.append(Popup("+" + money(bonus), 160, COUNTER_Y - 30, "amber", 1.2))
-                self.sfx("fanfare")
-                return
+        """The order is complete: the dish lands on the counter and pays its bonus."""
+        o, self.order = self.order, None
+        self.order_wait = self.k["order_pause"]
+        self.dishes.append(o["name"])
+        if len(self.dishes) > MAX_DISHES:
+            self.dishes.pop(0)
+        self.dish_pop = 0.4
+        self.score += o["bonus"]
+        self.stats["dishes"] += 1
+        self.show("dish." + o["name"], 1.6)
+        self.popups.append(Popup("+" + money(o["bonus"]), 160, COUNTER_Y - 30, "amber", 1.2))
+        self.sfx("fanfare")
+        if self.lives < self.k["lives"]:              # a served customer brings a crate back
+            self.lives += 1
+            self.crate_back = 0.8
+
+    def start_sale(self):
+        """Closing time: everything flies at once, pays double and nothing dropped counts."""
+        self.sale = True
+        self.items = [i for i in self.items if not GOODS[i.kind].get("forbidden")]
+        self.show("sale", 2.0)
+        self.say("tante.sale", 2.4)
+        self.sfx("fanfare")
+        self.next_spawn = 0.3
 
     def hit_bumba(self, it):
         self.items.remove(it)
@@ -319,7 +372,7 @@ class Rules:
     # ------------------------------------------------------------ the tick
     def update(self, dt):
         self.state_t += dt
-        for name in ("banner_t", "bubble_t", "throw_t", "shake_t", "flash_t", "scold_cd", "dish_pop"):
+        for name in ("banner_t", "bubble_t", "throw_t", "shake_t", "flash_t", "scold_cd", "dish_pop", "order_wait", "crate_back"):
             setattr(self, name, max(0.0, getattr(self, name) - dt))
         for p in self.popups:
             p.life -= dt
@@ -333,6 +386,7 @@ class Rules:
             if self.state_t >= 2.4:
                 self.state, self.state_t = "play", 0.0
                 self.show("go", 0.8)
+                self.order_wait = 1.5
             return
         if self.state == "end":
             self._move_pieces(dt)                    # cut halves finish falling, whole goods hang frozen
@@ -350,6 +404,10 @@ class Rules:
             self.finish("time")
             return
 
+        if not self.sale and self.time_left <= self.k["sale_seconds"]:
+            self.start_sale()
+        if self.order is None and self.order_wait <= 0 and self.time_left > 12:
+            self.take_order()
         self.next_spawn -= dt
         if self.next_spawn <= 0:
             self.spawn_wave()
@@ -360,7 +418,7 @@ class Rules:
             self.say("tante.banana", 1.6)
         if self.elapsed >= self.next_bill:
             self.next_bill += 15.0
-            if self.score > 0:
+            if self.score > 0 and not self.sale:
                 self.say("tante.bill", 2.2, sum=money_words(self.score))
 
         g = self.k["gravity"]
@@ -404,6 +462,13 @@ class Rules:
             self.popups.append(Popup(self.t("pop.clang"), it.x, COUNTER_Y - 10, "concrete"))
             return
         if g.get("bonus"):
+            return
+        if self.sale:
+            return                                    # closing time: she is not counting any more
+        if self.elapsed < self.k["gentle_seconds"]:
+            self.popups.append(Popup(self.t("pop.oops"), max(20, min(W - 20, it.x)),
+                                     (FLOOR_Y if it.low else COUNTER_Y) - 12, "concrete", 1.0))
+            self.sfx("miss")
             return
         self.stats["dropped"] += 1
         x = max(20, min(W - 20, it.x))

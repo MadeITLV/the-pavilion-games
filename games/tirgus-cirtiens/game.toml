@@ -2,7 +2,7 @@ id = "tirgus-cirtiens"
 title = "Tirgus cirtiens"
 cover = "../../covers/tirgus-cirtiens.png"
 players = [1]
-rules = 1
+rules = 2
 on_lost = "pause"
 practice = ["CIRTIENS", "SPERIENS"]
 

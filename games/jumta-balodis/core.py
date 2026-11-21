@@ -11,7 +11,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
-RULES_VERSION = 1
+RULES_VERSION = 2
 
 W, H = 320, 180
 PIGEON_X = 84.0
@@ -31,7 +31,7 @@ FAT_GRAVITY = 0.055       # extra gravity per seed eaten
 FAT_FLAP = 0.03           # flap lift lost per seed eaten
 SPEED_START, SPEED_MAX = 58.0, 112.0
 SPEED_PER_M = 0.045
-GATE_GAP_START, GATE_GAP_MIN = 74.0, 54.0
+GATE_GAP_START, GATE_GAP_MIN = 88.0, 54.0
 GATE_SPACING = 150.0
 GRACE_M = 12.0            # clear run before the first obstacle
 ZONE_M = 180.0            # length of one district
@@ -291,6 +291,9 @@ class Balodis:
         self.dist += dx
         if self.zone_index != zone_before:
             self.events.append("rajons")
+            if not self.ushanka:                  # every district has a hat shop
+                self.ushanka = True
+                self.popups.append([PIGEON_X, self.y - 14, "CEPURE", 0.0])
         self._next_gate -= dx
         for group in (self.gates, self.seed_items, self.carpets, self.cars_on_street,
                       self.presents):
@@ -399,15 +402,19 @@ class Balodis:
         return ""
 
     def _on_hit(self, what: str) -> None:
-        if self.luck:
-            # the chimney sweep's luck: only the hat is lost
-            self.luck = False
-            self.ushanka = False
+        if self.luck or self.ushanka:
+            # The first knock only costs the hat, so nobody is out in the first
+            # seconds. A chimney sweep's luck is spent before the hat is.
+            lucky = self.luck
+            if lucky:
+                self.luck = False
+            else:
+                self.ushanka = False
             self.safe = 1.6
             self.vy = -120.0 if what != "vadi" else 60.0
             if what == "jumts":
                 self.y = self.floor_at(PIGEON_X) - self.radius - 2
-            self.popups.append([PIGEON_X, self.y - 14, "USANKA", 0.0])
+            self.popups.append([PIGEON_X, self.y - 14, "PALAIMEJAS" if lucky else "USANKA", 0.0])
             self.events.append("cepure")
             return
         self.state = "crash"

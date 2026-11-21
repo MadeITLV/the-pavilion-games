@@ -22,6 +22,8 @@ rooster = "GAILIS VĒL GAIDA"
 LAIME = "LAIME!"
 PUH = "PUH!"
 USANKA = "CEPURE PROM!"
+PALAIMEJAS = "PALAIMĒJĀS!"
+CEPURE = "JAUNA CEPURE!"
 
 [crash]
 bang = "BLĪKŠ!"

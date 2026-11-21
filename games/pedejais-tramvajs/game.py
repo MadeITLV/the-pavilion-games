@@ -5,7 +5,8 @@ from rbg import Game, Result
 from . import rules
 
 SOUNDS = {'lec': 'jump', 'klup': 'miss', 'punkts': 'blip',
-          'zvans': 'zvans', 'zvans2': 'zvans2', 'durvis': 'durvis'}
+          'zvans': 'zvans', 'zvans2': 'zvans2', 'durvis': 'durvis',
+          'talons': 'coin', 'burkans': 'fanfare', 'depo': 'fanfare'}
 TEXT_SCALE = {'s': 1, 'm': 2, 'l': 3}
 
 

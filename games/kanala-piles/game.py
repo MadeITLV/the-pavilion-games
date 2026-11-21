@@ -22,7 +22,7 @@ SPRITE = {"PILE": "pile.png", "ATRA": "pile_atra.png", "ZELTA": "pile_zelta.png"
 SOUND = {"pek": ("pek", "coin"), "zelta": ("pek", "fanfare"), "pikst": ("pikst", "blip"),
          "bled": ("pikst", "blip"), "plunks": ("plunks", "miss"), "sods": ("sss", "lose"),
          "aizbega": ("pek", "jump"), "sakums": (None, "blip"), "svilpe": (None, "hit"),
-         "maize": (None, "blip"), "zelta_nak": (None, "blip")}
+         "maize": (None, "blip"), "serija": (None, "coin"), "zelta_nak": (None, "blip")}
 
 SIDES = {"left": "L", "right": "R"}
 

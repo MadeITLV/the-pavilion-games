@@ -1,6 +1,6 @@
 """Headless checks of the rules. Run: python3 test_rules.py"""
 import rules
-from rules import KINDS, HARE_X
+from rules import KINDS, HARE_X, details
 
 DT = 1 / 60
 
@@ -40,19 +40,36 @@ def run(seed, skill=1.0, limit=600.0, idle=False):
 
 def test_idle_player_loses():
     s, t = run(1, idle=True)
-    assert s.over and s.stumbles == 3, (s.over, s.stumbles)
-    assert t < 20, t
+    assert s.over and s.stumbles == 3 and not s.won, (s.over, s.stumbles)
+    assert t < 45, t
     print('idle player: over after %.1f s, score %d' % (t, s.score))
 
 
-def test_perfect_player_boards_and_survives():
+def test_perfect_player_reaches_the_depot():
     for seed in range(5):
         s, t = run(seed, limit=300.0)
-        assert not s.over, ('perfect bot stumbled', seed, s.t, s.stumbles)
-        assert s.stops >= 8 and s.boardings >= 1, (s.stops, s.boardings)
-        assert s.speed <= rules.V_MAX
-        print('perfect player seed %d: 300 s, %d stops, boarded %d, score %d'
-              % (seed, s.stops, s.boardings, s.score))
+        assert s.over and s.won and s.stumbles == 0, ('perfect bot stumbled', seed, s.t, s.stumbles)
+        assert s.stops == rules.FINAL_STOP and s.boardings >= 1, (s.stops, s.boardings)
+        assert s.depot_bonus == rules.DEPOT_POINTS + 3 * rules.CARROT_POINTS and t < 150
+        assert rules.rank(s) == 'r_depot' and details(s)['depot']
+        print('perfect player seed %d: depot after %.0f s, boarded %d, score %d'
+              % (seed, t, s.boardings, s.score))
+
+
+def test_warm_up_is_free_and_a_stop_gives_a_carrot_back():
+    s = rules.start(4)
+    t = 0.0
+    while s.spawned < rules.WARM_UP or any(not o.hit and not o.done for o in s.obstacles):
+        rules.update(s, DT)
+        t += DT
+        if s.spawned > rules.WARM_UP:
+            break
+    assert s.stumbles == 0 and sum(o.hit for o in s.obstacles) >= 1, (s.stumbles, t)
+    s = rules.start(4)
+    s.stumbles = 2
+    rules._arrive_at_stop(s)
+    assert s.stumbles == 1 and s.stops == 1
+    print('warm-up: first %d obstacles cost nothing; a stop gives a carrot back' % rules.WARM_UP)
 
 
 def test_gaps_are_humane():
@@ -60,7 +77,7 @@ def test_gaps_are_humane():
     for seed in range(5):
         s = rules.start(seed)
         t, last, seen = 0.0, None, set()
-        while t < 300:
+        while t < 300 and not s.over:
             rules.update(s, DT, *bot(s))
             for ob in s.obstacles:
                 if id(ob) not in seen and ob.x + 3 <= HARE_X:
@@ -74,19 +91,37 @@ def test_gaps_are_humane():
 
 def test_all_kinds_appear():
     kinds = set()
-    s = rules.start(3)
-    t = 0.0
-    while t < 400:
-        rules.update(s, DT, *bot(s))
-        kinds |= {o.kind for o in s.obstacles}
-        t += DT
+    for seed in range(4):
+        s = rules.start(seed)
+        while not s.over:
+            rules.update(s, DT, *bot(s))
+            kinds |= {o.kind for o in s.obstacles}
     assert kinds == set(KINDS), set(KINDS) - kinds
     print('all %d obstacle kinds appeared' % len(kinds))
 
 
+def test_talons_reward_jumps_and_give_a_carrot_back():
+    s, _ = run(2, limit=120.0)
+    assert s.taken >= 5, s.taken                     # a well-timed jump over an obstacle takes the talons above it
+    assert s.points >= s.taken * rules.TOKEN_POINTS
+    s = rules.start(1)
+    s.stumbles, s.taken = 2, rules.TOKENS_PER_CARROT - 1
+    s.tokens.append([HARE_X, False])
+    s.alt, s.vy = rules.TOKEN_JUMP + 5, 0.0
+    rules.update(s, DT)
+    assert s.taken == rules.TOKENS_PER_CARROT and s.stumbles == 1 and s.banner == rules.T['carrot']
+    s.tokens.append([HARE_X, False])                 # feet on the ground: out of reach
+    s.alt = 0.0
+    rules.update(s, DT)
+    assert s.taken == rules.TOKENS_PER_CARROT and len(s.tokens) == 1
+    print('talons: %d taken in 120 s by the perfect player' % run(2, limit=120.0)[0].taken)
+
+
 if __name__ == '__main__':
+    test_talons_reward_jumps_and_give_a_carrot_back()
     test_idle_player_loses()
-    test_perfect_player_boards_and_survives()
+    test_perfect_player_reaches_the_depot()
+    test_warm_up_is_free_and_a_stop_gives_a_carrot_back()
     test_gaps_are_humane()
     test_all_kinds_appear()
     print('OK')

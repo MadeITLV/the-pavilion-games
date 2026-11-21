@@ -26,6 +26,8 @@ class G:
                   f"(pygame {pygame.version.ver}, SDL {pygame.get_sdl_version()})", file=sys.stderr)
         self._shake = (0, 0)
         self._scaled = {}
+        self.crt = "soft"            # "soft": faint scanlines and vignette, "off": clean pixels
+        self._crt_cache = None
 
     def begin(self):
         self.lo.fill(pal.balsam)
@@ -115,6 +117,33 @@ class G:
         big = pygame.transform.scale(self.lo, (LO_W * self.scale, LO_H * self.scale))
         window.blit(big, (ox, oy))
         window.blit(self.hd, (ox, oy))
+        if self.crt != "off":
+            window.blit(self._crt_overlay(), (ox, oy))
+
+    def _crt_overlay(self):
+        """Faint dark line every lo row and a soft vignette: a hint of an old
+        arcade tube, made once per window size."""
+        size = (LO_W * self.scale, LO_H * self.scale)
+        if self._crt_cache is not None and self._crt_cache.get_size() == size:
+            return self._crt_cache
+        ov = pygame.Surface(size, pygame.SRCALPHA, 32)
+        k = self.scale
+        if k >= 3:
+            line = max(1, k // 4)
+            for y in range(0, size[1], k):
+                ov.fill((0, 0, 0, 34), (0, y + k - line, size[0], line))
+        # vignette: darken the edges in a few soft rectangular steps
+        steps = 16
+        for i in range(steps):
+            a = 3 + i // 2
+            inset = round((steps - i) * min(size) * 0.007)
+            r = pygame.Rect(0, 0, size[0], size[1]).inflate(-2 * inset, -2 * inset)
+            edge = pygame.Surface(size, pygame.SRCALPHA, 32)
+            edge.fill((10, 6, 12, a))
+            edge.fill((0, 0, 0, 0), r)
+            ov.blit(edge, (0, 0))
+        self._crt_cache = ov
+        return ov
 
     def window_to_lo(self, window, pos):
         ww, wh = window.get_size()

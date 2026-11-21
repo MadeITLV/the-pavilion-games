@@ -44,13 +44,26 @@ class Rules(unittest.TestCase):
         g.update(DT, squat=True)
         self.assertEqual((g.fat, len(g.presents)), (1, 1))
 
-    def test_luck_saves_one_hit_and_costs_the_hat(self):
+    def test_luck_then_the_hat_then_the_pigeon(self):
         g = Balodis(seed=1)
         g.update(DT, flap=0.5)
         g.luck = True
-        g.y = core.ROOF_Y
+        want = [("play", True, False), ("play", False, False), ("crash", False, False)]
+        for state in want:
+            g.safe = 0.0
+            g.y = core.ROOF_Y
+            g.update(DT)
+            self.assertEqual((g.state, g.ushanka, g.luck), state)
+
+    def test_a_new_district_gives_the_hat_back(self):
+        g = Balodis(seed=1)
+        g.update(DT, flap=0.5)
+        g.ushanka = False
+        g.dist = core.ZONE_M * core.PX_PER_M - 0.5
+        g.safe = 5.0
         g.update(DT)
-        self.assertEqual((g.state, g.ushanka, g.luck), ("play", False, False))
+        self.assertTrue(g.ushanka)
+        self.assertEqual(g.zone, "tilts")
 
     def test_falling_ends_the_round_with_a_score(self):
         g = Balodis(seed=1)

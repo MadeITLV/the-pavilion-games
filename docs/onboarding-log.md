@@ -1,0 +1,42 @@
+# Onboarding log: menus, joining, tutorials, results
+
+What changed on the shell screens (everything between games) and why. Newest first.
+Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
+
+## Round 1: show, don't tell
+
+The screens told people what to do in small text. At 2 to 3 m, and for someone
+who has never seen a camera game, a moving figure teaches faster than any words.
+
+- **Animated move demos (`engine/rbg/ui.py`, `Demo`).** Every move in the
+  library (jump, squat, lane, lean, flap, arms out, swing, kick, lunge, hand to
+  mouth, wave, hands up, hands low) has a short looping demonstration, played by
+  the same puppet the keyboard drives, so the demo is exactly the pose the
+  detectors expect. Figures splay bent knees outward and draw hands and feet
+  that come toward the camera bigger with rings, so squats, kicks and lunges
+  read in a front view. A test checks that every library move has a demo.
+- **Practice screen: "DARI TĀ!" next to "TU".** The demo figure (green) and
+  the player's own figure (amber, mirrored) stand side by side, with the
+  prompt big at the top and a gauge that fills to the notch where the move
+  counts. Success flashes green with a burst. If the move is not landing,
+  "IZLAIŽU..." and a bar appear after 7 s and it moves on at 12 s (was a silent 8 s).
+- **Attract screen pulls people in.** A game carousel slides through the
+  covers with the front game's record holder; a green figure on the left keeps
+  raising its hands with a "PACEL ROKAS!" bubble; an amber figure on the right
+  does the front game's first move. Each person the camera sees gets a bubble
+  over their see-through figure: "NĀC TUVĀK!" (too far), "PAKĀP ATPAKAĻ!" (too
+  close), "NĀC UZ VIDU!" (off to the side), "PACEL ROKAS!" (in the zone), and
+  while joining a ring fills around their head with "TURI!".
+- **Hand cursor for 3 m.** Bigger cursor with a pulsing halo, and the dwell
+  shows as a ring filling around the hand, where the eye already is. Buttons
+  have depth, grow when pointed at and fill with amber while the hand rests.
+- **Menu.** The cover pointed at comes forward and grows; its title is drawn
+  twice as big; small figures show the moves that game asks for.
+- **Result screen.** The score no longer runs into the records table (it
+  shrinks if long), the table has its own panel and shows 8 rows, the
+  name-entry hint no longer overlaps, buttons are bigger. A new record throws
+  confetti. Joining throws a burst.
+- **Menu music** (from the polish thread's `sound.music("menu")`) plays on the
+  attract and menu screens.
+- `test_see_through_people` sat below the test runner's `__main__` block and
+  never ran; moved above it (it passes).
