@@ -747,6 +747,45 @@ def sardze():
     return finish(c, 'goda-sardze', hd)
 
 
+# ------------------------------------------------------------ 8. LĀSTEKAS
+def lastekas():
+    c = Cv('plaster')
+    c.s(0, 0, SW, SH, 'plaster')
+    for x in range(0, SW, 24):                                     # pilasters
+        c.s(x, 12, 3, SH, 'concrete')
+    for x in (8, 32, 56, 80):                                      # windows, one lit
+        c.s(x, 22, 13, 17, 'balsam'); c.s(x + 1, 23, 11, 15, 'amber' if x == 56 else 'daugava')
+        c.s(x + 6, 23, 1, 15, 'plaster'); c.s(x + 1, 29, 11, 1, 'plaster')
+    c.s(0, 0, SW, 5, 'daugava')                                    # sky, roof, gutter
+    c.s(0, 5, SW, 4, 'brick'); c.s(0, 9, SW, 3, 'concrete')
+    for x in range(0, SW, 5):
+        c.s(x, 3 + (x * 7) % 2, 4, 2, 'plaster')
+    c.s(0, 58, SW, 10, 'concrete'); c.s(0, 57, SW, 2, 'plaster')
+    for x in range(0, SW, 8):                                      # the tape
+        c.s(x, 64, 8, 4, 'carmine' if (x // 8) % 2 == 0 else 'plaster')
+    frame(c, ["LĀSTEKAS"], 'daugava', 'concrete', 'daugava', 'balsam', "SIT LĀSTEKAS NOST", 'amber',
+          'balsam', 'carmine', 'plaster')
+
+    def hd(L, d):
+        ice, light, edge = (176, 214, 236), (232, 244, 250), (112, 160, 200)
+        top = 48
+        for x, n, w in [(40, 70, 11), (92, 110, 15), (150, 54, 9), (236, 126, 16), (300, 84, 12), (352, 60, 9),
+                        (396, 100, 13)]:
+            d.polygon([(x - w - 3, top), (x + w + 3, top), (x, top + n + 6)], fill=INK)
+            d.polygon([(x - w, top), (x + w, top), (x, top + n)], fill=ice)
+            d.polygon([(x - w * .6, top), (x - w * .1, top), (x - w * .2, top + n * .6)], fill=light)
+            d.line([(x + w * .5, top), (x + w * .1, top + n * .5)], fill=edge, width=2)
+        d.ellipse([150, 244, 290, 262], fill=dark('balsam', 0.5))
+        person(d, 'guard', 220, 196, 4.4, 'amber', 'daugava', shoes='balsam', cap=dark('brick', 0.2))
+        # the one coming down on the right gets a fist
+        sparkle(d, 246, 118, 22, WHITE)
+        for sx, sy, r in [(214, 96, 7), (270, 130, 6), (236, 150, 5)]:
+            d.polygon([(sx, sy - r), (sx + r, sy + r), (sx - r, sy + r * .6)], fill=light)
+        for sx, sy, r in [(60, 200, 8), (360, 210, 7), (120, 170, 6)]:
+            sparkle(d, sx, sy, r, light)
+    return finish(c, 'lastekas', hd)
+
+
 if __name__ == "__main__":
     bigs = [f() for f in (tramvajs, balodis, tirgus, piles, kortockam, baravika)]
     sheet = Image.new('RGB', (3 * 480 + 4 * 24, 2 * 640 + 3 * 24), P['balsam'])
@@ -754,3 +793,4 @@ if __name__ == "__main__":
         sheet.paste(b.resize((480, 640), Image.NEAREST), (24 + (i % 3) * 504, 24 + (i // 3) * 664))
     sheet.save(os.path.join(OUT, 'sheet.png'))
     sardze()                               # the seventh poster; the sheet shows the first six
+    lastekas()
