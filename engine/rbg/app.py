@@ -103,20 +103,39 @@ class Tile:
 
 
 class Dwell:
-    """Point-and-hold picking, used by every shell screen."""
+    """Point-and-hold picking, used by every shell screen.
+
+    A hand seen by a camera trembles. So the tile being held keeps the hand a
+    little past its edge (STICK lo units), and a hand that slips off for less
+    than GRACE seconds pauses the fill instead of starting it again."""
+
+    STICK = 6
+    GRACE = 0.3
 
     def __init__(self, tiles, hold=DWELL, delay=0.6):
         self.tiles, self.hold, self.delay = tiles, hold, delay
         self.hover, self.progress, self.age = None, 0.0, 0.0
+        self.off = 0.0                       # seconds the hand has been off the held tile
+
+    def tile(self, tid):
+        return next((t for t in self.tiles if t.id == tid), None)
 
     def update(self, dt, ptr, enter=False):
         self.age += dt
         hit = None
         if ptr is not None:
-            for t in self.tiles:
-                if t.rect.collidepoint(ptr.x, ptr.y):
-                    hit = t.id
-                    break
+            held = self.tile(self.hover) if self.hover is not None else None
+            if held is not None and held.rect.inflate(self.STICK * 2, self.STICK * 2).collidepoint(ptr.x, ptr.y):
+                hit = held.id
+            else:
+                for t in self.tiles:
+                    if t.rect.collidepoint(ptr.x, ptr.y):
+                        hit = t.id
+                        break
+        if hit is None and self.hover is not None and self.off + dt < self.GRACE:
+            self.off += dt                    # slipped off for a moment: hold the fill
+            return None
+        self.off = 0.0
         if hit != self.hover:
             self.hover, self.progress = hit, 0.0
         if hit is None or self.age < self.delay:
@@ -168,6 +187,9 @@ class App:
         for e in self.errors:
             print("game not loaded:", e, file=sys.stderr)
         self.specs = [s for s in every if not s.hidden]      # the menu
+        # write every game's music loop now, while the attract screen idles,
+        # so a round never waits for (or stutters while making) its loop
+        self.sound.warm([(s.music, s.id) for s in every if s.music != "off"])
         self.direct = None
         if args.game:
             self.direct = next((s for s in every if s.id == args.game), None)
@@ -554,7 +576,12 @@ class App:
             return
         d = self.dwell
         prog = d.progress if d is not None and d.hover is not None else 0.0
-        ui.cursor(self.g, p.x, p.y, prog, self.now)
+        x, y = p.x, p.y
+        t = d.tile(d.hover) if d is not None and d.hover is not None else None
+        if t is not None:                    # drawn pulled a little toward what it holds
+            x += (t.rect.centerx - x) * 0.3
+            y += (t.rect.centery - y) * 0.3
+        ui.cursor(self.g, x, y, prog, self.now)
 
     def backdrop(self, title=None):
         g = self.g
@@ -1065,6 +1092,9 @@ class App:
                     self.tape.tick(dt, [self.frames, self.frames2] if self.inp2 else [self.frames],
                                    self.crowd)
                 fx.update(dt)
+                if self.crowd.cheered:       # the people behind the player get a voice
+                    self.sound.play("cheer", 0.7)
+                    fx.confetti(n=14)
                 if fx.frozen:                # hit-stop: the game holds still for a beat,
                     self.held_frames += self.frames      # and no move made meanwhile is lost
                     self.held_frames2 += self.frames2
@@ -1076,6 +1106,8 @@ class App:
                     res = self.game.update(dt, self.inp)
             self.game.draw(g)
             fx.draw(g)
+            if not paused:
+                self.draw_coach(dt)
         except Exception as e:
             self.fail(f"{type(e).__name__}: {e}")
             return
@@ -1087,6 +1119,43 @@ class App:
                 self.fail("update must return None or rbg.Result")
                 return
             self.finish(res)
+
+    COACH_AFTER = 3          # misses in a row before the move is shown again
+    COACH_TIME = 4.5
+
+    def draw_coach(self, dt):
+        """After several misses in a row, a small figure in the corner shows the
+        game's moves again for a few seconds, then gets out of the way."""
+        flow = getattr(self, "flow", None)
+        if flow is None or not self.spec.practice:
+            return
+        miss = -flow.streak if flow.streak < 0 else 0
+        due = self.sv.setdefault("coach_at", self.COACH_AFTER)
+        if miss < self.COACH_AFTER:
+            self.sv["coach_at"] = self.COACH_AFTER
+        elif miss >= due:
+            self.sv["coach_at"] = due + self.COACH_AFTER       # again after as many more
+            self.sv["coach_t"] = self.COACH_TIME
+        left = self.sv.get("coach_t", 0.0)
+        if left <= 0:
+            return
+        self.sv["coach_t"] = left - dt
+        kinds = [k for k in (self.move_kind(self.spec, a) for a in self.spec.practice) if k in ui.SCRIPTS]
+        if not kinds:
+            return
+        i = int((self.COACH_TIME - left) / (self.COACH_TIME / len(kinds))) % len(kinds)
+        g, k = self.g, self.g.scale
+        box = self.__dict__.get("_coach_box")
+        if box is None:
+            box = self._coach_box = pygame.Surface((56, 66), pygame.SRCALPHA, 32)
+        box.fill((*pal.balsam, 200))
+        pygame.draw.rect(box, pal.verdigris, box.get_rect(), 1)
+        ui.draw_figure(box, self.demo(kinds[i], slot=40 + i).body(), 28, 60, 48, pal.verdigris,
+                       outline=pal.balsam, hands=pal.plaster)
+        fade = min(1.0, left / 0.4, (self.COACH_TIME - left) / 0.25 + 0.01)
+        big = pygame.transform.scale(box, (56 * k, 66 * k))
+        big.set_alpha(round(255 * max(0.0, min(1.0, fade))))
+        g.hd.blit(big, (4 * k, (LO_H - 70) * k))
 
     def draw_pause(self):
         """The player is out of view: freeze, show where to stand and how long is left."""

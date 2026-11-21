@@ -3,6 +3,33 @@
 What changed on the shell screens (everything between games) and why. Newest first.
 Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
 
+## Round 7: a reminder when it isn't working
+
+Following the engine thread's research notes (docs/engine-research.md): re-show
+a move after several misses in a row, at the edge of the play field.
+
+- **Coach in the corner.** When a game reports three misses in a row through
+  `ctx.flow.miss()`, a small see-through box in the bottom-left corner shows
+  the game's practice moves again, one after another, for 4.5 s, then fades.
+  It comes back after three more misses in a row. Games that don't report
+  misses (not all do yet) never show it. Test `test_coach_shows_the_moves_after_misses`.
+- The see-through figures already draw above the attract carousel and the
+  recorded round, as the research recommends (a live mirror pulls people in
+  more than any call-to-action loop).
+
+## Round 6: picking with a trembling hand
+
+A camera hand pointer wobbles a few units every frame. Before, a wobble over a
+button's edge or one dropped frame reset the dwell to zero, so picking with a
+real camera could take several tries.
+
+- **Sticky tiles**: the tile being held keeps the hand 6 units past its edge.
+- **Grace**: a hand that slips off (or isn't seen) for under 0.3 s pauses the
+  fill instead of resetting it. Moving onto another tile still switches at once.
+- **Cursor pull**: while holding a tile the cursor is drawn 30% of the way to
+  its centre, so the hand looks steadier and it is clear what is being picked.
+- Test `test_dwell_survives_a_trembling_hand`.
+
 ## Round 5: two players and recorded rounds
 
 Built on the engine thread's second player lock and demo tapes (contract 3).
