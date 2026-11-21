@@ -19,6 +19,7 @@ class Paraugs(Game):
         self.left = self.ROUND
         self.flash = ("", 0.0)
         self.cheer = 0.0
+        self.inps = []
         self.next_call()
 
     @property
@@ -36,6 +37,9 @@ class Paraugs(Game):
         self.left -= dt
         self.flash = (self.flash[0], self.flash[1] - dt)
         self.cheer = inp.crowd.cheer       # people watching, hands up: 0 with nobody there
+        self.inps = inp.players
+        for i, p in enumerate(inp.players):     # where each player's own figure stands
+            p.stage(cx=160 if self.n == 1 else (110, 210)[i], floor_y=162, height=56)
         if self.left <= 0:
             return Result(self.score, detail={"moves": self.done},
                           scores=self.scores if self.n == 2 else None)
@@ -85,6 +89,8 @@ class Paraugs(Game):
             pygame.draw.rect(g.lo, g.pal.carmine, (100, 104, int(120 * max(0, self.window) / self.span), 4))
         if self.flash[1] > 0:
             g.text(self.flash[0], 160, 118, g.pal.verdigris, align="center")
+        for p in self.inps:                     # the players see themselves in the game
+            g.figure(p, outline=g.pal.balsam)
 
     def abort(self):
         return Result(self.score, detail={"moves": self.done, "left_early": True},

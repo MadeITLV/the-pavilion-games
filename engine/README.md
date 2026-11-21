@@ -202,6 +202,7 @@ and has the same methods.
 - `inp.frame`: the raw player frame (3D joints, baseline, signals) for custom detectors, or None.
 - `inp.t`: seconds since the round started, pauses excluded.
 - `inp.crowd`: the people watching, see "The crowd" below.
+- `inp.stage(...)`, `inp.mirror()`, `inp.touch(x, y, r)`, `inp.body`: the player's own figure in the picture, see "The player in the picture" below.
 
 An **Event** has `.action`, `.kind` ("fire"; down and up are read with `inp.down/up`),
 `.strength` (0 to 1), `.side` ("left", "right" or None), `.x`, `.y` (screen units where it
@@ -220,7 +221,7 @@ Two layers. Draw the 8-bit world on `g.lo` and the detailed sprites with `g.spri
 
 | Member | What it is |
 | --- | --- |
-| `g.lo` | `pygame.Surface`, 320x180. Use any pygame drawing on it. Scaled up in whole steps with hard pixels |
+| `g.lo` | `pygame.Surface`, 320x180, shown opaque. Use any pygame drawing on it. Scaled up in whole steps with hard pixels |
 | `g.hd` | `pygame.Surface` with alpha, `320*g.scale` by `180*g.scale`, cleared every frame, drawn above `g.lo` |
 | `g.scale` | whole number, screen pixels per lo unit (4 on a 1280x720 window) |
 | `g.sprite(img, x, y, h=None, anchor="center", flip=False, angle=0, alpha=255)` | draws a high-definition sprite on the hd layer at lo position (x, y). `h` is its height in lo units; default is image height / 4, so author sprites **4 pixels per lo unit** (a 1280x720 sheet covers the screen). `anchor`: "center", "midbottom", "midtop", "topleft". Draws at once, so call order is draw order on `g.hd`. Scaling is cached and keeps hard pixels (no smoothing) |
@@ -229,6 +230,35 @@ Two layers. Draw the 8-bit world on `g.lo` and the detailed sprites with `g.spri
 | `g.pal` | the palette |
 | `g.shake(dx, dy)` | offsets both layers for this frame |
 | `g.nudge(dx, dy)` | adds to this frame's offset (what `ctx.fx` uses) |
+
+### The player in the picture
+
+A game can put the player's own body on the screen and let things touch it: dodge with
+the whole body, head a ball, catch with a foot. Say once where the figure stands, then
+read its joints as screen points and draw it.
+
+```python
+def update(self, dt, inp):
+    self.inp = inp
+    inp.stage(cx=160, floor_y=165, height=90)       # feet at (160, 165), 90 units tall
+    part = inp.touch(self.ball.x, self.ball.y, r=8)  # "nose", "l_wrist", "r_ankle"... or None
+    if part == "nose":
+        ...                                         # headed it
+    pts = inp.mirror()                              # {joint: (x, y)}, {} while not seen
+
+def draw(self, g):
+    g.figure(self.inp)                              # the same figure, where touch() tests it
+```
+
+- It is a mirror: the player's right hand is on the right, a jump leaves the floor, a
+  squat gets shorter. `follow=True` (the default) moves the figure sideways with the
+  player's own steps; `follow=False` pins it at `cx`.
+- The figure is eased to 60 frames a second, so it glides between camera frames.
+- `inp.touch(x, y, r, parts=("l_wrist", "r_wrist"))` tests only some joints. Joint names:
+  nose, l_/r_ shoulder, elbow, wrist, hip, knee, ankle.
+- `g.figure(inp, color=None, alpha=255, outline=None, hands=None, shadow=True)` draws on
+  the hd layer. The colour defaults to the player's own (amber, light blue for player two).
+- Each player has their own stage: `inp.players[1].stage(cx=210, ...)`.
 
 ### Two players
 
@@ -371,7 +401,7 @@ uv run engine/run.py --game tirgus-cirtiens  # straight into one game as a guest
 uv run engine/run.py --check                 # load every game, validate manifests, controls, strings
 ```
 
-Options: `--input keyboard|replay|realsense|webcam` (default keyboard), `--replay FILE`,
+Options: `--render-scale N` (full screen on a very big display, see section 8), `--input keyboard|replay|realsense|webcam` (default keyboard), `--replay FILE`,
 `--record FILE`, `--seed N`, `--window 1280x720`, `--fullscreen`, `--practice`, `--mute`,
 `--data FOLDER` (scores and profiles, default `data/` beside `engine/`), `--body 0.7`
 (a smaller keyboard puppet, to test body scaling and recognition).
@@ -458,6 +488,11 @@ uv run engine/run.py --kiosk --input realsense
   with the same camera. Five crashes in ten minutes and it stops.
 - `--turn-rounds 3`: after three rounds, when somebody is waiting, `app.turn_over` is
   true and the result screen may ask the player to make room.
+
+Big displays: drawing gets slower with the square of the window size. In full screen the
+engine draws at no more than 1920x1080 (scale 6) and lets the graphics card enlarge that
+in whole steps, so a 4K screen costs the same as a 1080p one. `--render-scale 3` or `4`
+lowers the drawing size further on a slow computer.
 
 With or without `--kiosk`:
 
