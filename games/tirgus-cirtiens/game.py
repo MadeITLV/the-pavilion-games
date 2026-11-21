@@ -307,9 +307,7 @@ class TirgusCirtiens(Game):
                 self.prev[hand] = (p.x, p.y)
                 self.hands[hand] = (p.x, p.y, p.speed >= r.k["cut_speed"])
             for ev in pl.events:
-                if ev.action == "SPERIENS":
-                    r.kick(ev.side or "right")
-                elif ev.action == "CIRTIENS":
+                if ev.action == "CIRTIENS":
                     self.ctx.sound("swish", 0.3)
         crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
         self.watchers = crowd.count if crowd else 0
@@ -369,7 +367,7 @@ class TirgusCirtiens(Game):
                 fx.shards(x, y, inside, 4, 70)
                 fx.ring(x, y, 3, 14 + min(n, 5) * 3, pal.amber if info["bonus"] else inside)
                 ctx.combo_sound(n, 0.6)
-                if info["low"]:                     # a kick: the foot meets a melon
+                if info["low"]:                     # a low chop on a rolling melon
                     fx.dust(x, FLOOR_Y + 8, 10, width=18)
                     ctx.sound("thud", 0.9)
                     ctx.sound("crunch", 0.5)

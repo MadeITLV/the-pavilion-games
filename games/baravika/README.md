@@ -19,7 +19,7 @@ Keys: Left/Right step a lane, hold Down to squat, hold B for both hands low.
 - Omīte goes for every third to fifth good mushroom. Pick it within a second or she takes it. On the end card she always has one jar more than you.
 - Alnis stands in a lane for 5 to 9 seconds. Nothing can be picked there until it leaves.
 - A boot, a cassette or a 5 santīmi coin sometimes sits in the moss. Worth nothing, listed at the end.
-- Once a round a giant baravika stops the forest. Squat with both hands low, hold on until the bar fills (TURI!), then stand up (CELIES!). Standing early drops it. It is worth 5 jars and a fly agaric cannot take it.
+- Once a round a giant baravika stops the forest. Squat deep (no hands or feet need to be in view), hold on until the bar fills (TURI!), then stand up (CELIES!). Standing early drops it. It is worth 5 jars and a fly agaric cannot take it.
 
 ## Files
 

@@ -1,0 +1,7 @@
+# Mikriņš has one control: both hands held up like a steering wheel.
+# The game reads the signed value: -1 hard left, 1 hard right. No depth needed.
+
+[actions.STURE]
+move = "steer"
+on = 0.25
+full = 35.0            # degrees of wheel for full lock; starting value, to be tuned on a camera

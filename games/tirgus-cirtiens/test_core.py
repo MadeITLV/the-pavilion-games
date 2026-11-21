@@ -28,6 +28,11 @@ def playing(seed=1):
     return r
 
 
+def low_chop(r, x=160):
+    """A fast hand low across the floor line, where goods roll."""
+    return r.swing(x - 30, core.FLOOR_Y - 4, x + 30, core.FLOOR_Y + 2)
+
+
 def put(r, kind, x=160, y=60, low=False):
     it = core.Item(kind, x, y, 0, 0, r.rng, low=low)
     r.items.append(it)
@@ -100,8 +105,8 @@ def test_drops_are_free_at_the_start_and_an_order_brings_a_crate_back():
     r.elapsed = 30.0
     r.lives = 2
     r.take_order("arbuza_skeles")
-    put(r, "arbuzs", x=core.FOOT_X["right"], y=core.FLOOR_Y, low=True)
-    r.kick("right")
+    put(r, "arbuzs", x=160, y=core.FLOOR_Y, low=True)
+    low_chop(r)
     assert r.lives == 3 and r.crate_back > 0
 
 
@@ -121,8 +126,8 @@ def test_recipe_makes_a_dish():
         put(r, kind)
         r.swing(120, 60, 200, 60)
         r.since_cut = 9
-    put(r, "kartupelis", x=core.FOOT_X["left"], y=core.FLOOR_Y, low=True)
-    assert r.kick("left") == 1
+    put(r, "kartupelis", x=160, y=core.FLOOR_Y, low=True)
+    assert low_chop(r) == 1
     assert r.dishes == ["silke_kazoka"] and r.score == 35 + 15 + 20 + 150 and r.stats["dishes"] == 1
     assert r.order is None and r.order_wait > 0
 
@@ -130,8 +135,8 @@ def test_recipe_makes_a_dish():
 def test_only_the_order_cooks_and_a_new_one_follows():
     r = playing()
     r.take_order("maizes_zupa")
-    put(r, "arbuzs", x=core.FOOT_X["right"], y=core.FLOOR_Y, low=True)
-    r.kick("right")
+    put(r, "arbuzs", x=160, y=core.FLOOR_Y, low=True)
+    low_chop(r)
     assert not r.dishes and r.wanted() == ["maize", "maize"]
     for _ in range(2):
         put(r, "maize")
@@ -150,7 +155,7 @@ def test_the_order_is_thrown_often_enough_to_finish():
         while r.state not in ("end", "done"):
             r.update(1 / 60)
             for it in list(r.items):                   # a perfect customer cuts everything
-                if it.low and min(abs(it.x - x) for x in core.FOOT_X.values()) < 20:
+                if it.low and 100 < it.x < 220:
                     r.cut(it, 0)
                 elif not it.low and it.kind != "bumba" and it.vy > 0:
                     r.cut(it, 0)
@@ -176,12 +181,14 @@ def test_closing_sale_pays_double_and_forgives_drops():
     assert len(r.items) >= 4 and not any(i.kind == "bumba" for i in r.items)
 
 
-def test_kick_only_reaches_its_own_foot_mark():
+def test_rolling_goods_are_chopped_low_and_nothing_needs_a_foot():
     r = playing()
-    put(r, "arbuzs", x=core.FOOT_X["right"], y=core.FLOOR_Y, low=True)
+    put(r, "arbuzs", x=160, y=core.FLOOR_Y, low=True)
     r.take_order("arbuza_skeles")
-    assert r.kick("left") == 0 and r.kick("right") == 1
-    assert r.dishes == ["arbuza_skeles"]
+    assert r.swing(120, 60, 200, 60) == 0                 # a chop over the counter goes over it
+    assert low_chop(r) == 1 and r.dishes == ["arbuza_skeles"]
+    assert not hasattr(r, "kick")
+    assert core.FLOOR_Y <= 152                            # a hand hanging by the thigh is at about 160: in reach
 
 
 def test_round_ends_on_time_with_the_same_score_for_the_same_seed():

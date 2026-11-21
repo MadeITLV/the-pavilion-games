@@ -26,6 +26,8 @@ def jar(points):
     return f"{whole},{tenth}" if tenth else f"{whole}"
 
 
+DEEP_SQUAT = 0.6           # squat depth that takes hold of the giant bolete
+
 class Baravika(Game):
     def start(self, ctx):
         self.ctx = ctx
@@ -72,8 +74,11 @@ class Baravika(Game):
         if crowd and (crowd.cheered or crowd.jumps):
             r.cheer()
         self.life.tick(dt)
-        r.update(dt, {"lane": inp.value("JOSLA"), "squat": inp.level("TUPIES"),
-                      "hands_low": inp.level("ABAS_ROKAS")})
+        squat = inp.level("TUPIES")
+        # The giant used to want both hands at the ankles. The camera may see no lower than
+        # the knees, so a deep squat is the grab now: no hands or feet have to be in view.
+        r.update(dt, {"lane": inp.value("JOSLA"), "squat": squat,
+                      "hands_low": 1.0 if squat >= DEEP_SQUAT else 0.0})
         self.animate(dt)
         for s in r.sounds:
             self.ctx.sound(SOUNDS.get(s, "blip"))
