@@ -9,6 +9,16 @@ and throws off sparks of static, and the neighbours in the windows freeze
 mid-move with the player. While the player holds still, a soft tick rises every
 half second and a ring beside each player closes; a player who moves gets a red
 cross instead. Holding all the way rings a chime.
+## Round 10k: Kanāla pīles' canal is photographed
+
+The canal's drawn blocks give way to digitized photos (`tools/digitize_canal.py`):
+a row of old town houses along the far bank, sliced from photos of Grund, Nyhavn
+and a Tallinn lane and dimmed to the dusk (the sky behind them is cut away, so the
+clouds still drift past, and some of their windows light up and go dark), willows
+cut out of a park photo, a granite embankment wall, setts and grass on our bank.
+The water is a river's ripples mapped to five palette blues, kept calm so the ducks
+and hands stand out, and it drifts slowly to the right with the flow (one cached
+strip, blitted at an offset). The railing stays drawn.
 
 ## Round 9: the scenes make their own noises
 
