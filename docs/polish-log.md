@@ -2,6 +2,17 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 8: Mikriņš gets its feel pass
+
+The new minibus game gets the same treatment as the others. The bus rattles on
+the cobbles, jumps on a pothole with dust and splashes, throws sparks and bits on a
+crash (with a short hit-stop), puffs exhaust (faster in a green wave, when the
+kerbs also streak by), flashes its indicator on the side it turns to and lights its
+brake lights while stunned. A pickup rings the door chime and lights the door; a
+near miss gets a honk from the other driver (new built-in `honk`). The sky gets a
+low sun, a paler horizon and the shared photographed clouds, and close houses get
+doors and chimneys.
+
 ## Round 7c: full screen by default, on the external display, fast
 
 The engine now starts in full screen (`--windowed` for a window). With an
