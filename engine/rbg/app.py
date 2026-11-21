@@ -82,6 +82,8 @@ NICKNAMES = ["ZAĶIS", "BALODIS", "PĪLĪTE", "SĒNĪTE", "KAIJA", "LĀCIS", "V�
              "BITE", "DZENIS", "STĀRĶIS", "LAPSA", "KAĶIS", "ŠPROTE", "BRĒTLIŅA", "KĻAVA",
              "OZOLS", "MAIZĪTE", "GAILIS", "RUPUCIS", "SPĀRE", "GULBIS", "ALNIS", "BEBRS"]
 T["suggest"] = "IETEIKT"
+T["today"] = "ŠODIEN: {s}"
+T["leave"] = "LAI BEIGTU, AIZEJ PROM"
 for _k, _v in T.items():
     assert not font.unsupported(_v.replace("{name}", "").replace("{s}", "").replace("{n}", "")), _k
 
@@ -448,10 +450,20 @@ class App:
         if rows:
             line = T["record"].format(s=f"{rows[0]['name']} {front.format_score(rows[0]['score'])}")
             g.text(line, LO_W / 2, 126, pal.amber, align="center", shadow=pal.balsam)
+            # today's best: a target a visitor can still beat
+            today = self.store.board(front.id, front.rules, "1p", 1, since=self.midnight())
+            if today and today[0]["id"] != rows[0]["id"]:
+                line = T["today"].format(s=f"{today[0]['name']} {front.format_score(today[0]['score'])}")
+                g.text(line, LO_W / 2, 138, pal.verdigris, align="center", shadow=pal.balsam)
         return front
 
     def enter_attract(self):
         self.sound.music("menu")
+
+    @staticmethod
+    def midnight():
+        t = time.localtime()
+        return time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1))
 
     def do_attract(self, dt):
         g = self.g
@@ -636,7 +648,11 @@ class App:
                 ui.draw_figure(g.lo, self.demo(kd, slot=10 + i).body(), x, 171, 28, pal.verdigris,
                                outline=pal.balsam, hands=pal.plaster)
         else:
-            g.text(T["point"], LO_W / 2, 112, pal.concrete, align="center")
+            # nothing pointed at yet: a figure shows how to point, and how to stop
+            ui.draw_figure(g.lo, self.demo("point", slot=30).body(), 56, 140, 40, pal.verdigris,
+                           outline=pal.balsam, hands=pal.plaster)
+            g.text(T["point"], LO_W / 2, 108, pal.plaster, align="center", shadow=pal.balsam)
+            g.text(T["leave"], LO_W / 2, 154, pal.concrete, align="center")
         if not self.specs:
             g.text(T["no_games"], LO_W / 2, 60, pal.carmine, align="center")
         if pick == "quit":

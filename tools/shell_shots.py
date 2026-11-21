@@ -46,11 +46,11 @@ def main(out):
     go(0.8, [key(pygame.K_u)]); shot("02-joining")
     go(1.0); go(0.1, [key(pygame.K_u, False)])
     go(0.4); shot("03-hello")
-    go(3.0)
+    go(3.0); shot("04-menu")
     pup.mouse_hand = "right"
     tile = app.dwell.tiles[0]
     pup.mouse = (tile.rect.centerx, tile.rect.centery)
-    go(0.6); shot("04-menu-hover")
+    go(0.6); shot("04b-menu-hover")
     go(1.2)
     go(0.5); shot("05-practice")
     for _ in range(8):
