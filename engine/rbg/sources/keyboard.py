@@ -18,6 +18,26 @@ def _ease(cur, target, dt, speed):
     return cur + step * (1 if target > cur else -1)
 
 
+def _elbow(sh, w, upper, fore):
+    """Bend the elbow so the upper arm and forearm keep their lengths. If the
+    wrist is further than the arm is long (the mouse can ask for that), the
+    elbow sits on the straight line."""
+    d = math.dist(sh, w)
+    if d < 1e-6:
+        return (sh[0], sh[1] - upper, sh[2])
+    u = tuple((b - a) / d for a, b in zip(sh, w))
+    if d >= upper + fore:
+        return tuple(a + c * upper for a, c in zip(sh, u))
+    a = (upper * upper - fore * fore + d * d) / (2 * d)
+    h = math.sqrt(max(0.0, upper * upper - a * a))
+    down = (0.0, -1.0, 0.0)
+    dot = sum(x * y for x, y in zip(down, u))
+    perp = tuple(x - dot * y for x, y in zip(down, u))
+    n = math.sqrt(sum(x * x for x in perp))
+    perp = (0.0, 0.0, 1.0) if n < 1e-3 else tuple(x / n for x in perp)
+    return tuple(s0 + a * c + h * q for s0, c, q in zip(sh, u, perp))
+
+
 class Puppet:
     def __init__(self, scale=1.0, x=0.0, z=2.5, track_id=1):
         self.k = scale
@@ -35,6 +55,7 @@ class Puppet:
         self.mouth = None
         self.mouse_hand = "right"
         self.mouse = (200.0, 110.0)
+        self.mouse_live = True           # False while joining: arms hang so they measure true
         self.keys = set()
         self.present = True
         self.t = 0.0
@@ -110,14 +131,14 @@ class Puppet:
             w = (chest[0] + out * arm, chest[1] + upv * arm, j[s + "_shoulder"][2] - reach * arm)
             sh = j[s + "_shoulder"]
             j[s + "_wrist"] = w
-            j[s + "_elbow"] = ((sh[0] + w[0]) / 2, (sh[1] + w[1]) / 2, (sh[2] + w[2]) / 2)
+            j[s + "_elbow"] = _elbow(sh, w, upper, fore)
         return Body(self.track_id, j, color=(60, 90, 160))
 
     def _hand(self, side, sign, arm, hip_y, ankle_y, chest, j):
         """Wrist against the chest in arm lengths: (out, up, toward camera)."""
         keys = self.keys
         out, upv, reach = sign * 0.38, -0.92, 0.05         # hanging
-        if self.mouse_hand == side:
+        if self.mouse_hand == side and self.mouse_live:
             out, upv = hand_from_pointer(*self.mouse)
             reach = 0.25
         if pygame.K_b in keys:
@@ -197,6 +218,11 @@ class KeyboardSource(Source):
 
     def set_mouse(self, x, y):
         self.puppet.mouse = (x, y)
+
+    def hint(self, lock_state):
+        # A real arm cannot stretch; the mouse arm can. Keep it out of the
+        # body measurement taken while the player is being registered.
+        self.puppet.mouse_live = lock_state in ("active", "lost")
 
     def poll(self, now):
         if self.last is None:

@@ -317,6 +317,31 @@ def test_direct_game_round():
     return app
 
 
+def test_mouse_hand_in_a_direct_game():
+    """With --game the lock is automatic: the pointer must sit under the mouse and
+    every click must lunge, wherever the mouse was when the round began."""
+    app = make_app("paraugs")
+    pygame.mouse.get_focused = lambda: False
+    pup = app.source.puppet
+    pup.mouse = (70, 113)
+    run_app(app, 1.5)
+    assert abs(app.lock.base.arm - 0.57) < 0.01, app.lock.base.arm
+    from rbg.inputs import PlayerInput, build_actions
+    inp = PlayerInput(build_actions({"actions": {"TVER": {"move": "lunge"}}}))
+    n = 0
+    for mouse in ((70, 113), (250, 40), (160, 150), (20, 20)):
+        pup.mouse = mouse
+        for i in range(60 * 3):
+            ev = [pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(0, 0))] if i % 60 == 30 else []
+            app.step(1 / 60, ev)
+            inp.tick(1 / 60, app.frames)
+            n += len(inp.events)
+        p = inp.pointer("right")
+        assert abs(p.x - mouse[0]) < 2 and abs(p.y - mouse[1]) < 2, (mouse, p.x, p.y)
+    assert n == 12, n
+    app.close()
+
+
 def test_full_shell_flow():
     data = tempfile.mkdtemp()
     app = make_app(None, data)

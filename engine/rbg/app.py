@@ -201,6 +201,7 @@ class App:
         if pygame.mouse.get_focused():
             self.source.set_mouse(*self.g.window_to_lo(self.window, pygame.mouse.get_pos()))
         frames = []
+        self.source.hint(self.lock.state)
         for bf in self.source.poll(self.now):
             if self.recorder:
                 self.recorder.write(bf)
