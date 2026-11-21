@@ -2,7 +2,7 @@ id = "pedejais-tramvajs"
 title = "Pēdējais tramvajs"
 cover = "../../covers/pedejais-tramvajs.png"
 players = [1]
-rules = 1
+rules = 2
 on_lost = "pause"
 practice = ["LEC", "TUPIES"]
 
