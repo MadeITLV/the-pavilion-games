@@ -407,7 +407,7 @@ uv run engine/run.py --check                 # load every game, validate manifes
 ```
 
 Options: `--render-scale N` (full screen on a very big display, see section 8), `--input keyboard|replay|realsense|webcam` (default keyboard), `--replay FILE`,
-`--record FILE`, `--seed N`, `--window 1280x720`, `--fullscreen`, `--practice`, `--mute`,
+`--record FILE`, `--seed N`, `--window 1280x720`, `--windowed`, `--display N`, `--fullscreen` (default), `--practice`, `--mute`,
 `--data FOLDER` (scores and profiles, default `data/` beside `engine/`), `--body 0.7`
 (a smaller keyboard puppet, to test body scaling and recognition).
 
@@ -512,10 +512,14 @@ uv run engine/run.py --kiosk --input realsense
 - `--turn-rounds 3`: after three rounds, when somebody is waiting, `app.turn_over` is
   true and the result screen may ask the player to make room.
 
-Big displays: drawing gets slower with the square of the window size. In full screen the
-engine draws at no more than 1920x1080 (scale 6) and lets the graphics card enlarge that
-in whole steps, so a 4K screen costs the same as a 1080p one. `--render-scale 3` or `4`
-lowers the drawing size further on a slow computer.
+Full screen and big displays: the engine starts in full screen (`--windowed` or
+`--window 1280x720` for a window). With more than one display it opens on the biggest,
+so an external monitor wins over a laptop's own screen; `--display N` picks one (0 is
+the first). Drawing gets slower with the square of the picture size, so on a display
+bigger than 1280x720 the engine draws at 1280x720 (scale 4, the sprites' own density,
+so nothing is lost) and the graphics card enlarges it to fill the screen: a 4K monitor
+costs the same as a small laptop. `--render-scale 3` lowers the drawing size further on
+a slow computer; `--render-scale 6` draws at up to 1920x1080 on a fast one.
 
 With or without `--kiosk`:
 

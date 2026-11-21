@@ -8,17 +8,28 @@ LO_W, LO_H = 320, 180
 SPRITE_DENSITY = 4          # sprite pixels per lo unit when no height is given
 
 
-def pick_render_scale(desktop, cap=6):
-    """How big to draw for a full-screen display: (scale, times).
-    The picture is drawn at 320*scale by 180*scale and the display shows every
-    pixel `times` times. Drawing gets slower with the square of the scale, so above
-    `cap` the graphics card does the rest of the enlarging, in whole steps."""
+def pick_render_scale(desktop, cap=4):
+    """How big to draw for a full-screen display: (scale, gpu).
+    The picture is drawn at 320*scale by 180*scale. Drawing gets slower with the
+    square of the scale, so a display bigger than `cap` steps gets the picture
+    drawn at `cap` and the graphics card enlarges it to fill the screen (gpu True).
+    4 is the default cap because sprites carry 4 pixels per lo unit: drawing any
+    bigger only enlarges them on the processor, which the graphics card does for free."""
     fit = max(1, min(desktop[0] // LO_W, desktop[1] // LO_H))
     if fit <= cap:
-        return fit, 1
-    lo = min(4, cap)
-    best = max(range(lo, cap + 1), key=lambda r: (r * (fit // r), r))
-    return best, fit // best
+        return fit, False
+    return max(1, cap), True
+
+
+def pick_display(sizes, wanted=None):
+    """Which display to open full screen on. wanted = an index from --display;
+    otherwise the biggest one, and of equal ones the last (an external screen
+    is listed after the built-in one)."""
+    if not sizes:
+        return 0
+    if wanted is not None:
+        return max(0, min(len(sizes) - 1, wanted))
+    return max(range(len(sizes)), key=lambda i: (sizes[i][0] * sizes[i][1], i))
 
 
 class G:

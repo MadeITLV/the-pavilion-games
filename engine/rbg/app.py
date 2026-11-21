@@ -163,28 +163,32 @@ class App:
     def __init__(self, args, source):
         self.args = args
         self.source = source
-        flags = pygame.FULLSCREEN if args.fullscreen else 0
-        size = (0, 0) if args.fullscreen else args.window
         pygame.init()
         pygame.display.set_caption("Rīgas spēļu zāle")
         self.window = None
         if args.fullscreen:
-            # a very big display: draw at a size the processor can fill 60 times a
-            # second and let the graphics card enlarge it in whole steps
-            from .render import pick_render_scale
+            # full screen on the chosen display (the biggest one unless --display says);
+            # on a big display draw at a size the processor fills 60 times a second
+            # and let the graphics card enlarge it to the whole screen
+            from .render import pick_render_scale, pick_display
             try:
-                desktop = pygame.display.get_desktop_sizes()[0]
-                scale, times = pick_render_scale(desktop, getattr(args, "render_scale", None) or 6)
-                if times > 1:
+                sizes = pygame.display.get_desktop_sizes()
+                d = pick_display(sizes, getattr(args, "display", None))
+                scale, gpu = pick_render_scale(sizes[d], getattr(args, "render_scale", None) or 4)
+                if gpu:
                     self.window = pygame.display.set_mode((LO_W * scale, LO_H * scale),
-                                                          pygame.FULLSCREEN | pygame.SCALED)
-                    print(f"display {desktop[0]}x{desktop[1]}: drawing at {LO_W * scale}x{LO_H * scale}, "
-                          f"shown {times} times enlarged")
-            except (pygame.error, IndexError, AttributeError) as e:
-                print("scaled full screen not available, drawing at full size:", e, file=sys.stderr)
+                                                          pygame.FULLSCREEN | pygame.SCALED, display=d)
+                else:
+                    self.window = pygame.display.set_mode((0, 0), pygame.FULLSCREEN, display=d)
+                print(f"full screen on display {d} of {len(sizes)} ({sizes[d][0]}x{sizes[d][1]}): "
+                      f"drawing at {LO_W * scale}x{LO_H * scale}" + (", enlarged by the graphics card" if gpu else ""))
+            except (pygame.error, IndexError, AttributeError, TypeError) as e:
+                print("full screen on the chosen display not available:", e, file=sys.stderr)
                 self.window = None
-        if self.window is None:
-            self.window = pygame.display.set_mode(size, flags)
+            if self.window is None:
+                self.window = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        else:
+            self.window = pygame.display.set_mode(args.window)
         ww, wh = self.window.get_size()
         self.g = G(max(1, min(ww // LO_W, wh // LO_H)))
         self.g.crt = getattr(args, "crt", "soft")

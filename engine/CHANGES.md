@@ -3,6 +3,14 @@
 Newest first. Each entry says what changed and why. The contract itself is in
 `engine/README.md`.
 
+## 2026-11-21: full screen by default, on the biggest display
+
+`run.py` starts in full screen unless `--window`/`--windowed` is given (headless runs
+with `SDL_VIDEODRIVER=dummy` stay windowed). `--display N` picks the display; by default
+`render.pick_display` takes the biggest, so an external monitor wins. `pick_render_scale`
+now returns `(scale, gpu)` and caps the drawing at scale 4 (1280x720, the sprites' own
+density); bigger displays get `FULLSCREEN | SCALED` and the graphics card fills the screen.
+
 ## 2026-11-21: a webcam's guesses about size and distance, put right
 
 A webcam has no depth, so the camera source takes every torso to be half a metre long
