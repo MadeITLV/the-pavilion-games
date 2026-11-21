@@ -3,39 +3,30 @@
 The digitized sprites are made from photographs in the [Open Images](https://storage.googleapis.com/openimages/web/index.html) dataset.
 Each photo is listed there under the Creative Commons Attribution 2.0 licence (CC BY 2.0,
 https://creativecommons.org/licenses/by/2.0/). The photos were cut out, shrunk, recoloured and reduced to a small
-palette by `tools/photosprite.py`. Which sprite uses which photo is written in `tools/digitize_games.py`, in
-`tools/digitize_scenery.py` (the living backdrops: Baravika's far pines and squirrel, Kanāla pīles' gulls), in
-`tools/digitize_forest.py` (Baravika's forest itself: pine and birch bark on the trunks, the moss and pine-needle floor,
-the ferns and stumps by the path, and the cassette tape) and in
-`games/tirgus-cirtiens/make_assets.py`. The drifting clouds in Tirgus cirtiens, Jumta balodis, Uz kortočkām, Goda sardze and Mikriņš
-(`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`.
-Kanāla pīles' canal scenery (`fons_foto.png`: the old town houses, willows, granite wall, setts and grass;
-`udens.png`: the drifting canal water) is made from photos by `tools/digitize_canal.py`.
+palette by `tools/photosprite.py`. Which sprite uses which photo is written in the script that makes it:
 
-| Open Images id | Title | Author | Source |
-| --- | --- | --- | --- |
-| `06b255fa64d55ab5` | Hamilton Avenue Recreation Ground, SUTTON, Surrey, Greater London (4) | Tony Monblat | https://farm6.staticflickr.com/5623/20792642581_62d97cd2ce_o.jpg |
-| `08b3c320192522bd` | grass2 | Thanasis Anastasiou | https://c6.staticflickr.com/4/3405/3440241803_006b1fb521_o.jpg |
-| `10640e5a9704050e` | Dresden mit Frauenkirche | Dirk Vorderstraße | https://c7.staticflickr.com/8/7459/10566265365_752704c324_o.jpg |
-| `04644a8486f5fa0c` | Above Ground Tree Roots | frankieleon | https://www.flickr.com/photos/armydre2008/3205168138 |
-(`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`. Tirgus cirtiens' market
-pavilions, its counter, awning valance and floor, and its scale come from `tools/digitize_market.py` (a sports hall's
-block wall, glass-block windows, corrugated roof and concrete floor; a garden awning's folds; a weathered plank wall;
-a dial kitchen scale).
+- `tools/digitize_games.py`: the games' sprites; with `--scenery`, the drifting clouds (`makoni.png`) used in
+  Tirgus cirtiens, Jumta balodis, Uz kortočkām, Goda sardze and Mikriņš.
+- `tools/digitize_scenery.py`: the living backdrops (Baravika's far pines and squirrel, Kanāla pīles' gulls).
+- `tools/digitize_forest.py`: Baravika's forest itself (pine and birch bark on the trunks, the moss and
+  pine-needle floor, the ferns and stumps by the path, and the cassette tape).
+- `tools/digitize_canal.py`: Kanāla pīles' canal scenery (`fons_foto.png`: the old town houses, willows, granite
+  wall, setts and grass; `udens.png`: the drifting canal water).
+- `tools/digitize_market.py`: Tirgus cirtiens' market pavilions, counter, awning valance, floor and scale.
+- `tools/digitize_sardze.py`: Goda sardze's square (lindens, stone monument, granite steps, carnations, cobbles)
+  and the child's balloon and the tourist's camera.
+- `games/tirgus-cirtiens/make_assets.py`: Tirgus cirtiens' goods.
 
 | Open Images id | Title | Author | Source |
 | --- | --- | --- | --- |
 | `02e4ed82c924eb5f` | P1080974 | Sarah | https://www.flickr.com/photos/dm-set/3730083545 |
+| `04644a8486f5fa0c` | Above Ground Tree Roots | frankieleon | https://www.flickr.com/photos/armydre2008/3205168138 |
+| `06b255fa64d55ab5` | Hamilton Avenue Recreation Ground, SUTTON, Surrey, Greater London (4) | Tony Monblat | https://farm6.staticflickr.com/5623/20792642581_62d97cd2ce_o.jpg |
+| `08b3c320192522bd` | grass2 | Thanasis Anastasiou | https://c6.staticflickr.com/4/3405/3440241803_006b1fb521_o.jpg |
+| `08d83762a3d0a5c2` | Things are starting to green up fast here in Texas. | Mike P. | https://www.flickr.com/photos/ncmichael2k3/16965546575 |
+| `10640e5a9704050e` | Dresden mit Frauenkirche | Dirk Vorderstraße | https://c7.staticflickr.com/8/7459/10566265365_752704c324_o.jpg |
 | `15af9b72490c2251` | Watermelon. | Henrique Yasuda | https://www.flickr.com/photos/henriquetyds/12854773935/ |
 | `183bbe471e68c820` | bear scratches in tree | Jimmie | https://www.flickr.com/photos/jimmiehomeschoolmom/4814516065 |
-(`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`. Goda sardze's square
-(the lindens, the stone monument, the red granite steps, the carnations at its foot and the cobbles) and its
-child's balloon and tourist's camera are made by `tools/digitize_sardze.py`.
-
-| Open Images id | Title | Author | Source |
-| --- | --- | --- | --- |
-| `08d83762a3d0a5c2` | Things are starting to green up fast here in Texas. | Mike P. | https://www.flickr.com/photos/ncmichael2k3/16965546575 |
-| `15af9b72490c2251` | Watermelon. | Henrique Yasuda | https://www.flickr.com/photos/henriquetyds/12854773935/ |
 | `1a2a2ac059b13bf9` | 2007-05-07 | Guillaume Baviere | https://www.flickr.com/photos/84554176@N00/509846933 |
 | `1f9e442ffc11ccde` | Seagull | Tim McNamara | https://www.flickr.com/photos/33911344@N03/13946524642 |
 | `20d50fc921fe8829` | Olympus OM-30 (front) | Tim Williams | https://www.flickr.com/photos/timmythesuk/195779313 |
@@ -47,16 +38,14 @@ child's balloon and tourist's camera are made by `tools/digitize_sardze.py`.
 | `2a28a6dbfeeed164` | Squirrel turning | Richard North | https://www.flickr.com/photos/richardnorth/6884451876 |
 | `34f2b37f1d5618e1` | tree | Sheila in Moonducks | https://www.flickr.com/photos/aspis7/5075169756 |
 | `3a959dcaa12481df` | Pacific_cod_-_cropped | GrrlScientist | https://www.flickr.com/photos/30540563@N08/12835232793/ |
+| `3cb2aced760142e7` | Carnations | Elizabeth McClay | https://www.flickr.com/photos/emcclay/4588289250 |
 | `473015509db3da2c` | Tallinn | Petr Magera | https://c5.staticflickr.com/9/8511/8374161944_e5e82d3e30_o.jpg |
 | `49503fe11acb5f7a` | Potato Mickey | KateMonkey | https://www.flickr.com/photos/katemonkey/4639647687 |
-| `50cc2a357615670e` | Grund | Boyko Blagoev | https://c7.staticflickr.com/4/3869/14881461343_8fe76faf85_o.jpg |
-| `3cb2aced760142e7` | Carnations | Elizabeth McClay | https://www.flickr.com/photos/emcclay/4588289250 |
-| `49503fe11acb5f7a` | Potato Mickey | KateMonkey | https://www.flickr.com/photos/katemonkey/4639647687 |
 | `4a7ce6fc500d9432` | Obelisk | Christine Wagner | https://www.flickr.com/photos/christine-wagner/15875108540 |
+| `4ebfa52f6d06a18c` | Leifheit's Soehnle Silvia kitchen scale | Leifheit International USA | https://www.flickr.com/photos/mediacenterleifheitusa/6880646611 |
+| `50cc2a357615670e` | Grund | Boyko Blagoev | https://c7.staticflickr.com/4/3869/14881461343_8fe76faf85_o.jpg |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
 | `652ae6572f100bea` | Red Balloons | Kendall | https://www.flickr.com/photos/kendallsentertaininglife/3551551191 |
-| `4ebfa52f6d06a18c` | Leifheit's Soehnle Silvia kitchen scale | Leifheit International USA | https://www.flickr.com/photos/mediacenterleifheitusa/6880646611 |
-| `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
 | `66971d46b0209da9` | Yellow & Green Retractable Awning | European Rolling Shutters | https://www.flickr.com/photos/ersshading/16992654531 |
 | `68e5366037a672d9` | Jew's Ear | OakleyOriginals | https://www.flickr.com/photos/oakleyoriginals/3569013292 |
 | `73a1ffb704222608` | Cut Flowers | Shaun Battick | https://www.flickr.com/photos/sbat65/6444908947 |
@@ -68,12 +57,12 @@ child's balloon and tourist's camera are made by `tools/digitize_sardze.py`.
 | `9afab31afacbba12` | wardrobe revamp | Sean MacEntee | https://www.flickr.com/photos/smemon/4951453299 |
 | `a79445d4edb4125d` | Minnemynt fra Kroningen 1906 - 2 kroner (Advers) | Municipal Archives of Trondheim | https://www.flickr.com/photos/trondheim_byarkiv/9208397006 |
 | `acbef071c62c9698` | mushroom | garycycles | https://www.flickr.com/photos/garycycles3/4985425227 |
-| `b95c3949ca123a55` | P1000291.JPG | Shinichi Haramizu | https://farm6.staticflickr.com/4136/4935174320_9ba3e23e42_o.jpg |
 | `aef1a42597adc655` | 2012-09-20 14-16-35 - 0001_resize | Peter Long | https://www.flickr.com/photos/peterlong/8007531835 |
+| `b95c3949ca123a55` | P1000291.JPG | Shinichi Haramizu | https://farm6.staticflickr.com/4136/4935174320_9ba3e23e42_o.jpg |
 | `c7d1b8d77ca90b86` | Fruits de Saison 2 | B. Carlson | https://www.flickr.com/photos/bcinfrance/403675289 |
 | `cc2cd347c10183c5` | Seagulls | Just some dust | https://www.flickr.com/photos/craigallen/11759147595 |
-| `cccb74cb779e583d` | The Wall | Tripp | https://c6.staticflickr.com/2/1332/1029750589_6ffd8fdc5b_o.jpg |
 | `ccc24c5734983c88` | Pink Granite | S. Rae | https://www.flickr.com/photos/35142635@N05/5474453747 |
+| `cccb74cb779e583d` | The Wall | Tripp | https://c6.staticflickr.com/2/1332/1029750589_6ffd8fdc5b_o.jpg |
 | `cd8b201d73fe64dd` | Colegio Pies Descalzos | Corona Mejora Tu Vida CORONA | https://www.flickr.com/photos/disenoyarquitectura/4707723782 |
 | `cf7514ac8da0b6fd` | Split Oak Basket | Bob | https://www.flickr.com/photos/mullica/9599145637 |
 | `d5e88c84f58b9a82` | Water off a duck's back | Paul Albertella | https://www.flickr.com/photos/paulspace/86203474 |
