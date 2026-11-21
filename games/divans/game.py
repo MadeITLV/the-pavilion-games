@@ -16,6 +16,8 @@ CEIL, FLOOR = rules.CEIL, rules.FLOOR
 HEIGHT = 96                         # screen units a standing player is tall
 STAND = {1: (160,), 2: (rules.SPAN[2][0], rules.SPAN[2][1])}
 PAINT = (104, 150, 132)             # the lower half of every stairwell wall
+DENSITY = 4                         # photo sprite pixels per lo unit
+BAR = 80                            # the HUD bar of how far up the house we are, lo units wide
 
 
 class Divans(Game):
@@ -32,6 +34,9 @@ class Divans(Game):
         self.loose = []                                # [x, y, vx, vy, spin]: cushions knocked off
         self.stray = None                              # [x, dir]: the cat on the floor after it slid off
         self.fitted = {}                               # photo sprites stretched to a thing's box, by size
+        self.later = []                                # [seconds, what, n]: the home tally, played out in beats
+        self.hop = 0.0                                 # seconds of the cat's jump for joy
+        self.fled = False                              # the cat jumped off a wedged sofa
 
     def format_score(self, n):
         return str(n)
@@ -76,24 +81,40 @@ class Divans(Game):
                     self.ctx.sound("coin", 0.7)
             elif kind == "bump":
                 fx.bad(x, y, t("say.free" if info["free"] else "say.bump"))
-                fx.shake(0.25)
                 self.ctx.sound("thud", 1.0)
+                fx.dust(x, y + rules.THICK, n=6, color=pal.plaster, width=12)    # plaster off the wall
                 if not info["free"]:
+                    fx.hitstop(0.05)                                             # the knock lands
                     self.loose.append([x, y - 8, -60.0, -140.0, 0.0])
                     self.ctx.sound("hurt", 0.6)
                     line = t("neighbour.n%d" % (r.bumps % 5))      # a neighbour has something to say
                     fx.pop(line, min(W - 70, max(70, x + 40)), 150, pal.plaster, 1.0, life=1.8, rise=6)
+                    if info["cushions"] == 0:                      # the next knock wedges it: say so, once
+                        fx.banner(t("say.last"), pal.carmine, 2.0, 1.6, y=44)
+                        self.ctx.sound("count", 0.6, pitch=-5)
             elif kind == "stuck":
                 fx.bad(x, y, t("say.bump"))
-                fx.shake(0.5)
+                fx.shake(0.4)
+                fx.hitstop(0.12)
+                fx.shards(x, y, pal.brick, 8, 80)                  # a splinter of the frame, a tuft of the sofa
+                fx.dust(x, y + rules.THICK, n=14, color=pal.plaster, width=30)
                 self.ctx.sound("thud", 1.0)
+                self.ctx.sound("crunch", 0.7)
+                if r.cat_on:                                       # the cat has had enough of moving day
+                    cx, cy = r.cat_xy()
+                    fx.pop(t("say.cat_off"), cx, cy - 12, pal.plaster, 1.4)
+                    self.ctx.sound("meow", 0.8)
+                    self.fled = True
+                    self.stray = [cx, -1]
             elif kind == "cat_off":
                 fx.pop(t("say.cat_off"), x, y - 10, pal.plaster, 1.4)
+                fx.burst(x, y, pal.balsam, n=6, speed=40, life=0.4, size=1)      # fur
                 self.ctx.sound("boing", 0.7)
                 self.ctx.sound("meow", 0.7)
                 self.stray = [x, info["side"]]
             elif kind == "cat_back":
                 self.stray = None
+                fx.ring(x, y - 6, 2, 14, pal.amber, 0.35)
                 self.ctx.sound("blip", 0.6)
         for key, f in r.messages:
             if key == "go":
@@ -102,19 +123,34 @@ class Divans(Game):
             elif key == "floor":
                 self.note = (t("say.floor", n=f["n"], points=f["points"]), 2.2, pal.amber)
                 self.ctx.sound("chime", 0.8)
+                fx.bump("floor")
+                fx.bump("score")
+                fx.ring(W / 2 - BAR / 2 + BAR * (f["n"] - 1) / rules.FLOORS, 15, 2, 12, pal.amber, 0.4)
                 if f["cat"]:
-                    fx.pop(t("say.cat"), W / 2, 148, pal.plaster, 1.0, life=1.8)
+                    fx.pop(t("say.cat"), W / 2, 152, pal.plaster, 1.0, life=1.8, rise=4)
             elif key == "home":
-                self.note = (t("say.home", points=f["points"]), 3.0, pal.amber)
-                fx.confetti()
-                self.ctx.sound("fanfare")
+                self._home(f)
             elif key == "stuck":
-                self.note = (t("say.stuck", n=f["floor"]), 9.0, pal.carmine)
+                self.note = (t("say.stuck", n=f["floor"]), 9.0, pal.lite(pal.carmine, 0.3))
                 self.ctx.sound("lose")
             elif key == "cheer":
                 fx.banner(t("say.cheer"), pal.amber, 1.0, 1.4, y=112)
                 self.ctx.sound("cheer", 0.6)
         self.note = (self.note[0], self.note[1] - dt, self.note[2])
+        self.hop = max(0.0, self.hop - dt)
+        for item in self.later:                                            # the home tally, a beat at a time
+            item[0] -= dt
+        due = [item for item in self.later if item[0] <= 0]
+        self.later = [item for item in self.later if item[0] > 0]
+        for _, what, n in due:
+            if what == "cushion":                                          # every cushion still on pays, one by one
+                x, y = self._cushion_xy(n)
+                fx.pop(f"+{rules.CUSHION_POINTS}", x, y - 10, pal.amber, 1.2, life=1.1, rise=18)
+                fx.burst(x, y, pal.amber, n=8, speed=50, life=0.4, size=1)
+                self.ctx.sound("coin", 0.6, pitch=3 * n)
+            elif what == "next":                                           # and the next house is already waiting
+                fx.banner(t("say.next", n=n), pal.amber, 2.0, 1.8, y=52)
+                self.ctx.sound("go", 0.5)
 
         for c in self.loose:
             c[3] += 420 * dt
@@ -130,6 +166,29 @@ class Divans(Game):
         if r.done:
             return self._result()
         return None
+
+    def _home(self, f):
+        """The sofa is in: a moment for it before the next house starts."""
+        t, pal, fx = self.ctx.t, self.ctx.pal, self.fx
+        fx.banner(t("say.home"), pal.amber, 3.0, 1.8, y=50)
+        fx.pop(f"+{f['points']}", 40, 24, pal.amber, 1.6, life=1.6, rise=8)        # under the score it joins
+        fx.confetti(n=70)
+        fx.flash(pal.amber, 0.25, 80)
+        fx.ring(W / 2, 64, 6, 90, pal.amber, 0.6, 2)
+        fx.shake(0.2)
+        fx.bump("score")
+        self.ctx.sound("fanfare")
+        self.note = ("", 0.0, pal.amber)
+        self.hop = 0.5                                                     # the cat jumps for joy
+        self.later = [[0.6 + 0.25 * i, "cushion", i] for i in range(f["cushions"])]
+        self.later.append([2.0, "next", f["houses"] + 1])
+
+    def _cushion_xy(self, i):
+        """The middle of the ith cushion on the sofa, as _sofa draws it."""
+        r = self.round
+        lx, rx = r.lx - 9, r.rx + 9
+        x = lx + 11 + (i + 0.5) * (rx - lx - 22) / rules.CUSHIONS
+        return x, r.y_at(x) - rules.THICK - 1
 
     def _result(self, **more):
         res = self.round.result()
@@ -149,15 +208,37 @@ class Divans(Game):
         self._things(g)
         self._hud(g)
 
+    def _colours(self, pal):
+        """The stairwell's mixed colours, worked out once instead of every frame."""
+        c = self.__dict__.get("_c")
+        if c is None:
+            c = self._c = {
+                "wall": pal.dark(pal.verdigris, 0.2), "frame": pal.dark(pal.brick, 0.6),
+                "scuff": pal.dark(PAINT, 0.15), "tile": pal.dark(pal.concrete, 0.15),
+                "rail": pal.dark(pal.brick, 0.3), "shine": pal.lite(pal.brick, 0.15),
+                "glow": {lamp: (pal.lite(pal.plaster, 0.25 * lamp), pal.lite(pal.amber, 0.5 * lamp))
+                         for lamp in (0.85, 1.0)},
+            }
+        return c
+
+    def _backdrop(self, lo, pal):
+        """The walls, slab and floor that never move: drawn once, blitted every frame."""
+        base = self.__dict__.get("_base")
+        if base is None:
+            base = self._base = pygame.Surface(lo.get_size(), 0, lo)
+            base.fill(pal.plaster)
+            pygame.draw.rect(base, pal.dark(pal.concrete, 0.35), (0, 0, W, CEIL))                  # the ceiling slab
+            pygame.draw.rect(base, pal.dark(pal.concrete, 0.55), (0, CEIL - 2, W, 2))
+            pygame.draw.rect(base, PAINT, (0, 104, W, FLOOR - 104))                                # oil paint, shoulder high
+            pygame.draw.rect(base, pal.dark(PAINT, 0.3), (0, 102, W, 2))
+            pygame.draw.rect(base, pal.concrete, (0, FLOOR, W, H - FLOOR))
+            pygame.draw.rect(base, pal.dark(pal.concrete, 0.3), (0, FLOOR, W, 2))
+        lo.blit(base, (0, 0))
+
     def _stairwell(self, g):
         lo, pal, r = g.lo, g.pal, self.round
-        lo.fill(pal.plaster)
-        pygame.draw.rect(lo, pal.dark(pal.concrete, 0.35), (0, 0, W, CEIL))                  # the ceiling slab
-        pygame.draw.rect(lo, pal.dark(pal.concrete, 0.55), (0, CEIL - 2, W, 2))
-        pygame.draw.rect(lo, PAINT, (0, 104, W, FLOOR - 104))                                # oil paint, shoulder high
-        pygame.draw.rect(lo, pal.dark(PAINT, 0.3), (0, 102, W, 2))
-        pygame.draw.rect(lo, pal.concrete, (0, FLOOR, W, H - FLOOR))
-        pygame.draw.rect(lo, pal.dark(pal.concrete, 0.3), (0, FLOOR, W, 2))
+        c = self._colours(pal)
+        self._backdrop(lo, pal)
         off = self.scroll
         window, door = self.ctx.image("logs.png"), self.ctx.image("durvis.png")
         for i in range(-1, 4):                                                               # landing windows between the doors
@@ -169,37 +250,37 @@ class Divans(Game):
                 if n % 3 == 1:                                                              # someone's geranium
                     pygame.draw.rect(lo, pal.brick, (x + 4, 85, 7, 7))
                     for dx, dy in ((5, 81), (8, 79), (10, 82), (6, 78)):
-                        lo.fill(pal.dark(pal.verdigris, 0.2), (x + dx, dy + 2, 2, 3))
+                        lo.fill(c["wall"], (x + dx, dy + 2, 2, 3))
                         lo.fill(pal.carmine, (x + dx, dy, 2, 2))
         for i in range(-1, 4):                                                               # doors going by
             n = int(off // 140) + i
             x = n * 140 - off + 60
             if -40 < x < W + 10 and n >= 0:
-                pygame.draw.rect(lo, pal.dark(pal.brick, 0.6), (x - 1, 90, 32, FLOOR - 90))  # the frame
+                pygame.draw.rect(lo, c["frame"], (x - 1, 90, 32, FLOOR - 90))                # the frame
                 lo.blit(door, (round(x), 91))                                               # a photographed flat door
                 lo.fill(pal.balsam, (x + 14, 102, 2, 2))                                     # the peephole
                 pygame.draw.rect(lo, pal.amber, (x + 3, 131, 3, 3))                         # the handle
-                pygame.draw.rect(lo, pal.dark(pal.brick, 0.6), (x - 2, FLOOR - 1, 34, 2))    # a doormat
+                pygame.draw.rect(lo, c["frame"], (x - 2, FLOOR - 1, 34, 2))                  # a doormat
                 g.text(str(1 + n % 20 + 3 * (n // 3)), x + 15, 92, pal.plaster, align="center")
-                pygame.draw.rect(lo, pal.dark(PAINT, 0.15), (x + 34, 118 + n % 4 * 5, 6, 3))   # scuffs in the paint
-        lamp = 0.85 + 0.15 * (math.sin(self.clock * 31) > 0.97)                              # the bulb buzzes now and then
+                pygame.draw.rect(lo, c["scuff"], (x + 34, 118 + n % 4 * 5, 6, 3))            # scuffs in the paint
+        lamp = 1.0 if math.sin(self.clock * 31) > 0.97 else 0.85                             # the bulb buzzes now and then
+        glow, bulb = c["glow"][lamp]
         for i in range(-1, 4):                                                               # bare bulbs under the slab
             n = int(off // 140) + i
             x = n * 140 - off + 95
             if -30 < x < W + 30:
-                glow = pal.lite(pal.plaster, 0.25 * lamp)
                 pygame.draw.circle(lo, glow, (round(x), CEIL + 12), 16)
                 pygame.draw.line(lo, pal.balsam, (round(x), CEIL), (round(x), CEIL + 8), 1)
-                pygame.draw.circle(lo, pal.lite(pal.amber, 0.5 * lamp), (round(x), CEIL + 11), 3)
+                pygame.draw.circle(lo, bulb, (round(x), CEIL + 11), 3)
         for i in range(-1, 12):                                                              # floor tiles
             x = (i * 32) - off % 32
-            pygame.draw.rect(lo, pal.dark(pal.concrete, 0.15), (x, FLOOR + 2, 1, H - FLOOR))
+            lo.fill(c["tile"], (x, FLOOR + 2, 1, H - FLOOR))
         for i in range(-1, 8):                                                               # the railing in front
             x = (i * 48) - (off * 1.25) % 48
-            pygame.draw.rect(lo, pal.balsam, (x, H - 12, 2, 12))
-            pygame.draw.rect(lo, pal.balsam, (x + 24, H - 12, 1, 12))
-        pygame.draw.rect(lo, pal.dark(pal.brick, 0.3), (0, H - 13, W, 3))
-        pygame.draw.rect(lo, pal.lite(pal.brick, 0.15), (0, H - 13, W, 1))                    # worn shiny by hands
+            lo.fill(pal.balsam, (x, H - 12, 2, 12))
+            lo.fill(pal.balsam, (x + 24, H - 12, 1, 12))
+        lo.fill(c["rail"], (0, H - 13, W, 3))
+        lo.fill(c["shine"], (0, H - 13, W, 1))                                               # worn shiny by hands
 
     @staticmethod
     def _shear(g, img, lx, rx, yl, yr, top):
@@ -208,12 +289,29 @@ class Divans(Game):
         line, so the shape keeps the rules' upright thickness at any tilt.
         top: where the sprite's top edge sits, in lo units from the line."""
         k, hd = g.scale, g.hd
-        step, h = k, img.get_height()
+        w, h = img.get_size()
         x0 = round(lx * k)
         slope = (yr - yl) / (rx - lx)
-        for sx in range(0, img.get_width(), step):
-            y = yl + slope * ((sx + step / 2) / k) + top
-            hd.blit(img, (x0 + sx, round(y * k)), (sx, 0, step, h))
+        start, at = 0, None                            # columns that land on the same row go in one blit
+        for sx in range(0, w, k):
+            y = round((yl + slope * ((sx + k / 2) / k) + top) * k)
+            if y != at:
+                if at is not None:
+                    hd.blit(img, (x0 + start, at), (start, 0, sx - start, h))
+                start, at = sx, y
+        hd.blit(img, (x0 + start, at), (start, 0, w - start, h))
+
+    def _at_scale(self, g, name):
+        """A photo sprite (4 px per lo unit) at the screen's own scale, made once."""
+        key = (name, g.scale)
+        img = self.fitted.get(key)
+        if img is None:
+            src = self.ctx.image(name)
+            img = src if g.scale == DENSITY else pygame.transform.scale(
+                src, (max(1, round(src.get_width() * g.scale / DENSITY)),
+                      max(1, round(src.get_height() * g.scale / DENSITY))))
+            self.fitted[key] = img
+        return img
 
     def _sofa(self, g):
         r = self.round
@@ -221,8 +319,8 @@ class Divans(Game):
         lx, rx = r.lx - 9, r.rx + 9                    # the photographed sofa, arms and all (as drawn before)
         yl, yr = r.y_at(lx) + jolt, r.y_at(rx) + jolt
         T = rules.THICK
-        self._shear(g, self.ctx.image("divans_%d.png" % self.n), lx, rx, yl, yr, -T - 7)
-        cushion = self.ctx.image("spilvens.png")       # 15 x 12 lo, leaning on the back
+        self._shear(g, self._at_scale(g, "divans_%d.png" % self.n), lx, rx, yl, yr, -T - 7)
+        cushion = self._at_scale(g, "spilvens.png")    # 15 x 12 lo, leaning on the back
         cw = cushion.get_width() / g.scale
         seat = (rx - lx - 22) / rules.CUSHIONS
         for i in range(r.cushions):
@@ -233,9 +331,10 @@ class Divans(Game):
             self._shear(g, cushion, a, b, ya, yb, -T - 7)
         for x, y, _, _, spin in self.loose:
             g.sprite(cushion, x, y, h=12, angle=spin)
-        if r.cat_on:
+        if r.cat_on and not self.fled:
             cx, cy = r.cat_xy()
-            self._cat(g, cx, cy - 7 + jolt, sit=abs(r.tilt) <= rules.CAT_HOLD, face=-1 if r.tilt > 0 else 1)
+            leap = math.sin(self.hop / 0.5 * math.pi) * 8 if self.hop > 0 else 0.0
+            self._cat(g, cx, cy - 7 + jolt - leap, sit=abs(r.tilt) <= rules.CAT_HOLD, face=-1 if r.tilt > 0 else 1)
         elif self.stray:
             self._cat(g, self.stray[0], FLOOR, sit=False, face=self.stray[1])
 
@@ -311,9 +410,12 @@ class Divans(Game):
         if self.ctx.record and self.n == 1:
             g.text(t("hud.record", n=self.ctx.record), W - 4, 2, pal.amber, align="right", shadow=shadow, layer="hd")
         if r.phase != "READY":
-            g.text(t("hud.floor", n=r.floor), W / 2, 2, pal.amber, align="center", shadow=shadow, layer="hd")
-            bar = 80                                                       # how far up the house we are
+            g.text(t("hud.floor", n=r.floor), W / 2, 2, pal.amber, align="center", shadow=shadow, layer="hd",
+                   scale=self.fx.bump_scale("floor", amount=0.5, secs=0.4))
+            bar = BAR                                                      # how far up the house we are
             done = min(1.0, r.climb / (rules.FLOORS * rules.FLOOR_S))
+            if r.houses:                                                   # which house of the day this is
+                g.text(t("hud.house", n=r.houses + 1), W / 2, 19, ink, align="center", shadow=shadow, layer="hd")
             pygame.draw.rect(g.lo, pal.balsam, (W / 2 - bar / 2 - 1, 13, bar + 2, 5))
             pygame.draw.rect(g.lo, pal.amber, (W / 2 - bar / 2, 14, bar * done, 3))
             for i in range(1, rules.FLOORS):
@@ -328,7 +430,10 @@ class Divans(Game):
         if self.note[1] > 0:
             end = r.phase == "END"
             big = end and g.text_width(self.note[0], 2) < W - 8
-            g.text(self.note[0], W / 2, 126, self.note[2], scale=2 if big else 1, align="center", shadow=shadow,
-                   layer="hd")
+            s = 2 if big else 1
+            w, k = g.text_width(self.note[0], s), g.scale                  # a plate on the hd layer, over the
+            pygame.draw.rect(g.hd, pal.balsam, (round((W / 2 - w / 2 - 3) * k), round((126 - s) * k),   # carrier
+                                                round((w + 6) * k), round((10 * s + 1) * k)))         # and the things
+            g.text(self.note[0], W / 2, 126, self.note[2], scale=s, align="center", shadow=shadow, layer="hd")
         if self.watchers and r.cheer_ready and r.cushions < rules.CUSHIONS and int(self.clock * 2) % 4:
             g.text(t("crowd.hint"), W / 2, FLOOR - 14, ink, align="center", shadow=shadow, layer="hd")
