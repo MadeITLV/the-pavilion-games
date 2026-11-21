@@ -127,6 +127,12 @@ class Store:
                         (profile_id, name, round_id))
         self.db.commit()
 
+    def play_counts(self, since=None):
+        """{game id: rounds played}, from since (epoch seconds) on if given."""
+        rows = self.db.execute("SELECT game, COUNT(*) AS n FROM rounds WHERE played_at>=? GROUP BY game",
+                               (since or 0,)).fetchall()
+        return {r["game"]: r["n"] for r in rows}
+
     def board(self, game, rules, mode="1p", limit=10, since=None):
         """Top named scores, best first; ties go to the earlier score.
         since (epoch seconds) keeps only rounds played from then on, e.g. today."""
