@@ -139,14 +139,18 @@ class G:
     def text_width(self, s, scale=1):
         return font.text_width(s, scale)
 
-    def text(self, s, x, y, color=None, scale=1, align="left", shadow=None, layer="lo"):
-        """Shared pixel font. x, y and scale are in lo units on both layers."""
+    def text(self, s, x, y, color=None, scale=1, align="left", shadow=None, layer="lo", plate=None):
+        """Shared pixel font. x, y and scale are in lo units on both layers.
+        plate: a colour to fill behind the text, so a HUD line stays readable
+        over a busy backdrop (drawn on the lo layer)."""
         color = pal.plaster if color is None else color
         w = font.text_width(s, scale)
         if align == "center":
             x -= w / 2
         elif align == "right":
             x -= w
+        if plate is not None:
+            pygame.draw.rect(self.lo, plate, (round(x) - 2, round(y + 1 * scale), round(w) + 4, round(10 * scale)))
         if layer == "hd":
             px = max(1, round(scale * self.scale))
             target, k = self.hd, self.scale

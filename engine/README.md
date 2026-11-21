@@ -228,7 +228,7 @@ Two layers. Draw the 8-bit world on `g.lo` and the detailed sprites with `g.spri
 | `g.hd` | `pygame.Surface` with alpha, `320*g.scale` by `180*g.scale`, cleared every frame, drawn above `g.lo` |
 | `g.scale` | whole number, screen pixels per lo unit (4 on a 1280x720 window) |
 | `g.sprite(img, x, y, h=None, anchor="center", flip=False, angle=0, alpha=255)` | draws a high-definition sprite on the hd layer at lo position (x, y). `h` is its height in lo units; default is image height / 4, so author sprites **4 pixels per lo unit** (a 1280x720 sheet covers the screen). `anchor`: "center", "midbottom", "midtop", "topleft". Draws at once, so call order is draw order on `g.hd`. Scaling is cached and keeps hard pixels (no smoothing) |
-| `g.text(s, x, y, color, scale=1, align="left", shadow=None, layer="lo")` | shared pixel font. Glyph cell 6x12 lo units at scale 1 (5x7 letter, marks above and below). `align`: "left", "center", "right". Returns the width |
+| `g.text(s, x, y, color, scale=1, align="left", shadow=None, layer="lo", plate=None)` | shared pixel font. `plate` fills a colour behind the line so a HUD stays readable over a busy backdrop. Glyph cell 6x12 lo units at scale 1 (5x7 letter, marks above and below). `align`: "left", "center", "right". Returns the width |
 | `g.text_width(s, scale=1)` | width without drawing |
 | `g.pal` | the palette |
 | `g.shake(dx, dy)` | offsets both layers for this frame |
