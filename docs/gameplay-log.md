@@ -20,6 +20,19 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 20: what R found while playing
+
+- **Salute (Goda sardze).** The engine gives the wrist, and at a salute the wrist is a
+  hand's length from the face. The level came out around 0.55 against a bar of 0.7.
+  The binding now gives full level out to 0.4 of an arm from the mouth.
+- **Tirgus cirtiens** drew one streak through the fast positions of both hands, so a
+  line ran from hand to hand. Each hand has its own streak now.
+- **Kanāla pīles.** A grab needed the engine's gesture exactly (a dive that stops, or a
+  thrust). Now a hand that lands on a duck while still moving has caught it. It can
+  only fire on a duck, so it adds no misses.
+- **No forced ends.** R: games may go on forever. The rooster in Jumta balodis is a
+  milestone again (bonus once, the flight goes on) and not the end of the round.
+
 ## Round 19: Jumta balodis gets soft wires and an ending
 
 The bots pointed at it: every master flight ended in the wires (16 of 16). A full flap
@@ -30,7 +43,7 @@ roughly. Too high was both the easiest mistake and a deadly one.
 seeds out. They never take the hat and never end a flight. What ends a flight is what
 looks hard: chimneys, lamp posts, roofs, the cat, a gull meeting an empty pigeon.
 
-**The rooster is reached.** It used to be "always ahead, never reached", and with soft
+**The rooster is reached.** (Changed in round 20: it pays once and the flight goes on.) It used to be "always ahead, never reached", and with soft
 wires a good player would have flown for ten minutes with a queue behind them. Now it
 stands 540 m out, at the end of the third district. Arriving ends the round (about 78
 seconds) with 150 points, 50 more with the hat on. The top rank, GAIĻA DRAUGS, is for

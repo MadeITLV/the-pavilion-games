@@ -35,8 +35,7 @@ GATE_GAP_START, GATE_GAP_MIN = 88.0, 54.0
 GOAL_M = 540                # the golden rooster stands where Vecrīga ends: three districts
 CLEAR_M = 14                # open sky before it
 HOME_PTS, HAT_PTS = 150, 50 # for the bread delivered, and for arriving with the hat on
-HOME_TIME = 3.5             # seconds on the spire before the result
-ROOSTER_Y = 44.0
+HOME_TIME = 3.5             # seconds the screen celebrates it
 WIRE_DROPS = 2              # seeds shaken out by flying into the wires
 WIRE_REST = 0.9             # seconds before the wires can catch the pigeon again
 GULL_TAKES = 3              # seeds a gull steals from a pigeon that has some
@@ -140,6 +139,7 @@ class Balodis:
     tangles: int = 0            # times in the wires
     won: bool = False           # reached the rooster
     home_t: float = 0.0
+    hat_home: bool = False      # arrived with the hat on
     roomy: float = 0.0          # extra pixels of gap in every gate: the adapter sets it from the dial
 
     gates: list = field(default_factory=list)
@@ -234,9 +234,9 @@ class Balodis:
         rng = self.rng
         while self._next_gate < W * 2:
             x = self._next_gate
-            if self.dist + x > (GOAL_M - CLEAR_M) * PX_PER_M:        # nothing in front of the rooster
-                self._next_gate = float("inf")
-                break
+            if abs(self.dist + x - GOAL_M * PX_PER_M) < CLEAR_M * PX_PER_M:     # open sky round the rooster
+                self._next_gate = x + GATE_SPACING
+                continue
             zone = self.zone_at(self.dist + x)
             gap = self._gap()
             centre = rng.uniform(46, 104)
@@ -294,13 +294,8 @@ class Balodis:
 
         if self.state == "done":
             return
-        if self.state == "home":                  # on the spire, next to the rooster
-            self.home_t += dt
-            self.y += (ROOSTER_Y - self.y) * min(1.0, dt * 3.0)
-            self.vy = 0.0
-            if self.home_t >= HOME_TIME:
-                self.state = "done"
-            return
+        if self.won:
+            self.home_t += dt                     # seconds since the rooster, for the picture
         if self.state == "crash":
             self.crash_t += dt
             self.vy = min(MAX_FALL, self.vy + GRAVITY * dt)
@@ -345,13 +340,15 @@ class Balodis:
         dx = self.speed * dt
         zone_before = self.zone_index
         self.dist += dx
-        if self.metres >= GOAL_M:
-            self.state, self.won = "home", True
+        if self.metres >= GOAL_M and not self.won:
+            # The rooster is a milestone, not the end: the bread is delivered and the
+            # flight goes on, round the districts again and faster, for as long as it lasts.
+            self.won = True
+            self.hat_home = self.ushanka
             gift = HOME_PTS + (HAT_PTS if self.ushanka else 0)
             self.bonus += gift
             self.popups.append([PIGEON_X, self.y - 14, f"+{gift}", 0.0])
             self.events.append("majas")
-            return
         if self.zone_index != zone_before:
             self.events.append("rajons")
             if not self.ushanka:                  # every district has a hat shop
@@ -370,7 +367,7 @@ class Balodis:
 
         # --- gulls want the bread ---
         self._gull_t -= dt
-        if self._gull_t <= 0 and 70 < self.metres < GOAL_M - 3 * CLEAR_M:
+        if self._gull_t <= 0 and self.metres > 70 and abs(self.metres - GOAL_M) > 3 * CLEAR_M:
             hard = min(1.0, self.metres / 400.0)
             on_bridge = self.zone == "tilts"
             vx = -self.rng.uniform(35, 60)
