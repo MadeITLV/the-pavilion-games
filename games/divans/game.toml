@@ -1,0 +1,11 @@
+id = "divans"
+title = "Dīvāns"
+cover = "../../covers/divans.png"
+players = [1, 2]
+rules = 1
+on_lost = "pause"
+music = "polka"          # moving day: cheerful and a bit clumsy
+practice = []            # the first two things in the stairwell cost nothing: they are the lesson
+
+[score]
+format = "{n}"

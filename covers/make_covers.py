@@ -818,6 +818,44 @@ def rita_rosme():
     return finish(c, 'rita-rosme', hd)
 
 
+def divans():
+    c = Cv('plaster')
+    c.s(0, 0, SW, 7, 'concrete')                                   # the stairwell
+    c.s(0, 36, SW, 22, 'verdigris'); c.s(0, 35, SW, 1, 'balsam')
+    c.s(0, 58, SW, 10, 'concrete'); c.s(0, 57, SW, 1, 'balsam')
+    for x in (6, 74):                                              # doors
+        c.s(x, 28, 16, 29, 'balsam'); c.s(x + 1, 29, 14, 28, 'brick'); c.s(x + 11, 44, 2, 2, 'amber')
+    c.s(47, 7, 1, 12, 'balsam'); c.s(43, 19, 9, 4, 'balsam'); c.s(44, 20, 7, 2, 'amber')    # a lamp
+    frame(c, ["DĪVĀNS"], 'brick', 'balsam', 'brick', 'plaster', "NES KOPĀ AUGŠĀ", 'amber',
+          'balsam', 'carmine', 'plaster')
+
+    def hd(L, d):
+        d.ellipse([60, 246, 380, 264], fill=dark('balsam', 0.5))
+        person(d, 'guard', 120, 200, 4.0, 'amber', 'daugava', shoes='balsam')
+        person(d, 'guard', 330, 200, 4.0, 'tram', 'balsam', shoes='balsam')
+        a, b = (92, 212), (368, 180)                               # the sofa, right end up
+        def q(u0, u1, up, dn, colr):
+            def at(u, off):
+                return (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u + off)
+            d.polygon([at(u0, up), at(u1, up), at(u1, dn), at(u0, dn)], fill=colr)
+        q(-0.01, 1.01, -34, 30, INK)
+        q(0, 1, -30, -4, col(dark('carmine', 0.25)))
+        q(0, 1, -4, 26, col('brick'))
+        q(0, 0.07, -16, 26, col(dark('carmine', 0.25))); q(0.93, 1, -16, 26, col(dark('carmine', 0.25)))
+        for i in range(3):
+            q(0.10 + i * 0.27, 0.34 + i * 0.27, -12, 6, col('amber'))
+        cx, cy = 190, 140                                         # the cat
+        d.rectangle([cx - 20, cy - 4, cx + 20, cy + 22], fill=INK)
+        d.rectangle([cx - 12, cy - 26, cx + 12, cy - 2], fill=INK)
+        d.polygon([(cx - 12, cy - 26), (cx - 12, cy - 38), (cx - 2, cy - 26)], fill=INK)
+        d.polygon([(cx + 12, cy - 26), (cx + 12, cy - 38), (cx + 2, cy - 26)], fill=INK)
+        d.rectangle([cx - 8, cy - 18, cx - 4, cy - 14], fill=col('amber'))
+        d.rectangle([cx + 4, cy - 18, cx + 8, cy - 14], fill=col('amber'))
+        d.rectangle([cx + 20, cy + 10, cx + 36, cy + 16], fill=INK)
+        sparkle(d, 384, 150, 12, WHITE)
+    return finish(c, 'divans', hd)
+
+
 if __name__ == "__main__":
     bigs = [f() for f in (tramvajs, balodis, tirgus, piles, kortockam, baravika)]
     sheet = Image.new('RGB', (3 * 480 + 4 * 24, 2 * 640 + 3 * 24), P['balsam'])
@@ -827,3 +865,4 @@ if __name__ == "__main__":
     sardze()                               # the seventh poster; the sheet shows the first six
     lastekas()
     rita_rosme()
+    divans()
