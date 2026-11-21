@@ -1,4 +1,5 @@
 """The shell: window, main loop and every screen between games."""
+import math
 import os
 import random
 import sys
@@ -766,6 +767,24 @@ class App:
         return s, {n: (LO_W / 2 + x * s * self.GHOST_SPREAD, self.GHOST_FLOOR - (y - floor) * s)
                    for n, (x, y, _) in b.joints.items()}
 
+    def _ease_ghost(self, tid, p):
+        """The camera gives 25 to 30 pictures a second, the screen 60. Ease each point
+        toward its newest place so a figure glides instead of stepping and trembling."""
+        store = self.__dict__.setdefault("_ghost_ease", {})
+        now = self.now
+        last_t, prev = store.get(tid, (None, {}))
+        if last_t is None or now - last_t > 0.3:
+            out = dict(p)
+        else:
+            k = 1.0 - math.exp(-(now - last_t) * 22.0)
+            out = {n: (prev[n][0] + (x - prev[n][0]) * k, prev[n][1] + (y - prev[n][1]) * k)
+                   if n in prev else (x, y) for n, (x, y) in p.items()}
+        store[tid] = (now, out)
+        if len(store) > 20:
+            for k2 in [k2 for k2, v in store.items() if now - v[0] > 1.0]:
+                del store[k2]
+        return out
+
     def draw_ghosts(self):
         """Everyone the camera sees, as flat see-through figures over the screen.
         The registered player is amber, someone joining is green, the rest grey."""
@@ -788,6 +807,7 @@ class App:
             else:
                 col = pal.concrete
             s, p = self.ghost_points(b)
+            p = self._ease_ghost(b.track_id, p)
             surf = self._ghost
             surf.fill((0, 0, 0, 0))
             limb = max(3, round(0.11 * s))

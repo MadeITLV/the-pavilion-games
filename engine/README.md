@@ -283,7 +283,7 @@ uv run engine/run.py --input webcam      # any camera, distance guessed from bod
 sudo .venv/bin/python engine/run.py --input realsense   # RealSense colour + depth
 ```
 
-- The pose model is Ultralytics YOLO pose with tracking (`--model yolo11n-pose.pt`, downloaded on first run). On an Apple Silicon Mac it runs on the GPU (`mps`) automatically.
+- The pose model is Ultralytics YOLO pose with tracking. `--model auto` (the default) times YOLO26 medium, small and nano at start and keeps the biggest that manages 25 pictures a second; bigger models place the joints much more steadily. On a Mac each is converted once to Core ML (kept in `data/models/`, up to a minute the first time) and runs on the neural engine; elsewhere PyTorch on the GPU or CPU. `--model yolo26s-pose.pt` (or any Ultralytics pose model) picks one by hand.
 - `realsense` needs `pyrealsense2`. On macOS use the community build `pyrealsense2-macosx` and start with `sudo .venv/bin/python engine/run.py --input realsense`: macOS only gives the library USB access as administrator. The engine opens the RealSense once in a child process first, so a crash in the library becomes a message.
 - The camera is opened on the main thread before the window, which is what lets macOS show its camera permission prompt.
 - `--debug` or F2 shows the camera debugging view. A camera that failed to open does not stop the program: the view comes up and says why.
