@@ -172,7 +172,7 @@ class RitaRosme(Game):
         self._yard(g)
         self._board(g)
         for p in self.inps:
-            g.figure(p, outline=g.pal.balsam)
+            g.figure(p, style="dressed")
         self._hud(g)
 
     def _yard(self, g):

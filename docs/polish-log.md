@@ -2,6 +2,19 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 6: the player gets dressed
+
+The games that show the player's own body (Lāstekas, Rīta rosme, Paraugs)
+drew it as a flat mustard silhouette, the one thing on screen that looked
+unfinished next to the drawn tante, omīte and conductor. `g.figure(inp,
+style="dressed")` (new `engine/rbg/costume.py`) draws the same mirrored
+joints as a chunky 8-bit person: a tracksuit jacket in the player's colour
+with white stripes down the sleeves and trousers, a knitted cap with a bobble,
+a face that blinks, shoes and a shadow. It is drawn at lo resolution in a small
+box around the body and scaled with hard pixels, so it matches the other
+characters and costs about as much as the flat figure. The flat style stays
+the default (the see-through people in the menus use it).
+
 ## Round 5b: one baking path, and Rīta rosme
 
 - Two threads had each moved music making out of the game's process. Now

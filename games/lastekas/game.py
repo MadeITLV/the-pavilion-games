@@ -148,7 +148,7 @@ class Lastekas(Game):
         self._snow(g)
         for i, p in enumerate(self.inps):
             hurt = r.hurt[i] > 0 and int(self.clock * 14) % 2 == 0
-            g.figure(p, outline=g.pal.balsam, alpha=70 if not r.alive(i) else 120 if hurt else 255)
+            g.figure(p, style="dressed", alpha=70 if not r.alive(i) else 120 if hurt else 255)
             self._hat(g, i, p)
         self._icicles(g)
         self._hud(g)

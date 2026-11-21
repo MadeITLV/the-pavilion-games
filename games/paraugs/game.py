@@ -90,7 +90,7 @@ class Paraugs(Game):
         if self.flash[1] > 0:
             g.text(self.flash[0], 160, 118, g.pal.verdigris, align="center")
         for p in self.inps:                     # the players see themselves in the game
-            g.figure(p, outline=g.pal.balsam)
+            g.figure(p, style="dressed")
 
     def abort(self):
         return Result(self.score, detail={"moves": self.done, "left_early": True},
