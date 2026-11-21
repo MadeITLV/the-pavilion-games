@@ -44,7 +44,8 @@ HEIGHT = {
 }
 SKIP = {"backdrop", "fons_majas", "fons_tali", "iela", "makoni",     # full-screen lo backdrops stay as drawn
         "kasete",                                                       # made by tools/digitize_forest.py now
-        "kaste", "apmale", "alnis"}                                     # Pēdējais tramvajs: tools/digitize_tramvajs.py
+        ("pedejais-tramvajs", "kaste"), ("pedejais-tramvajs", "apmale"),  # these three are made by
+        ("pedejais-tramvajs", "alnis")}                                 # tools/digitize_tramvajs.py now
 
 # game -> sprite -> photo and how it sits on the sprite's canvas.
 #   fit: part of the canvas (w, h fractions) the subject is scaled into; anchor center/bottom
@@ -170,7 +171,7 @@ def run(game, drawn_root):
     drawn = {f[:-4]: Image.open(os.path.join(src, f)).convert("RGBA")
              for f in sorted(os.listdir(src)) if f.endswith(".png")}
     for name, im in drawn.items():
-        if name in SKIP:
+        if name in SKIP or (game, name) in SKIP:
             continue
         cell = cell_for(im.height, HEIGHT[game].get(name))
         spec = PHOTOS[game].get(name)
