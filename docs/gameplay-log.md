@@ -20,6 +20,23 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 19: Jumta balodis gets soft wires and an ending
+
+The bots pointed at it: every master flight ended in the wires (16 of 16). A full flap
+lifts 58 units and the late gaps are 54 high, and a camera reads the size of a flap
+roughly. Too high was both the easiest mistake and a deadly one.
+
+**The wires are soft.** Flying into them throws the pigeon back down and shakes two
+seeds out. They never take the hat and never end a flight. What ends a flight is what
+looks hard: chimneys, lamp posts, roofs, the cat, a gull meeting an empty pigeon.
+
+**The rooster is reached.** It used to be "always ahead, never reached", and with soft
+wires a good player would have flown for ten minutes with a queue behind them. Now it
+stands 540 m out, at the end of the third district. Arriving ends the round (about 78
+seconds) with 150 points, 50 more with the hat on. The top rank, GAIĻA DRAUGS, is for
+getting there. Bots: beginners get there one time in eight, average players nearly
+always, and the score still spreads them (900 to 1300).
+
 ## Round 18: Mikriņš, the far kerb
 
 The bots showed the problem: a beginner made 912, a master 995. The best line was

@@ -32,6 +32,13 @@ FAT_FLAP = 0.03           # flap lift lost per seed eaten
 SPEED_START, SPEED_MAX = 58.0, 112.0
 SPEED_PER_M = 0.045
 GATE_GAP_START, GATE_GAP_MIN = 88.0, 54.0
+GOAL_M = 540                # the golden rooster stands where Vecrīga ends: three districts
+CLEAR_M = 14                # open sky before it
+HOME_PTS, HAT_PTS = 150, 50 # for the bread delivered, and for arriving with the hat on
+HOME_TIME = 3.5             # seconds on the spire before the result
+ROOSTER_Y = 44.0
+WIRE_DROPS = 2              # seeds shaken out by flying into the wires
+WIRE_REST = 0.9             # seconds before the wires can catch the pigeon again
 GULL_TAKES = 3              # seeds a gull steals from a pigeon that has some
 GULL_ROOM = 34.0            # a gull meets the pigeon at least this far from any gate
 GATE_SPACING = 150.0
@@ -129,6 +136,10 @@ class Balodis:
     cheer_cd: float = 4.0         # seconds until the crowd can earn the next gift
     cheers: int = 0
     stolen: int = 0             # seeds taken by gulls
+    wire_t: float = 0.0         # seconds until the wires can catch again
+    tangles: int = 0            # times in the wires
+    won: bool = False           # reached the rooster
+    home_t: float = 0.0
     roomy: float = 0.0          # extra pixels of gap in every gate: the adapter sets it from the dial
 
     gates: list = field(default_factory=list)
@@ -184,7 +195,7 @@ class Balodis:
     def details(self) -> dict:
         return {"seklinas": self.seeds, "metri": self.metres,
                 "zigulis": self.cars, "rajons": self.zone,
-                "iemesls": self.crash_by}
+                "iemesls": self.crash_by, "gailis": self.won, "vadi": self.tangles}
 
     # ---- the people watching ----------------------------------------------
     @property
@@ -223,6 +234,9 @@ class Balodis:
         rng = self.rng
         while self._next_gate < W * 2:
             x = self._next_gate
+            if self.dist + x > (GOAL_M - CLEAR_M) * PX_PER_M:        # nothing in front of the rooster
+                self._next_gate = float("inf")
+                break
             zone = self.zone_at(self.dist + x)
             gap = self._gap()
             centre = rng.uniform(46, 104)
@@ -280,6 +294,13 @@ class Balodis:
 
         if self.state == "done":
             return
+        if self.state == "home":                  # on the spire, next to the rooster
+            self.home_t += dt
+            self.y += (ROOSTER_Y - self.y) * min(1.0, dt * 3.0)
+            self.vy = 0.0
+            if self.home_t >= HOME_TIME:
+                self.state = "done"
+            return
         if self.state == "crash":
             self.crash_t += dt
             self.vy = min(MAX_FALL, self.vy + GRAVITY * dt)
@@ -324,6 +345,13 @@ class Balodis:
         dx = self.speed * dt
         zone_before = self.zone_index
         self.dist += dx
+        if self.metres >= GOAL_M:
+            self.state, self.won = "home", True
+            gift = HOME_PTS + (HAT_PTS if self.ushanka else 0)
+            self.bonus += gift
+            self.popups.append([PIGEON_X, self.y - 14, f"+{gift}", 0.0])
+            self.events.append("majas")
+            return
         if self.zone_index != zone_before:
             self.events.append("rajons")
             if not self.ushanka:                  # every district has a hat shop
@@ -342,7 +370,7 @@ class Balodis:
 
         # --- gulls want the bread ---
         self._gull_t -= dt
-        if self._gull_t <= 0 and self.metres > 70:
+        if self._gull_t <= 0 and 70 < self.metres < GOAL_M - 3 * CLEAR_M:
             hard = min(1.0, self.metres / 400.0)
             on_bridge = self.zone == "tilts"
             vx = -self.rng.uniform(35, 60)
@@ -407,6 +435,7 @@ class Balodis:
 
         # --- collisions ---
         self.safe = max(0.0, self.safe - dt)
+        self.wire_t = max(0.0, self.wire_t - dt)
         if self.safe == 0.0:
             hit = self._hit()
             if hit:
@@ -435,7 +464,7 @@ class Balodis:
                         return "skurstenis"
                 elif py + r > top:
                     return "kakis" if g.cat else g.kind
-                if py - r < g.wires:
+                if py - r < g.wires and self.wire_t == 0.0:
                     return "vadi"
         for gl in self.gulls:
             if abs(gl.x - px) < r + 6 and abs(gl.y - py) < r + 3:
@@ -458,6 +487,19 @@ class Balodis:
             self.popups.append([PIGEON_X, self.y - 14, "ZAGLE", 0.0])
             self.events.append("zagle")
             return
+        if what == "vadi":
+            # A flap is a big move and a camera reads its size roughly, so too high is
+            # the easiest mistake there is. The wires never end a flight: they throw the
+            # pigeon back down and shake a couple of seeds out of it.
+            dropped = min(WIRE_DROPS, self.fat)
+            self.fat -= dropped
+            self.seeds = max(0, self.seeds - dropped)
+            self.tangles += 1
+            self.wire_t = WIRE_REST
+            self.vy = 70.0
+            self.popups.append([PIGEON_X, self.y + 10, "VADI", 0.0])
+            self.events.append("vadi")
+            return
         if self.luck or self.ushanka:
             # The first knock only costs the hat, so nobody is out in the first
             # seconds. A chimney sweep's luck is spent before the hat is.
@@ -467,7 +509,7 @@ class Balodis:
             else:
                 self.ushanka = False
             self.safe = 1.6
-            self.vy = -120.0 if what != "vadi" else 60.0
+            self.vy = -120.0
             if what == "jumts":
                 self.y = self.floor_at(PIGEON_X) - self.radius - 2
             self.popups.append([PIGEON_X, self.y - 14, "PALAIMEJAS" if lucky else "USANKA", 0.0])
