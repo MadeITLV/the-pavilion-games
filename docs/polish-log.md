@@ -2,6 +2,37 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 3: backdrops that live (Tirgus cirtiens, Jumta balodis, Uz kortočkām)
+
+The play stayed the same; the world behind it now moves a little, so a round
+feels like an afternoon in Riga rather than a still picture. Every touch is
+quiet (faded colours, small, slow) and sits behind the play, draws from its
+own `random.Random` (never `ctx.rng`), so seeded rounds are identical, and
+costs about 0.1 to 0.2 ms a frame.
+
+- **One photographed sky for three games.** `tools/digitize_games.py --scenery`
+  cuts the clouds out of an Open Images photo (`ps.sky_layer`: only the
+  clouds kept, a few palette tones by brightness, ordered dither, edges
+  cross-faded so the strip tiles) into `makoni.png` for each game. The games
+  drift it sideways; the sky between clouds is whatever the game paints, so
+  the same picture works as an overcast market sky, a blue rooftop sky and a
+  dusk street sky. Credited in CREDITS.md.
+- **Tirgus cirtiens.** The painted sky and clouds are cut out of `fons.png` at
+  start and replaced by an overcast sky with drifting photo clouds behind the
+  pavilions. Shoppers in hats, headscarves and fur caps, faded into the hall,
+  walk past behind the counter with string bags. Steam rises from a soup pot
+  at the right end. The scale's needle quivers and jolts each time tante throws.
+- **Jumta balodis.** Clouds at two speeds: the photo clouds far and thin
+  (drawn at low alpha so the HUD and gulls stay readable), the drawn ones
+  nearer and faster. The sky colour now eases over a few seconds into a new
+  district instead of switching in one frame. Distant roofs gained TV aerials
+  and lit chimneys whose smoke leans with a gusty wind.
+- **Uz kortočkām.** Dusk clouds drift over the panel block and the pavilions.
+  Passers-by walk along the far pavement. Pigeons sit and peck on the
+  pavilion ledges and the block's roof, scatter when a tram comes and drift
+  back. A red PIENS neon on the dairy hall buzzes and stutters out, and lights
+  in the block go on and off.
+
 ## Round 2: every game reacts to every move
 
 Each game's adapter now turns what happens into effects and sound through

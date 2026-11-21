@@ -4,7 +4,8 @@ The digitized sprites are made from photographs in the [Open Images](https://sto
 Each photo is listed there under the Creative Commons Attribution 2.0 licence (CC BY 2.0,
 https://creativecommons.org/licenses/by/2.0/). The photos were cut out, shrunk, recoloured and reduced to a small
 palette by `tools/photosprite.py`. Which sprite uses which photo is written in `tools/digitize_games.py` and in
-`games/tirgus-cirtiens/make_assets.py`.
+`games/tirgus-cirtiens/make_assets.py`. The drifting clouds in Tirgus cirtiens, Jumta balodis and Uz kortočkām
+(`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`.
 
 | Open Images id | Title | Author | Source |
 | --- | --- | --- | --- |
@@ -15,6 +16,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in `
 | `49503fe11acb5f7a` | Potato Mickey | KateMonkey | https://www.flickr.com/photos/katemonkey/4639647687 |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
 | `68e5366037a672d9` | Jew's Ear | OakleyOriginals | https://www.flickr.com/photos/oakleyoriginals/3569013292 |
+| `787157682055e26b` | Clouds | TannerWilliamTackett:) | https://www.flickr.com/photos/30439330@N07/4596870049 |
 | `910757a9e87e9bc9` | IMGP2169 | Mike Levad | https://www.flickr.com/photos/47995839@N00/3886815995 |
 | `9afab31afacbba12` | wardrobe revamp | Sean MacEntee | https://www.flickr.com/photos/smemon/4951453299 |
 | `a79445d4edb4125d` | Minnemynt fra Kroningen 1906 - 2 kroner (Advers) | Municipal Archives of Trondheim | https://www.flickr.com/photos/trondheim_byarkiv/9208397006 |

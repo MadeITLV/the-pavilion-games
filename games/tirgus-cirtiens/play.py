@@ -102,6 +102,10 @@ class Pal:
     def dark(c, f=0.35):
         return tuple(round(a + (b - a) * f) for a, b in zip(c, (20, 14, 22)))
 
+    @staticmethod
+    def mix(c, t, f=0.5):
+        return tuple(round(a + (b - a) * f) for a, b in zip(c, t))
+
 
 FONT = {
     'A': "01110 10001 10001 11111 10001 10001 10001", 'B': "11110 10001 10001 11110 10001 10001 11110",
