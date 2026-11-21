@@ -26,12 +26,29 @@ from ..frames import Body, BodiesFrame, JOINTS
 
 MIN_CONF = 0.35
 TORSO_M = 0.50                 # assumed shoulder-to-hip length when there is no depth
+HOLD_S = 0.25                  # a joint the pose model loses for this long keeps its last place
+# Head and trunk points all sit at the body's distance. Their own depth readings land on
+# the body's edge or the wall behind and only add noise (the figure seemed to turn).
+TRUNK = ("nose", "l_eye", "r_eye", "l_ear", "r_ear", "l_shoulder", "r_shoulder", "l_hip", "r_hip")
+REACH = (-0.9, 0.4)            # a limb may be this far in front of / behind the torso (m)
+STATS_EVERY = 10.0             # seconds between timing lines in the terminal
+PAIRS = (("l_eye", "r_eye"), ("l_ear", "r_ear"), ("l_shoulder", "r_shoulder"),
+         ("l_elbow", "r_elbow"), ("l_wrist", "r_wrist"), ("l_hip", "r_hip"),
+         ("l_knee", "r_knee"), ("l_ankle", "r_ankle"))
+# The pose model sometimes loses track of which side is which for a few frames (hands up,
+# arms crossing): both shoulders and both hips slide onto the middle of the body and the
+# figure seems to turn. A body cannot get half as wide in one frame, so such frames keep
+# the last good shape, moved along with the body. A real turn lasts and is then accepted.
+SQUEEZE = 0.5                  # narrower than this share of the usual width: confused
+SUDDEN = 0.7                   # or this much narrower than one frame before
+BACK = 0.85                    # confusion ends at this share of the width before it
+SQUEEZE_MAX_S = 0.8            # after this long it is a real turn
 
 
 class OneEuro:
     """Steady when the value is still, quick when it moves."""
 
-    def __init__(self, min_cutoff=1.5, beta=0.4, d_cutoff=1.0):
+    def __init__(self, min_cutoff=1.0, beta=1.5, d_cutoff=1.0):
         self.mc, self.beta, self.dc = min_cutoff, beta, d_cutoff
         self.x = self.dx = self.t = None
 
@@ -155,7 +172,7 @@ class CameraSource(Source):
                                          "or use --input webcam") if depth else None
         self.camera = camera
         self.queue = collections.deque(maxlen=8)
-        self.filters = {}
+        self.reset_tracking()
         self.error = None
         self.running = True
         self.pipe = self.cap = None
@@ -164,6 +181,8 @@ class CameraSource(Source):
                        "device": None, "fps": 0.0, "error": None}
         self.preview = None
         self._last_frame_t = None
+        self.stats = {"pose": 0.0, "align": 0.0, "lag": 0.0, "skipped": 0, "frames": 0}
+        self._stats_t = time.perf_counter()
         try:
             self._open(model, device)
         except CameraError as e:
@@ -175,6 +194,15 @@ class CameraSource(Source):
             return
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
+
+    def reset_tracking(self):
+        """Everything remembered about the people in view."""
+        self.filters = {}
+        self.held = {}              # (track id, joint) -> (t, u, v): last place the model saw it
+        self.zoff = {}              # (track id, joint) -> (t, metres in front of the torso)
+        self.shape = {}             # track id -> left/right guard state, see _fix_sides
+        self.places = {}            # own ids for when the tracker gives none: id -> (t, u, v)
+        self._next_id = 1000
 
     def _open(self, model, device):
         # 1. the camera, here on the main thread
@@ -243,6 +271,10 @@ class CameraSource(Source):
     def _open_webcam(self):
         _say(f"opening camera {self.camera}")
         cap = self.cv2.VideoCapture(self.camera)
+        try:
+            cap.set(self.cv2.CAP_PROP_BUFFERSIZE, 1)     # the newest picture, not a queue of old ones
+        except Exception:
+            pass
         ok = cap.isOpened()
         if ok:
             ok = False
@@ -302,8 +334,18 @@ class CameraSource(Source):
         np, intr = self.np, self.intr
         while self.running:
             frames = self.pipe.wait_for_frames()
+            # When the pose model is slower than the camera, frames pile up in the library and
+            # everything lags further and further behind. Take the newest one, skip the rest.
+            while True:
+                newer = self.pipe.poll_for_frames()
+                if not newer:
+                    break
+                frames = newer
+                self.stats["skipped"] += 1
+            t_cap = time.perf_counter()
             if self.align is not None:
                 frames = self.align.process(frames)
+                self._ema("align", time.perf_counter() - t_cap)
                 c = frames.get_color_frame()
             else:
                 c = frames.get_infrared_frame(1)
@@ -314,7 +356,7 @@ class CameraSource(Source):
             if img.ndim == 2:                       # infrared: grey, the pose model wants 3 channels
                 img = self.cv2.cvtColor(img, self.cv2.COLOR_GRAY2BGR)
             dep = np.asanyarray(d.get_data()).astype(np.float32) * self.depth_scale
-            self._process(img, dep, intr.fx, intr.fy, intr.ppx, intr.ppy)
+            self._process(img, dep, intr.fx, intr.fy, intr.ppx, intr.ppy, t_cap)
 
     def _run_webcam(self):
         while self.running:
@@ -322,34 +364,85 @@ class CameraSource(Source):
             if not ok:
                 time.sleep(0.01)
                 continue
+            t_cap = time.perf_counter()
             h, w = img.shape[:2]
             f = 0.73 * w                        # about a 69 degree wide lens, like the D435 colour camera
-            self._process(img, None, f, f, w / 2, h / 2)
+            self._process(img, None, f, f, w / 2, h / 2, t_cap)
 
-    def _depth_at(self, dep, u, v):
+    def _depth_at(self, dep, u, v, r=None):
+        """Depth near a picture point. A limb is in front of whatever is behind it, so of
+        the readings around the point the nearer ones are taken (a low percentile), which
+        keeps a wrist from reading the wall when the point sits on the arm's edge."""
         np = self.np
         h, w = dep.shape
+        if r is None:
+            r = max(2, round(w / 160))          # 4 pixels at 640 wide
         x, y = int(round(u)), int(round(v))
-        patch = dep[max(0, y - 2):min(h, y + 3), max(0, x - 2):min(w, x + 3)]
+        patch = dep[max(0, y - r):min(h, y + r + 1), max(0, x - r):min(w, x + r + 1)]
         vals = patch[(patch > 0.3) & (patch < 8.0)]
-        return float(np.median(vals)) if vals.size else None
+        if vals.size < 3:
+            return None
+        return float(np.percentile(vals, 30))
 
-    def _process(self, img, dep, fx, fy, cx, cy):
+    def _torso_depth(self, dep, us, vs):
+        """Median depth over the middle of the torso, between shoulders and hips: a big,
+        flat patch of the body, far steadier than the four joints' own readings."""
         np = self.np
-        t = time.perf_counter()
+        h, w = dep.shape
+        x0, x1 = min(us), max(us)
+        y0, y1 = min(vs), max(vs)
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        hw, hh = max(2.0, (x1 - x0) * 0.25), max(2.0, (y1 - y0) * 0.3)
+        box = dep[int(max(0, cy - hh)):int(min(h, cy + hh + 1)),
+                  int(max(0, cx - hw)):int(min(w, cx + hw + 1))]
+        vals = box[(box > 0.3) & (box < 8.0)]
+        if vals.size < 8:
+            return None
+        return float(np.median(vals[::max(1, vals.size // 400)]))
+
+    def _filter(self, key, val, t, **kw):
+        f = self.filters.get(key)
+        if f is None:
+            f = self.filters[key] = OneEuro(**kw)
+        return f(val, t)
+
+    def _ema(self, key, val):
+        self.stats[key] += (val - self.stats[key]) * 0.1
+
+    def _process(self, img, dep, fx, fy, cx, cy, t=None):
+        np = self.np
+        if t is None:
+            t = time.perf_counter()
+        t_pose = time.perf_counter()
         res = self.model.track(img, persist=True, verbose=False, device=self.device)[0]
+        self._ema("pose", time.perf_counter() - t_pose)
         bodies = []
         kp = res.keypoints
         if kp is not None and kp.xy is not None and len(kp.xy):
             xy = kp.xy.cpu().numpy()
             conf = kp.conf.cpu().numpy() if kp.conf is not None else np.ones(xy.shape[:2])
             ids = res.boxes.id
-            ids = ids.int().cpu().tolist() if ids is not None else list(range(1000, 1000 + len(xy)))
+            ids = ids.int().cpu().tolist() if ids is not None else self._own_ids(xy, t, img.shape[1])
             for pid, pts, cf in zip(ids, xy, conf):
                 b = self._body(pid, pts, cf, img, dep, fx, fy, cx, cy, t)
                 if b is not None:
                     bodies.append(b)
         self.queue.append(BodiesFrame(t, bodies))
+        now = time.perf_counter()
+        self._ema("lag", now - t)
+        self.stats["frames"] += 1
+        self.status["timing"] = (f"POSE {self.stats['pose'] * 1000:.0f}MS  "
+                                 + (f"ALIGN {self.stats['align'] * 1000:.0f}MS  "
+                                    if self.stats["align"] else "")
+                                 + f"LAG {self.stats['lag'] * 1000:.0f}MS")
+        if now - self._stats_t >= STATS_EVERY:
+            span = now - self._stats_t
+            _say(f"{self.stats['frames'] / span:.1f} frames/s, pose {self.stats['pose'] * 1000:.0f} ms"
+                 + (f", align {self.stats['align'] * 1000:.0f} ms" if self.stats["align"] else "")
+                 + f", camera-to-input {self.stats['lag'] * 1000:.0f} ms, "
+                 f"{self.stats['skipped']} old frames skipped, {len(bodies)} in view")
+            self.stats["frames"] = self.stats["skipped"] = 0
+            self._stats_t = now
         if self._last_frame_t is not None and t > self._last_frame_t:
             inst = 1.0 / (t - self._last_frame_t)
             self.status["fps"] += (inst - self.status["fps"]) * 0.1
@@ -359,6 +452,10 @@ class CameraSource(Source):
         live = {b.track_id for b in bodies}
         if len(self.filters) > 400:
             self.filters = {k: v for k, v in self.filters.items() if k[0] in live}
+        if len(self.held) > 400:
+            self.held = {k: v for k, v in self.held.items() if k[0] in live}
+            self.zoff = {k: v for k, v in self.zoff.items() if k[0] in live}
+            self.shape = {k: v for k, v in self.shape.items() if k in live}
 
     def _make_preview(self, img, dep, res):
         """Small pictures and the raw detections, for the debugging view."""
@@ -380,28 +477,140 @@ class CameraSource(Source):
             xy = kp.xy.cpu().numpy()
             conf = kp.conf.cpu().numpy() if kp.conf is not None else np.ones(xy.shape[:2])
             ids = res.boxes.id
-            ids = ids.int().cpu().tolist() if ids is not None else list(range(1000, 1000 + len(xy)))
+            ids = ids.int().cpu().tolist() if ids is not None else [-1] * len(xy)
             for pid, pts, cf in zip(ids, xy, conf):
                 out["dets"].append((int(pid), {n: (float(pts[i][0]) / w, float(pts[i][1]) / h)
                                                for i, n in enumerate(JOINTS) if cf[i] >= MIN_CONF}))
         return out
 
+    def _own_ids(self, xy, t, width):
+        """The tracker gives no IDs until it is sure of someone. Rather than a new number
+        every frame (which the player lock reads as a new person), keep each person's
+        number by where they are in the picture."""
+        out, used = [], set()
+        for pts in xy:
+            u, v = float(pts[5:7, 0].mean()), float(pts[5:7, 1].mean())       # the shoulders
+            best, bd = None, 0.15 * width
+            for pid, (pt, pu, pv) in self.places.items():
+                d = math.hypot(u - pu, v - pv)
+                if pid not in used and t - pt <= 0.7 and d < bd:
+                    best, bd = pid, d
+            if best is None:
+                best = self._next_id
+                self._next_id += 1
+            used.add(best)
+            self.places[best] = (t, u, v)
+            out.append(best)
+        if len(self.places) > 50:
+            self.places = {k: v for k, v in self.places.items() if t - v[0] <= 0.7}
+        return out
+
+    def _fix_sides(self, pid, pts, cf, idx, t):
+        """See SQUEEZE. pts is changed in place."""
+        need = ("l_shoulder", "r_shoulder", "l_hip", "r_hip")
+        if any(cf[idx[n]] < MIN_CONF for n in need):
+            return
+        P = {n: pts[idx[n]] for n in need}
+        width = (P["l_shoulder"][0] - P["r_shoulder"][0]) + (P["l_hip"][0] - P["r_hip"][0])
+        tall = abs((P["l_hip"][1] + P["r_hip"][1]) - (P["l_shoulder"][1] + P["r_shoulder"][1])) / 2
+        if tall < 4:
+            return
+        r = width / tall
+        st = self.shape.get(pid)
+        if st is None or t - st["t"] > 1.0:
+            if r > 0.2:                             # start only from a body that faces the camera
+                self.shape[pid] = {"ref": r, "last": r, "good": pts.copy(), "gcf": cf.copy(),
+                                   "t": t, "bad": None}
+            return
+        st["t"] = t
+        if r < -SQUEEZE * st["ref"]:                # fully mirrored: the sides are swapped
+            for a, b in PAIRS:
+                ia, ib = idx[a], idx[b]
+                pts[[ia, ib]] = pts[[ib, ia]]
+                cf[[ia, ib]] = cf[[ib, ia]]
+            r = -r
+        if st["bad"] is None:
+            # a body turns gradually; a width that drops by a third in one frame is the model
+            if r >= SUDDEN * st["last"] and r >= SQUEEZE * st["ref"]:
+                st["ref"] += (r - st["ref"]) * 0.05
+                st["last"] = r
+                st["good"], st["gcf"] = pts.copy(), cf.copy()
+                return
+            st["bad"] = t
+        elif r >= BACK * st["last"]:                # back to the shape it had
+            st["bad"] = None
+            st["last"] = r
+            st["good"], st["gcf"] = pts.copy(), cf.copy()
+            return
+        if t - st["bad"] > SQUEEZE_MAX_S:           # it lasts: a real turn, take it as it is
+            st["ref"], st["last"], st["bad"] = max(r, 0.05), max(r, 0.05), None
+            st["good"], st["gcf"] = pts.copy(), cf.copy()
+            return
+        g = st["good"]
+        body_shift = ((pts[idx["l_shoulder"]] + pts[idx["r_shoulder"]] + pts[idx["l_hip"]]
+                       + pts[idx["r_hip"]]) - (g[idx["l_shoulder"]] + g[idx["r_shoulder"]]
+                                               + g[idx["l_hip"]] + g[idx["r_hip"]])) / 4
+        for a, b in PAIRS:
+            ia, ib = idx[a], idx[b]
+            if st["gcf"][ia] < MIN_CONF or st["gcf"][ib] < MIN_CONF:
+                continue
+            if cf[ia] >= MIN_CONF and cf[ib] >= MIN_CONF:
+                shift = (pts[ia] + pts[ib] - g[ia] - g[ib]) / 2
+            else:
+                shift = body_shift
+            pts[ia], pts[ib] = g[ia] + shift, g[ib] + shift
+            cf[ia] = cf[ib] = max(MIN_CONF, min(cf[ia], cf[ib]))
+
+    @staticmethod
+    def _fill_nose(pts, cf, idx):
+        """The nose is often missed (head turned toward a screen, the infrared picture),
+        and without it the body does not count as whole. Put it between the eyes and ears
+        when those are seen, else above the shoulders."""
+        i = idx["nose"]
+        if cf[i] >= MIN_CONF:
+            return
+        sh = (pts[idx["l_shoulder"]] + pts[idx["r_shoulder"]]) / 2
+        hp = (pts[idx["l_hip"]] + pts[idx["r_hip"]]) / 2
+        tall = float(abs(hp[1] - sh[1]))
+        face = [pts[idx[n]] for n in ("l_eye", "r_eye", "l_ear", "r_ear") if cf[idx[n]] >= MIN_CONF]
+        if face:
+            u = sum(p[0] for p in face) / len(face)
+            v = sum(p[1] for p in face) / len(face) + 0.05 * tall
+        else:
+            u, v = sh[0], sh[1] - 0.47 * tall
+        pts[i] = (u, v)
+        cf[i] = MIN_CONF
+
     def _body(self, pid, pts, cf, img, dep, fx, fy, cx, cy, t):
         np = self.np
         idx = {n: i for i, n in enumerate(JOINTS)}
         core = ["l_shoulder", "r_shoulder", "l_hip", "r_hip"]
+        # A joint the model misses for a frame or two keeps its last place, so a body does
+        # not vanish (and the player is not lost) on one weak frame.
+        pts = np.array(pts, np.float32, copy=True)
+        cf = np.array(cf, np.float32, copy=True)
+        for n in JOINTS:
+            i, key = idx[n], (pid, n)
+            if cf[i] >= MIN_CONF:
+                self.held[key] = (t, float(pts[i][0]), float(pts[i][1]))
+            else:
+                h = self.held.get(key)
+                if h is not None and 0.0 <= t - h[0] <= HOLD_S:
+                    pts[i] = (h[1], h[2])
+                    cf[i] = MIN_CONF
         if any(cf[idx[n]] < MIN_CONF for n in core):
             return None
-        zs = {}
+        self._fix_sides(pid, pts, cf, idx, t)
+        self._fill_nose(pts, cf, idx)
+        us = [float(pts[idx[n]][0]) for n in core]
+        vs = [float(pts[idx[n]][1]) for n in core]
         if dep is not None:
-            for n in JOINTS:
-                i = idx[n]
-                if cf[i] >= MIN_CONF:
-                    zs[n] = self._depth_at(dep, pts[i][0], pts[i][1])
-            tz = [zs[n] for n in core if zs.get(n)]
-            if not tz:
+            torso_z = self._torso_depth(dep, us, vs)
+            if torso_z is None:
+                tz = [z for z in (self._depth_at(dep, u, v) for u, v in zip(us, vs)) if z]
+                torso_z = float(np.median(tz)) if tz else None
+            if torso_z is None:
                 return None
-            torso_z = float(np.median(tz))
         else:
             sh = (pts[idx["l_shoulder"]] + pts[idx["r_shoulder"]]) / 2
             hp = (pts[idx["l_hip"]] + pts[idx["r_hip"]]) / 2
@@ -409,24 +618,30 @@ class CameraSource(Source):
             if length < 8:
                 return None
             torso_z = fy * TORSO_M / length
+        # one steady distance for the whole body; every point is placed at it
+        tz = self._filter((pid, "torso"), torso_z, t, min_cutoff=0.8, beta=0.5)
         joints, confs = {}, {}
         for n in JOINTS:
             i = idx[n]
             if cf[i] < MIN_CONF:
                 continue
-            z = zs.get(n) if dep is not None else torso_z
-            # a point that landed on someone in front or behind: pull it back to the body
-            if z is None or abs(z - torso_z) > 0.6:
-                z = torso_z
             u, v = float(pts[i][0]), float(pts[i][1])
-            p = (-(u - cx) / fx * z, -(v - cy) / fy * z, z)
-            out = []
-            for a, val in enumerate(p):
-                f = self.filters.get((pid, n, a))
-                if f is None:
-                    f = self.filters[(pid, n, a)] = OneEuro()
-                out.append(f(val, t))
-            joints[n] = tuple(out)
+            off = 0.0
+            if dep is not None and n not in TRUNK:
+                # only the limbs get their own depth, for reaching toward the camera
+                zj = self._depth_at(dep, u, v)
+                key = (pid, n)
+                if zj is not None and REACH[0] <= zj - tz <= REACH[1]:
+                    off = zj - tz
+                    self.zoff[key] = (t, off)
+                else:                           # a hole, or the wall / someone else behind
+                    last = self.zoff.get(key)
+                    if last is not None and 0.0 <= t - last[0] <= HOLD_S:
+                        off = last[1]
+            x = self._filter((pid, n, 0), -(u - cx) / fx * tz, t)
+            y = self._filter((pid, n, 1), -(v - cy) / fy * tz, t)
+            z = tz + self._filter((pid, n, 2), off, t, min_cutoff=0.7, beta=0.8)
+            joints[n] = (x, y, z)
             confs[n] = float(cf[i])
         color = None
         try:
