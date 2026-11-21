@@ -467,26 +467,51 @@ def test_realsense_report_names_the_failing_step():
 
 
 def test_webcam_that_will_not_open_says_what_to_do():
-    from rbg.sources import camera
+    """The message names the real reason: no such camera (with the list, and a word on
+    a RealSense that macOS sees on USB but does not offer as a camera), camera
+    permission, or a camera that gives no pictures. Cameras can be picked by name."""
+    from rbg.sources import camera, cameras
 
     class Cap:
         def __init__(self, i): pass
         def isOpened(self): return False
         def release(self): pass
+        def set(self, *a): pass
 
-    src = object.__new__(camera.CameraSource)
-    src.cv2 = types.SimpleNamespace(VideoCapture=Cap)
-    src.camera = 0
-    was = camera.MAC
-    try:
-        camera.MAC = True
+    def attempt(choice, cams, perm, usb=""):
+        src = object.__new__(camera.CameraSource)
+        src.cv2 = types.SimpleNamespace(VideoCapture=Cap, CAP_PROP_BUFFERSIZE=38)
+        src.camera = choice
+        saved = (camera.MAC, cameras.mac_cameras, cameras.mac_permission, cameras.realsense_on_usb,
+                 cameras.open_mac)
         try:
+            camera.MAC = True
+            cameras.open_mac = lambda n, cv2: Cap(n)
+            cameras.mac_cameras = lambda: cams
+            cameras.mac_permission = lambda: perm
+            cameras.realsense_on_usb = lambda: usb
             src._open_webcam()
             raise AssertionError("should have stopped")
         except camera.CameraError as e:
-            assert "Privacy & Security > Camera" in str(e), str(e)
-    finally:
-        camera.MAC = was
+            return str(e)
+        finally:
+            (camera.MAC, cameras.mac_cameras, cameras.mac_permission, cameras.realsense_on_usb,
+             cameras.open_mac) = saved
+
+    one = [(0, "FaceTime HD Camera", "Built-in")]
+    msg = attempt("1", one, "allowed", usb="Intel(R) RealSense(TM) Depth Camera 435")
+    assert "there is no camera 1" in msg and "FaceTime HD Camera" in msg, msg
+    assert "does not offer it as a camera" in msg, msg
+    assert "Privacy" not in msg, msg
+    msg = attempt("0", one, "denied")
+    assert "Privacy & Security > Camera" in msg and "FaceTime" in msg, msg
+    msg = attempt("0", one, "allowed")
+    assert "gave no pictures" in msg, msg
+    two = one + [(1, "Intel(R) RealSense(TM) Depth Camera 435 with RGB Module RGB", "")]
+    assert cameras.resolve("realsense", two) == 1
+    assert cameras.resolve("2", two) == 2
+    msg = attempt("logitech", two, "allowed")
+    assert "no camera called" in msg and "RealSense" in msg, msg
 
 
 def make_app(direct=None, data=None):
