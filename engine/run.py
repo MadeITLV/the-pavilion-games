@@ -21,7 +21,15 @@ def parse(argv=None):
     p.add_argument("--fullscreen", action="store_true")
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--practice", action="store_true", help="with --game: show the practice screen first")
+    p.add_argument("--players", type=int, default=1, choices=[1, 2],
+                   help="with --game: 2 waits for a second body and starts a two-player round")
     p.add_argument("--mute", action="store_true")
+    p.add_argument("--kiosk", action="store_true",
+                   help="for an unattended installation: full screen, no mouse pointer, Esc does not "
+                        "quit (Ctrl+Q does), idle players are let go, the program restarts after a crash")
+    p.add_argument("--turn-rounds", type=int, default=3,
+                   help="rounds after which a player is asked to make room when others are waiting")
+    p.add_argument("--no-journal", action="store_true", help="do not write the play journal in data/log")
     p.add_argument("--crt", default="soft", choices=["soft", "off"],
                    help="faint scanlines and vignette over the picture, or clean pixels")
     p.add_argument("--no-music", action="store_true", help="sound effects but no music")
@@ -48,6 +56,8 @@ def parse(argv=None):
         p.error("--window must look like 1280x720")
     if a.replay:
         a.input = "replay"
+    if a.kiosk:
+        a.fullscreen = True
     return a
 
 
@@ -80,6 +90,41 @@ def make_source(args):
     return CameraSource(depth=(args.input == "realsense"), model=args.model,
                         camera=args.camera, device=args.device,
                         models_dir=os.path.join(args.data, "models"))
+
+
+def run_kiosk(App, args, source, max_restarts=5, window_s=600.0, pause_s=2.0):
+    """Keep the cabinet running: a crash is written to data/crash.log and the shell
+    starts again with the same camera. Five crashes in ten minutes and it gives up,
+    because then something is really wrong."""
+    import time
+    import traceback
+    crashes = []
+    while True:
+        app = None
+        try:
+            app = App(args, source)
+            app.run()
+            return 0
+        except (KeyboardInterrupt, SystemExit):
+            raise
+        except Exception:
+            now = time.time()
+            crashes = [t for t in crashes if now - t < window_s] + [now]
+            os.makedirs(args.data, exist_ok=True)
+            with open(os.path.join(args.data, "crash.log"), "a", encoding="utf-8") as f:
+                f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "\n" + traceback.format_exc() + "\n")
+            traceback.print_exc()
+            if app is not None:
+                try:
+                    app.journal.write("crash", error=traceback.format_exc().strip().splitlines()[-1])
+                    app.store.close()
+                except Exception:
+                    pass
+            if len(crashes) > max_restarts:
+                print("too many crashes, giving up; see", os.path.join(args.data, "crash.log"),
+                      file=sys.stderr)
+                return 1
+            time.sleep(pause_s)
 
 
 def pygame_ok():
@@ -116,8 +161,11 @@ def main(argv=None):
     if args.check:
         return check(args)
     from rbg.app import App
-    app = App(args, make_source(args))
-    app.run()
+    source = make_source(args)
+    if not args.kiosk:
+        App(args, source).run()
+    else:
+        run_kiosk(App, args, source)
     if args.input == "realsense" and sys.platform == "darwin":
         # librealsense's own shutdown can crash on macOS. Everything is saved by now.
         sys.stdout.flush()

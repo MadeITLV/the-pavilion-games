@@ -32,6 +32,7 @@ COLOR_FRESH = 12 * 3600          # clothing colour only helps on the same day
 class Store:
     def __init__(self, data_dir):
         os.makedirs(data_dir, exist_ok=True)
+        self.data_dir = data_dir
         self.path = os.path.join(data_dir, "rbg.sqlite")
         self._backup(data_dir)
         self.db = sqlite3.connect(self.path)
@@ -104,6 +105,8 @@ class Store:
         """Delete a profile and every score saved under it."""
         self.db.execute("DELETE FROM rounds WHERE profile_id=?", (pid,))
         self.db.execute("DELETE FROM skill WHERE profile_id=?", (pid,))
+        from . import demo
+        demo.forget(self.data_dir, pid)      # and the tapes that show their body
         self.db.execute("DELETE FROM profiles WHERE id=?", (pid,))
         self.db.commit()
 

@@ -137,6 +137,7 @@ class PlayerInput:
         self.t = 0.0
         self.players = [self]
         self.crowd = Crowd()            # the app swaps in the live one
+        self.present = False            # True while this player's body is in view
         self._last_t = None
         self._active = "right"
 
@@ -150,6 +151,12 @@ class PlayerInput:
         self.t += dt
         for a in self.actions.values():
             a.begin_tick()
+        if frames:
+            self.present, self._unseen = True, 0.0
+        else:
+            self._unseen = getattr(self, "_unseen", 0.0) + dt
+            if self._unseen > 0.5:
+                self.present = False
         for f in frames:
             cdt = 0.0 if self._last_t is None else max(0.0, f.t - self._last_t)
             if cdt > 0.5:               # a gap (pause, lost player): do not invent speed
