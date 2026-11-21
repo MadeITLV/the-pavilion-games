@@ -203,6 +203,30 @@ def test_lock_ignores_other_people():
     assert r.lock.state == LOST
 
 
+def test_text_really_draws():
+    """Text must put ink on the page and leave the background alone, on both
+    layers and with both ways of building glyphs."""
+    from rbg import font
+    from rbg.render import G
+    pygame.display.init(); pygame.display.set_mode((1280, 720))
+    g = G(4)
+    assert g.font_mode == "alpha", g.font_mode
+    back, ink = (36, 54, 79), (239, 230, 207)
+    for mode in ("alpha", "key"):
+        font.MODE = mode; font._cache.clear()
+        g.begin(); g.lo.fill(back)
+        g.text("ĶIŅĶĒZI", 10, 10, ink)
+        g.text("ĶIŅĶĒZI", 10, 40, ink, scale=2, layer="hd")
+        lit = sum(1 for x in range(8, 60) for y in range(8, 24) if g.lo.get_at((x, y))[:3] == ink)
+        bg = sum(1 for x in range(8, 60) for y in range(8, 24) if g.lo.get_at((x, y))[:3] == back)
+        assert 60 < lit < 200 and lit + bg == 52 * 16, (mode, lit, bg)
+        win = pygame.display.get_surface(); g.present(win)
+        lit = sum(1 for x in range(40, 400, 2) for y in range(160, 260, 2) if win.get_at((x, y))[:3] == ink)
+        bg = sum(1 for x in range(40, 400, 2) for y in range(160, 260, 2) if win.get_at((x, y))[:3] == back)
+        assert lit > 300 and lit + bg == 180 * 50, (mode, lit, bg)
+    font.MODE = "alpha"; font._cache.clear()
+
+
 def test_store():
     d = tempfile.mkdtemp()
     s = Store(d)

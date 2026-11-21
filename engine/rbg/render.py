@@ -15,8 +15,15 @@ class G:
         self.scale = scale
         self.pal = pal
         self.W, self.H = LO_W, LO_H
-        self.lo = pygame.Surface((LO_W, LO_H))
-        self.hd = pygame.Surface((LO_W * scale, LO_H * scale), pygame.SRCALPHA)
+        # Both layers are plain 32-bit RGBA, the one surface format every blit
+        # path here shares, whatever the display's own format is.
+        self.lo = pygame.Surface((LO_W, LO_H), pygame.SRCALPHA, 32)
+        self.hd = pygame.Surface((LO_W * scale, LO_H * scale), pygame.SRCALPHA, 32)
+        self.font_mode = font.choose_mode(self.lo)
+        if self.font_mode != "alpha":
+            import sys
+            print(f"note: text drawing fell back to {self.font_mode!r} on this machine "
+                  f"(pygame {pygame.version.ver}, SDL {pygame.get_sdl_version()})", file=sys.stderr)
         self._shake = (0, 0)
         self._scaled = {}
 

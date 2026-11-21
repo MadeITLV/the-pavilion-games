@@ -4,7 +4,7 @@
 
 [actions.CIRTIENS]
 move = "swing"
-min_speed = 3.0     # arm lengths per second. Keep equal to cut_speed in core.py
+min_speed = 2.0     # arm lengths per second. Keep equal to cut_speed in core.py
 
 [actions.SPERIENS]
 move = "kick"

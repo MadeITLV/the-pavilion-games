@@ -23,6 +23,7 @@ def parse(argv=None):
     p.add_argument("--practice", action="store_true", help="with --game: show the practice screen first")
     p.add_argument("--mute", action="store_true")
     p.add_argument("--check", action="store_true", help="load and validate every game, then exit")
+    p.add_argument("--versions", action="store_true", help="print Python, pygame and SDL versions")
     p.add_argument("--body", type=float, default=1.0, help="keyboard puppet size, 1.0 = 1.75 m tall")
     p.add_argument("--model", default="yolo11n-pose.pt", help="pose model for realsense/webcam input")
     p.add_argument("--camera", type=int, default=0, help="webcam index for --input webcam")
@@ -70,6 +71,13 @@ def make_source(args):
 
 def main(argv=None):
     args = parse(argv)
+    if args.versions:
+        import platform
+        import pygame
+        print("python", platform.python_version(), platform.platform())
+        print("pygame", pygame.version.ver, "ce" if getattr(pygame, "IS_CE", False) else "",
+              "SDL", pygame.get_sdl_version())
+        return 0
     if args.check:
         return check(args)
     from rbg.app import App

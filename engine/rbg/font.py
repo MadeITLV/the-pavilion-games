@@ -66,7 +66,7 @@ MARKS = {'Ā':('A','m'),'Ē':('E','m'),'Ī':('I','m'),'Ū':('U','m'),
 MARK_ROWS = {'m': {-2: "01110"}, 'c': {-3: "01010", -2: "00100"},
              'd': {8: "00100", 9: "01000"}}
 
-CELL_W, CELL_H, TOP = 6, 12, 3
+CELL_W, CELL_H, TOP = 6, 13, 3      # lines are set 12 apart; row 13 holds the tail of a cedilla
 LATVIAN_ALPHABET = "AĀBCČDEĒFGĢHIĪJKĶLĻMNŅOPRSŠTUŪVZŽ"
 CHARSET = set(GLYPHS) | set(MARKS)
 
@@ -89,6 +89,8 @@ def _rows(ch):
 
 
 _cache = {}
+MODE = "alpha"          # how glyph surfaces are built; choose_mode() picks one that works here
+_KEY = (255, 0, 255)
 
 
 def text_width(s, scale=1):
@@ -96,21 +98,78 @@ def text_width(s, scale=1):
     return max(0, (n * CELL_W - 1) * scale)
 
 
-def render(s, color, px):
-    """Surface with the string drawn at px screen pixels per font pixel."""
-    s = normalise(s)
-    key = (s, tuple(color), px)
-    surf = _cache.get(key)
-    if surf is not None:
-        return surf
-    w = max(1, (len(s) * CELL_W - 1) * px)
-    surf = pygame.Surface((w, CELL_H * px), pygame.SRCALPHA)
+def _pixels(s):
+    """Font pixels of the string at 1x: [(x, y)]."""
+    out = []
     for i, ch in enumerate(s):
         for gy, row in _rows(ch).items():
             for gx, bit in enumerate(row):
                 if bit == '1':
-                    surf.fill(color, ((i * CELL_W + gx) * px, (gy + TOP) * px, px, px))
-    if len(_cache) > 600:
-        _cache.clear()
-    _cache[key] = surf
+                    out.append((i * CELL_W + gx, gy + TOP))
+    return out
+
+
+def _build(s, color, px, mode):
+    w = max(1, len(s) * CELL_W - 1)
+    color = tuple(color)[:3]
+    if mode == "alpha":
+        # raw RGBA bytes, then the same convert_alpha() route that loaded PNG sprites take
+        buf = bytearray(w * CELL_H * 4)
+        for x, y in _pixels(s):
+            o = (y * w + x) * 4
+            buf[o:o + 4] = bytes((*color, 255))
+        small = pygame.image.frombuffer(bytes(buf), (w, CELL_H), "RGBA")
+        surf = pygame.transform.scale(small, (w * px, CELL_H * px)) if px != 1 else small.copy()
+        if pygame.display.get_surface() is not None:
+            surf = surf.convert_alpha()
+        return surf
+    # "key": no per-pixel alpha at all, one colour stands for "see through"
+    key = _KEY if color != _KEY else (0, 255, 255)
+    small = pygame.Surface((w, CELL_H))
+    small.fill(key)
+    for x, y in _pixels(s):
+        small.set_at((x, y), color)
+    surf = pygame.transform.scale(small, (w * px, CELL_H * px)) if px != 1 else small
+    surf.set_colorkey(key)
     return surf
+
+
+def render(s, color, px):
+    """Surface with the string drawn at px screen pixels per font pixel."""
+    s = normalise(s)
+    key = (s, tuple(color), px, MODE)
+    surf = _cache.get(key)
+    if surf is None:
+        if len(_cache) > 600:
+            _cache.clear()
+        surf = _cache[key] = _build(s, color, px, MODE)
+    return surf
+
+
+def _works(mode, like):
+    """Draw a letter onto a surface like the real target and read the pixels back."""
+    try:
+        probe = like.copy()
+        back, ink = (10, 20, 200), (250, 40, 30)
+        probe.fill(back)
+        probe.blit(_build("I", ink, 2, mode), (4, 4))
+        on = probe.get_at((4 + 2 * 2, 4 + (TOP + 3) * 2))[:3]       # the stem of the I
+        off = probe.get_at((4, 4 + (TOP + 3) * 2))[:3]             # beside it
+        corner = probe.get_at((4, 4))[:3]                           # above it
+        return on == ink and off == back and corner == back
+    except Exception:
+        return False
+
+
+def choose_mode(like):
+    """Pick a glyph-building method that really draws on this machine. Some
+    pygame/SDL builds blit small per-pixel-alpha surfaces as solid boxes."""
+    global MODE
+    for mode in ("alpha", "key"):
+        if _works(mode, like):
+            MODE = mode
+            _cache.clear()
+            return mode
+    MODE = "key"
+    _cache.clear()
+    return None

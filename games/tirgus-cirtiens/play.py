@@ -35,7 +35,7 @@ if args.frames:
     os.environ["SDL_AUDIODRIVER"] = "dummy"
 import pygame  # noqa: E402
 
-ARM = 45.0          # one arm length in screen units, for the mouse stand-in
+ARM = 144.0        # one arm length in screen units, matching the engine puppet
 
 
 # ---------------------------------------------------------------- a stand-in rbg
