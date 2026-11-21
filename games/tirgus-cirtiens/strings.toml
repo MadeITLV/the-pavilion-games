@@ -2,10 +2,13 @@
 
 go = "CĒRT!"
 sign = "PĀRTRAUKUMS"
+sale = "IZPĀRDOŠANA!"
 
 [hud]
 time = "LAIKS {s}"
 bill = "RĒĶINS"
+order = "PASŪTĪJUMS"
+double = "X2"
 sum = "LS {sum}"
 record = "REKORDS {sum}"
 
@@ -23,6 +26,8 @@ banana = "BANĀNI! ĪSTI BANĀNI!"
 stroke = "NEGLĀSTI, CĒRT!"
 bumba = "TĀ IR SVARU BUMBA!"
 bill = "NO JUMS {sum}!"
+order = "VAJAG: {dish}"
+sale = "SLĒDZAM! ŅEM VISU!"
 end_time = "SANITĀRĀ STUNDA!"
 end_lives = "VISS UZ GRĪDAS!"
 

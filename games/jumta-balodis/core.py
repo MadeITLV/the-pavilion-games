@@ -11,7 +11,7 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass, field
 
-RULES_VERSION = 1
+RULES_VERSION = 2
 
 W, H = 320, 180
 PIGEON_X = 84.0
@@ -399,15 +399,19 @@ class Balodis:
         return ""
 
     def _on_hit(self, what: str) -> None:
-        if self.luck:
-            # the chimney sweep's luck: only the hat is lost
-            self.luck = False
-            self.ushanka = False
+        if self.luck or self.ushanka:
+            # The first knock only costs the hat, so nobody is out in the first
+            # seconds. A chimney sweep's luck is spent before the hat is.
+            lucky = self.luck
+            if lucky:
+                self.luck = False
+            else:
+                self.ushanka = False
             self.safe = 1.6
             self.vy = -120.0 if what != "vadi" else 60.0
             if what == "jumts":
                 self.y = self.floor_at(PIGEON_X) - self.radius - 2
-            self.popups.append([PIGEON_X, self.y - 14, "USANKA", 0.0])
+            self.popups.append([PIGEON_X, self.y - 14, "PALAIMEJAS" if lucky else "USANKA", 0.0])
             self.events.append("cepure")
             return
         self.state = "crash"

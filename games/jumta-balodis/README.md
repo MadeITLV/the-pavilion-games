@@ -12,8 +12,8 @@ Run: `python engine/run.py --game jumta-balodis`
 | TUPIES | squat | Down | Drop a "present". Only works after eating seeds, makes the pigeon lighter, +50 on a Zhiguli |
 
 Rules in short: seeds are +10 each and each makes the pigeon heavier. Flying
-close over a chimney sweep gives luck (+25), and luck turns the next hit into a
-lost hat. The cat reaches 11 units above its chimney. Gulls fly at the height
+close over a chimney sweep gives luck (+25). The first hit only knocks the hat off; luck, if the
+pigeon has it, is spent before the hat. A hit with neither ends the flight. The cat reaches 11 units above its chimney. Gulls fly at the height
 the pigeon had when they set off. Carpet dust blows the pigeon up or down.
 The score is metres flown + seeds x 10 + bonuses. Districts change every 180 m:
 Āgenskalns, Akmens tilts, Vecrīga, and round again, faster.

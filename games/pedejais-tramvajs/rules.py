@@ -30,6 +30,11 @@ SEGMENT = 26.0          # seconds of obstacles between two stops
 MIN_GAP = 1.5           # never less than this many seconds between obstacles
 MAX_STUMBLES = 3
 BOARD_DIST = 56.0       # tram this close at a stop: the hare hops on
+TOKEN_ALT = 42.0        # a talons hangs this high above the pavement, just over the hare's ears
+TOKEN_JUMP = 12.0       # the hare's feet must be at least this high to reach it
+TOKEN_POINTS = 20
+TOKENS_PER_CARROT = 5   # this many talons give a carrot back (or a bonus with all three left)
+TOKEN_BONUS = 60
 
 # name: (type, width, height, extra speed toward the player, tier)
 # type 'g' sits on the ground and is jumped; 'h' hangs and is squatted under.
@@ -49,7 +54,8 @@ T = {  # every on-screen string, Latvian
     'score': 'PUNKTI', 'record': 'REKORDS', 'best': 'TAVS REKORDS', 'stop': 'PIETURA',
     'jump': 'LEC!', 'squat': 'TUPIES!', 'hold': 'TURI!',
     'gone': 'TRAMVAJS AIZBRAUCA', 'boarded': 'TU ESI TRAMVAJĀ!', 'thrown': 'ZAĶIS! ĀRĀ!',
-    'bonus': 'PRĒMIJA +250',
+    'bonus': 'PRĒMIJA +250', 'tokens': 'TALONI', 'carrot': 'BURKĀNS ATPAKAĻ!',
+    'full': 'PILNA KABATA +60',
     'c_ticket': 'BIĻETI, LŪDZU!', 'c_faster': 'ĀTRĀK!', 'c_careful': 'UZMANĪGĀK!',
     'c_doors': 'UZMANĪBU, DURVIS AIZVERAS', 'c_never': 'NĀKAMĀ PIETURA: NEKAD',
     'c_almost': 'GANDRĪZ!', 'c_bye': 'ATĀ!',
@@ -91,6 +97,8 @@ class State:
     tram_d: float = 130.0         # distance from the hare to the tram's back end
     tram_pull: float = 0.0        # extra offset for the stop gag and the goodbye
     obstacles: list = field(default_factory=list)
+    tokens: list = field(default_factory=list)    # [x, taken]: talons hanging at jump height
+    taken: int = 0                # talons collected this round
     spawned: int = 0
     next_spawn: float = 2.5
     force_kind: str = ''
@@ -118,7 +126,7 @@ def start(seed=0, record=0, best=0):
 
 
 def details(s):
-    return {'stops': s.stops, 'boarded': s.boardings, 'streak': s.best_streak}
+    return {'stops': s.stops, 'boarded': s.boardings, 'streak': s.best_streak, 'talons': s.taken}
 
 
 def rank(s):
@@ -158,6 +166,36 @@ def _spawn(s):
         s.force_kind = s.rng.choice([k for k, v in KINDS.items() if v[0] == other and v[4] <= tier])
     # a long obstacle takes time to pass, so the next one waits for it
     s.next_spawn = gap + KINDS[kind][1] / s.speed
+    _spawn_tokens(s, kind, gap)
+
+
+def _spawn_tokens(s, kind, gap):
+    """Talons hang at jump height. One over a ground obstacle rewards a well-timed
+    jump; a pair in a long empty stretch asks for a jump nobody forced."""
+    typ, width, _, extra, _ = KINDS[kind]
+    if s.spawned <= 2:
+        return
+    if typ == 'g' and extra == 0 and s.rng.random() < 0.5:
+        s.tokens.append([W + 12.0 + width / 2, False])
+    elif gap >= 2.3 and not s.force_kind and s.rng.random() < 0.45:
+        mid = W + 12.0 + width + s.speed * gap * 0.5
+        s.tokens.append([mid - 7, False])
+        s.tokens.append([mid + 7, False])
+
+
+def _take_token(s, tok):
+    tok[1] = True
+    s.taken += 1
+    s.points += TOKEN_POINTS
+    s.sounds.append('talons')
+    if s.taken % TOKENS_PER_CARROT == 0:
+        if s.stumbles > 0:
+            s.stumbles -= 1
+            s.banner, s.banner_t = T['carrot'], 2.0
+        else:
+            s.points += TOKEN_BONUS
+            s.banner, s.banner_t = T['full'], 2.0
+        s.sounds.append('burkans')
 
 
 def _stumble(s, ob):
@@ -270,6 +308,12 @@ def update(s, dt, jump=False, squat=False):
             elif 0 < ahead < (v + extra) * 0.9:
                 s.hint = T['jump'] if typ == 'g' else T['squat']
     s.obstacles = [o for o in s.obstacles if o.x > -80]
+    for tok in s.tokens:
+        tok[0] -= v * dt
+        if (not tok[1] and abs(tok[0] - HARE_X) < HARE_HALF + 6 and not riding and s.phase != 'gone'
+                and s.alt >= TOKEN_JUMP):
+            _take_token(s, tok)
+    s.tokens = [k for k in s.tokens if k[0] > -20 and not k[1]]
 
     # the tram
     target = tram_target(s) + s.tram_pull
@@ -344,6 +388,10 @@ def draw(s):
         else:
             c.append(('sprite', ob.kind, ob.x, 0, 'tl'))
 
+    for x, _ in s.tokens:
+        bob = 1.5 if int(s.t * 4 + x / 40) % 2 else 0.0
+        c.append(('sprite', 'talons', x, GROUND - TOKEN_ALT + bob, 'bc'))
+
     if s.bubble_t > 0 and tram_x < W - 20:
         text = T['boarded'] if riding and s.phase_t < 1.2 else s.bubble
         c.append(('bubble', text, tram_x + 14, GROUND - 62))
@@ -356,6 +404,8 @@ def draw(s):
         c.append(('text', '%s %05d' % (T['best'], max(s.best, s.score)), W - 6, 15, 's', 'concrete', 'r'))
     for i in range(MAX_STUMBLES - s.stumbles):
         c.append(('sprite', 'burkans', 6 + i * 11, 15, 'tl'))
+    c.append(('text', '%s %d/%d' % (T['tokens'], s.taken % TOKENS_PER_CARROT, TOKENS_PER_CARROT),
+              6, 27, 's', 'amber', 'l'))
     if s.banner_t > 0:
         big = s.phase == 'gone'
         c.append(('text', s.banner, W / 2, 46 if big else 22, 'm',

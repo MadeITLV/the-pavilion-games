@@ -33,6 +33,10 @@ LEAK_AFTER = 6.0                   # seconds without a catch before the basket l
 LEAK_EVERY = 3.0                   # then one duck climbs out this often
 BREAD_T = 3.0                      # seconds the ducks pile onto the bread
 SWAN_GAP = (8.0, 13.0)             # seconds between swans
+PAIR_T = 0.30                      # both hands catch a duck within this: one more duck for it
+STREAK_N = 3                       # every this many catches in a row without a slip: one more duck
+RUSH = 8.0                         # the last seconds: the canal fills up and the basket holds
+RUSH_GAP = (0.30, 0.50)            # seconds between arrivals in the rush
 
 # kind: (points, speed range in units per second, grab message key)
 KINDS = {
@@ -78,6 +82,11 @@ class Round:
         self.fooled = 0            # impostors grabbed
         self.escaped = 0           # ducks that climbed back out
         self.misses = 0
+        self.streak = 0            # catches in a row with no miss, impostor or swan
+        self.best_streak = 0
+        self.pairs = 0             # two-hand catches
+        self.rush = False          # the last seconds are on
+        self._last_catch = {"L": -9.0, "R": -9.0}   # phase time of each hand's last real catch
 
         self.swimmers = []
         self.splashes = []         # [x, y, age]
@@ -123,6 +132,8 @@ class Round:
 
     def _gap(self):
         """Seconds between arrivals: the canal gets busier as the round goes on."""
+        if self.rush:
+            return self.rng.uniform(*RUSH_GAP)
         busy = 1.0 - self.left / ROUND
         return self.rng.uniform(0.9, 1.5) - 0.5 * busy
 
@@ -145,6 +156,7 @@ class Round:
         if kind == "GULBIS":
             # The swan is an official. It stays, hisses, and fines you one duck.
             self.fines += 1
+            self.streak = 0
             lost = 1 if self.score > 0 else 0
             self.score -= lost
             self._say("SSS", best.x, best.y - 150)
@@ -163,9 +175,24 @@ class Round:
             self.sounds.append("zelta" if kind == "ZELTA" else "pek")
             if kind == "ZELTA":
                 self._banner("ZELTA_PILE", 2.0)
+            self.streak += 1
+            self.best_streak = max(self.best_streak, self.streak)
+            other = "L" if hand == "R" else "R"
+            self._last_catch[hand] = self.t
+            if self.t - self._last_catch[other] <= PAIR_T:
+                self._last_catch = {"L": -9.0, "R": -9.0}
+                self.pairs += 1
+                self.score += 1
+                self._say("DUBULTA", (hx + W / 2) / 2, hy - 110, points=1)
+                self.sounds.append("zelta")
+            elif self.streak % STREAK_N == 0:
+                self.score += 1
+                self._say("SERIJA", hx, hy - 110, n=self.streak, points=1)
+                self.sounds.append("serija")
         else:
             # An impostor. Nothing for the basket, and the real ducks enjoy it.
             self.fooled += 1
+            self.streak = 0
             self._say(key, hx, hy - 40)
             self.sounds.append("pikst" if kind == "GUMIJA" else "bled")
             for s in self.swimmers:
@@ -174,6 +201,7 @@ class Round:
 
     def _miss(self, hx, hy):
         self.misses += 1
+        self.streak = 0
         if WATER_TOP - 40 <= hy <= WATER_BOTTOM + 40:
             self.splashes.append([hx, hy, 0.0])
             self._say("PLUNKS", hx, hy - 60)
@@ -217,6 +245,11 @@ class Round:
 
         # ---- SPELE
         self.left = max(0.0, ROUND - self.t)
+        if not self.rush and self.left <= RUSH:
+            self.rush = True
+            self._banner("STEIGA", 2.0)
+            self.sounds.append("maize")
+            self._spawn = 0.0
         for hand in lunges:
             if hand in self.grab:
                 self._lunge(hand, hands.get(hand))
@@ -256,7 +289,7 @@ class Round:
 
         # The basket is not secure.
         self._since_catch += dt
-        if self.score > 0 and self._since_catch > LEAK_AFTER:
+        if self.score > 0 and self._since_catch > LEAK_AFTER and not self.rush:
             self._leak -= dt
             if self._leak <= 0:
                 self._leak = LEAK_EVERY
@@ -327,4 +360,5 @@ class Round:
     def result(self):
         return {"score": self.score,
                 "details": {"caught": self.caught, "fines": self.fines,
-                            "fooled": self.fooled, "escaped": self.escaped}}
+                            "fooled": self.fooled, "escaped": self.escaped,
+                            "pairs": self.pairs, "streak": self.best_streak}}
