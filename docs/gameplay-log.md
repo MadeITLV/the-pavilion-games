@@ -20,6 +20,38 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 3: a seventh game, Goda sardze
+
+Every game so far rewards moving. The research keeps saying two things that pull the
+other way: bursts need rests, and the best thing a public screen can show a passer-by is
+their own mirrored body. So the new game is about **not moving**, and the character on
+the screen is the player's own skeleton, drawn joint for joint as a guard in a greatcoat.
+
+You are the honour guard at the Freedom Monument (the guard was restored in 1992, so it
+is 1990s Riga). The officer calls a pose: attention, hands up, arms out, squat, lean,
+salute. The pose is drawn behind you as a see-through shape, so there is nothing to read.
+Take it, then stand like stone while a tourist asks if you are real, a camera flashes,
+a child with a balloon runs round you and a pigeon lands on your cap, which is to say on
+the head of your own tracked body, wherever it is.
+
+- Eight posts, about 50 seconds, three stars to lose (the monument's three stars).
+- Quick into the pose pays more, a row of kept holds pays more, real stillness pays KĀ AKMENS.
+- After the eighth post the guard changes: a won ending, with a bonus per star left.
+- **The bystanders are in the game.** The engine now reports the people standing behind
+  the player. They are drawn along the bottom edge, seen from the back, hands up when
+  theirs are. If they cheer or jump during a hold and the guard still holds, it pays
+  PUBLIKA NEPIEVEICA. The natural thing for friends to do, trying to make the guard
+  laugh, is now a rule.
+- Uses the engine's new `still` move for stillness and `ctx.flow` for difficulty: holds
+  lengthen from 2.6 s toward 4.6 s for players who manage, and pay more.
+
+Bots: a first-timer gets 54 s and keeps 6 of 8 holds, so nobody is thrown out early.
+Not yet known: how still the real camera thinks a still person is. The detector's `limit`
+in `games/goda-sardze/controls.toml` is the one number to try first.
+
+Why not the first idea, a radio gymnastics "do as I say" game: it would have been a
+seventh game about doing moves quickly, and the example game `paraugs` already is that.
+
 ## Round 2: bots, then balance from their numbers
 
 `tools/balance.py` plays every game's pure rules with three crude bots (a first-timer
@@ -85,6 +117,6 @@ set the threshold), anything in Baravika and Uz kortočkām (next round, with nu
 
 ## Ideas waiting
 
-- A warm-up game built from moves no game uses yet (hands_up, arms_out, kick, lean together).
 - Two-player rules for each game, once the engine runs two players.
-- Bystander effects: people standing behind the player change the scene.
+- Bystanders in the six older games (the engine reports them as `inp.crowd` now).
+- The new moves (run, clap, one_leg, reach, step, steer) where they add something.
