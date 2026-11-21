@@ -47,7 +47,7 @@ visit length, share of rounds left early, children, two-player rounds, crowd siz
 rounds per hour.
 Why: to see which games people choose and which they walk away from, and tune those.
 
-Tests: `uv run pytest engine/tests` (44 tests).
+Tests: `uv run pytest engine/tests` (42 tests).
 
 ## 2026-11-21, contract version 2: more to do with a body, and with the people around it
 
