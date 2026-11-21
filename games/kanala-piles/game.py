@@ -17,6 +17,7 @@ from .ambient import CanalLife
 from .anim import Stretch, Blinker, Clocks, breathe, land, recoil, wobble, pop_in
 from .rules import Round
 
+SLAP = 1.2                                # hand speed, arm lengths a second, that catches the duck it lands on
 U = 4.0                                   # rules units per lo unit
 
 SPRITE = {"PILE": "pile.png", "ATRA": "pile_atra.png", "ZELTA": "pile_zelta.png",
@@ -69,6 +70,14 @@ class KanalaPiles(Game):
             for side, hand in names.items():
                 p = pl.pointer(side)
                 self.hands[hand] = (p.x * U, p.y * U) if p.tracked else None
+                # A slap counts too: a hand that arrives on a duck while still moving has caught
+                # it, whatever the direction. The engine's grab gesture (a dive that stops, or a
+                # thrust at the camera) is easy to do slightly wrong, and then nothing happened.
+                if p.tracked and p.speed >= SLAP and r.grab.get(hand, 1) <= 0 and r.phase == "SPELE":
+                    hx, hy = self.hands[hand]
+                    if any(((sw.x - hx) / (rules.GRAB_RX * 0.6)) ** 2 + ((sw.y - hy) / (rules.GRAB_RY * 0.7)) ** 2 < 1.0
+                           for sw in r.swimmers if not sw.gone):
+                        lunges.add(hand)
             for ev in pl.events:
                 if ev.action == "TVER" and getattr(ev, "kind", "fire") == "fire":
                     hand = names.get(ev.side)

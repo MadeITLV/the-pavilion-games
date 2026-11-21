@@ -90,26 +90,22 @@ class Rules(unittest.TestCase):
         g.update(DT)                                       # and not caught again straight away
         self.assertEqual(g.tangles, 1)
 
-    def test_the_rooster_is_reached_after_three_districts(self):
+    def test_the_rooster_is_a_milestone_and_the_flight_goes_on(self):
         g = core.Balodis(seed=5)
         g.update(DT, flap=0.5)
-        g.dist = (core.GOAL_M - core.CLEAR_M) * core.PX_PER_M + 1
-        g.gates.clear(); g.gulls.clear(); g._next_gate = 0.0
-        score, t = None, 0.0
-        while not g.finished and t < 30:
-            if g.state == "play" and g.y > 70:
-                g.update(DT, flap=0.4)
-            else:
-                g.update(DT)
-            if "majas" in g.events:
-                score = g.score
-            t += DT
-            self.assertEqual(g.gates, [])                  # open sky in front of it
-        self.assertTrue(g.won and g.finished)
-        self.assertEqual(g.metres, core.GOAL_M)
+        g.dist = (core.GOAL_M - 2) * core.PX_PER_M
+        g.gates.clear(); g.gulls.clear()
+        seen = 0
+        for _ in range(int(6 / DT)):
+            g.safe = 9.0                                   # this test is about the rooster, not the flying
+            g.update(DT, flap=0.4 if g.y > 70 else None)
+            seen += g.events.count("majas")
+        self.assertEqual(seen, 1)                          # paid once
+        self.assertTrue(g.won and g.state == "play")       # and still flying
+        self.assertGreater(g.metres, core.GOAL_M + 20)
         self.assertEqual(g.bonus, core.HOME_PTS + core.HAT_PTS)
-        self.assertEqual(g.score, score)
         self.assertTrue(g.details()["gailis"])
+        self.assertTrue(g.gates)                           # the city goes on behind it
 
     def test_same_seed_same_city(self):
         a, b = Balodis(seed=7), Balodis(seed=7)

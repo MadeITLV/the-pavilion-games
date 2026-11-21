@@ -17,9 +17,11 @@ on = 0.45
 move = "lean"
 on = 0.40
 
-[actions.SALUTS]         # a hand at the brow: the mouth detector reaches that far
-move = "hand_to_mouth"
+[actions.SALUTS]         # a hand at the brow. The camera gives the wrist, and at a salute the wrist
+move = "hand_to_mouth"   # is a good hand's length from the mouth: full level out to 0.4 of an arm
 on = 0.7
+near = 0.40
+far = 0.85
 
 [actions.VIENA_KAJA]     # one foot off the floor, either one: the stork
 move = "one_leg"
