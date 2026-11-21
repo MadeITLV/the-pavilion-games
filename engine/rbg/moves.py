@@ -168,11 +168,13 @@ class ArmsOut(Move):
 
     def update(self, f, dt):
         ok = True
+        # once the pose is held, a wobble of the picture must not drop it
+        ease = 1.0 if self.lv < 0.5 else 1.3
         for side, sign in (("left", -1), ("right", 1)):
             v, h, _ = self.hs.step(f, side, dt)
             speed = math.hypot(v[0], v[1])
-            if not (h[0] * sign > self.p["reach"] and abs(h[1]) < self.p["band"]
-                    and speed < self.p["still"]):
+            if not (h[0] * sign > self.p["reach"] / ease and abs(h[1]) < self.p["band"] * ease
+                    and speed < self.p["still"] * ease * ease):
                 ok = False
         k = clamp(dt * 12)
         self.lv += ((1.0 if ok else 0.0) - self.lv) * k
@@ -186,6 +188,8 @@ class Swing(Move):
     def reset(self):
         self.hs = _HandSpeed()
         self.live = {"left": False, "right": False}
+        self.pv = {"left": (0.0, 0.0), "right": (0.0, 0.0)}
+        self.rest = {"left": 0.0, "right": 0.0}
 
     def update(self, f, dt):
         ms = self.p["min_speed"]
@@ -193,9 +197,17 @@ class Swing(Move):
         for side in ("left", "right"):
             v, h, p = self.hs.step(f, side, dt)
             speed = math.hypot(v[0], v[1])
-            best = max(best, speed)
-            if not self.live[side] and speed > ms:
+            pv = self.pv[side]
+            self.pv[side] = (v[0], v[1])
+            self.rest[side] = max(0.0, self.rest[side] - dt)
+            # A real swing keeps going: the frame before was already moving the same
+            # way. A wrist the camera misplaces for one frame jumps out and back.
+            going = v[0] * pv[0] + v[1] * pv[1] > 0 and math.hypot(*pv) > ms * 0.35
+            if going:
+                best = max(best, speed)
+            if not self.live[side] and speed > ms and going and self.rest[side] <= 0:
                 self.live[side] = True
+                self.rest[side] = 0.2
                 x, y = f.pointer_xy(side)
                 # the path so far: where the hand was one frame ago
                 from .frames import LO_W, LO_H, PTR_X_GAIN, PTR_Y_GAIN
@@ -208,17 +220,29 @@ class Swing(Move):
         return lv, lv, ev
 
 
+def _flat(f):
+    """True when the body has no depth of its own (a webcam): every joint sits at
+    the same distance, so nothing can be read from z."""
+    z = f.hip[2]
+    return all(abs(p[2] - z) < 1e-3 for p in f.joints.values())
+
+
 class Kick(Move):
+    """A quick foot off the floor while the other one stands. With no depth (a
+    webcam) a kick straight at the camera shows only its rise, so less speed is
+    asked for."""
     default_on = 0.5
-    params = {"min_speed": 2.5, "min_lift": 0.06}
+    params = {"min_speed": 2.5, "min_lift": 0.06, "flat_speed": 0.6}
 
     def reset(self):
         self.prev = {}
+        self.pv = {}
         self.rest = {"left": 0.0, "right": 0.0}
 
     def update(self, f, dt):
         ev = []
         hip = f.hip
+        ms = self.p["min_speed"] * (self.p["flat_speed"] if _flat(f) else 1.0)
         for side, s in SIDES.items():
             a = f.j(s + "_ankle")
             rel = (a[0] - hip[0], a[1] - hip[1], a[2] - hip[2])
@@ -227,39 +251,79 @@ class Kick(Move):
             self.rest[side] = max(0.0, self.rest[side] - dt)
             if p is None or dt <= 0:
                 continue
-            speed = dist(rel, p) / dt / f.base.leg
+            v = tuple((x - y) / dt / f.base.leg for x, y in zip(rel, p))
+            pv = self.pv.get(side, (0.0, 0.0, 0.0))
+            self.pv[side] = v
+            speed = math.sqrt(sum(x * x for x in v))
+            # the frame before was already going the same way: not one misplaced ankle
+            going = sum(x * y for x, y in zip(v, pv)) > 0 and math.sqrt(sum(x * x for x in pv)) > ms * 0.3
             lift = (a[1] - f.base.ankle_y) / f.base.leg
             other = f.j(("r" if s == "l" else "l") + "_ankle")
             planted = (other[1] - f.base.ankle_y) / f.base.leg < self.p["min_lift"]
-            if (self.rest[side] <= 0 and speed > self.p["min_speed"]
+            if (self.rest[side] <= 0 and speed > ms and going
                     and lift > self.p["min_lift"] and planted):
                 self.rest[side] = 0.4
-                ev.append(_fire(speed / (self.p["min_speed"] * 2), side))
+                ev.append(_fire(speed / (ms * 2), side))
         return 0.0, 0.0, ev
 
 
 class Lunge(Move):
+    """A hand thrust toward the camera. With depth, the wrist's own distance is
+    read. With no depth (a webcam) the arm is seen getting shorter instead: an arm
+    that points at the camera covers little of the picture. The event's x, y is
+    where the hand was aiming when the thrust began."""
     default_on = 0.6
-    params = {"min_reach": 0.55, "min_speed": 1.5}
+    params = {"min_reach": 0.55, "min_speed": 1.5, "flat_rise": 0.3}
 
     def reset(self):
         self.hs = _HandSpeed()
         self.armed = {"left": True, "right": True}
         self.fast = {"left": 0.0, "right": 0.0}
+        self.short = {"left": 0.0, "right": 0.0}
+        self.hist = {"left": [], "right": []}       # (time, reach, pointer) for the last 0.3 s
+        self.t = 0.0
+
+    def _short(self, f, s):
+        """How far toward the camera the arm must point, from how short it looks.
+        Both halves of the arm must look short: a folded arm with only the elbow
+        toward the camera (a hand at the face) is not a thrust."""
+        sh, el, wr = f.j(s + "_shoulder"), f.j(s + "_elbow"), f.j(s + "_wrist")
+        out = 1.0
+        for a, b, share in ((sh, el, 0.53), (el, wr, 0.47)):
+            seen = math.hypot(b[0] - a[0], b[1] - a[1]) / (f.base.arm * share)
+            out = min(out, math.sqrt(max(0.0, 1.0 - min(1.0, seen) ** 2)))
+        return out
 
     def update(self, f, dt):
+        self.t += dt
         best, ev = 0.0, []
-        for side in ("left", "right"):
+        flat = _flat(f)
+        for side, s in SIDES.items():
             v, h, _ = self.hs.step(f, side, dt)
-            reach = h[2]
+            if flat:
+                # steadied a little: a short-looking arm is a noisy reading
+                self.short[side] += (self._short(f, s) - self.short[side]) * clamp(dt * 14)
+                reach = self.short[side]
+            else:
+                reach = h[2]
             best = max(best, reach)
-            # remember a recent burst toward the camera for a moment
-            self.fast[side] = max(v[2], self.fast[side] - 12.0 * dt)
-            if (self.armed[side] and reach > self.p["min_reach"]
-                    and self.fast[side] > self.p["min_speed"]):
+            hist = self.hist[side]
+            hist.append((self.t, reach, f.pointer_xy(side)))
+            while hist and self.t - hist[0][0] > 0.3:
+                hist.pop(0)
+            start = min(hist, key=lambda r: r[1])
+            if flat:
+                thrust = reach - start[1] > self.p["flat_rise"]
+                power = (reach - start[1]) / max(0.05, self.t - start[0])
+            else:
+                # remember a recent burst toward the camera for a moment
+                self.fast[side] = max(v[2], self.fast[side] - 12.0 * dt)
+                thrust = self.fast[side] > self.p["min_speed"]
+                power = self.fast[side]
+            if self.armed[side] and reach > self.p["min_reach"] and thrust:
                 self.armed[side] = False
-                x, y = f.pointer_xy(side)
-                ev.append(_fire(self.fast[side] / (self.p["min_speed"] * 3), side, x=x, y=y))
+                x, y = start[2]
+                ev.append(_fire(power / (self.p["min_speed"] * 3), side, x=x, y=y))
             elif not self.armed[side] and reach < self.p["min_reach"] * 0.6:
                 self.armed[side] = True
         lv = clamp(best / 0.9)
@@ -292,12 +356,15 @@ class HandToMouth(Move):
 
 
 class Wave(Move):
+    """A raised hand going side to side. A turn counts when the hand has come
+    back `min_swing` arm lengths from where it last turned, so the small wobble
+    of a camera picture is not a wave and a slow, wide wave still is."""
     default_on = 0.5
-    params = {"min_speed": 0.8, "window": 0.9, "turns": 2}
+    params = {"min_swing": 0.12, "window": 0.9, "turns": 2, "min_speed": 0.8}
 
     def reset(self):
-        self.hs = _HandSpeed()
-        self.sign = {"left": 0, "right": 0}
+        self.dir = {"left": 0, "right": 0}
+        self.ext = {"left": None, "right": None}
         self.turns = {"left": [], "right": []}
         self.on = {"left": False, "right": False}
         self.t = 0.0
@@ -305,16 +372,28 @@ class Wave(Move):
     def update(self, f, dt):
         self.t += dt
         ev, any_on = [], False
+        sw = self.p["min_swing"]
         for side, s in SIDES.items():
-            v, h, _ = self.hs.step(f, side, dt)
-            raised = f.j(s + "_wrist")[1] > f.j(s + "_elbow")[1]
-            sg = 0 if abs(v[0]) < self.p["min_speed"] else (1 if v[0] > 0 else -1)
-            if sg and raised:
-                if self.sign[side] and sg != self.sign[side]:
+            x = f.hand(side)[0]
+            up = (f.j(s + "_wrist")[1] - f.j(s + "_elbow")[1]) / f.base.arm
+            raised = up > (-0.08 if self.on[side] else 0.0)
+            if not raised or self.ext[side] is None:
+                self.dir[side], self.ext[side] = 0, x
+                if not raised:
+                    self.turns[side] = []
+            else:
+                d, e = self.dir[side], self.ext[side]
+                if d == 0:
+                    if abs(x - e) > sw:
+                        self.dir[side], self.ext[side] = (1 if x > e else -1), x
+                elif (x - e) * d > 0:
+                    self.ext[side] = x                       # still going the same way
+                elif (e - x) * d > sw:
+                    self.dir[side], self.ext[side] = -d, x   # came back far enough: a turn
                     self.turns[side].append(self.t)
-                self.sign[side] = sg
             self.turns[side] = [t for t in self.turns[side] if self.t - t < self.p["window"]]
-            waving = raised and len(self.turns[side]) >= self.p["turns"]
+            need = 1 if self.on[side] else self.p["turns"]
+            waving = raised and len(self.turns[side]) >= need
             if waving and not self.on[side]:
                 ev.append(_fire(1.0, side))
             self.on[side] = waving
@@ -352,7 +431,7 @@ class Run(Move):
     """Running on the spot. A lone lifted foot is not a run (it may be a kick):
     steps count from the second one, when the feet alternate."""
     default_on = 0.3
-    params = {"min_lift": 0.10, "full": 4.0, "gap": 0.8}
+    params = {"min_lift": 0.08, "full": 4.0, "gap": 0.8}
 
     def reset(self):
         self.up = {"left": False, "right": False}
@@ -367,13 +446,14 @@ class Run(Move):
         ml = self.p["min_lift"]
         for side in ("left", "right"):
             other = "right" if side == "left" else "left"
-            if not self.up[side] and lift[side] > ml and lift[other] < ml:
+            # this foot clearly higher than the other: a jump lifts both and is not a step
+            if not self.up[side] and lift[side] > ml and lift[side] - lift[other] > ml * 0.6:
                 self.up[side] = True
                 if self.last_side == other and self.since < self.p["gap"]:
                     self.rate = 1.0 / max(self.since, 0.08)
                     ev.append(_fire(self.rate / self.p["full"], side))
                 self.last_side, self.since = side, 0.0
-            elif self.up[side] and lift[side] < ml * 0.5:
+            elif self.up[side] and lift[side] < ml * 0.6:
                 self.up[side] = False
         if self.since > self.p["gap"]:
             self.rate = 0.0
@@ -494,19 +574,37 @@ _MOVERS = ("l_wrist", "r_wrist", "l_ankle", "r_ankle", "l_hip", "r_hip", "nose")
 
 
 class Still(Move):
-    """1 while the whole body holds still: for statues and freeze games."""
+    """1 while the whole body holds still: for statues and freeze games.
+    Each joint is first taken as the middle of its last three places, and speed
+    is measured over about a seventh of a second, so a camera's frame-to-frame
+    wobble and one misplaced wrist do not read as moving."""
     default_on = 0.6
-    params = {"quiet": 0.10, "limit": 0.45}
+    params = {"quiet": 0.10, "limit": 0.45, "over": 0.15}
 
     def reset(self):
-        self.prev = {}
+        self.raw = []               # the last three frames' joints
+        self.hist = []              # (time, {joint: steadied point})
+        self.t = 0.0
         self.speed = 1.0
 
     def update(self, f, dt):
         if dt > 0:
-            _, top = _motion(f, self.prev, dt, _MOVERS)
-            k = clamp(dt * (14.0 if top > self.speed else 5.0))    # quick to notice, slow to forgive
-            self.speed += (top - self.speed) * k
+            self.t += dt
+            self.raw = (self.raw + [{n: f.joints[n] for n in _MOVERS if n in f.joints}])[-3:]
+            now = {}
+            for n, p in self.raw[-1].items():
+                pts = [r[n] for r in self.raw if n in r]
+                now[n] = p if len(pts) < 3 else (sorted(q[0] for q in pts)[1], sorted(q[1] for q in pts)[1])
+            self.hist.append((self.t, now))
+            while len(self.hist) > 2 and self.t - self.hist[1][0] >= self.p["over"]:
+                self.hist.pop(0)
+            t0, then = self.hist[0]
+            span = self.t - t0
+            if span > 0:
+                top = max((math.hypot(p[0] - then[n][0], p[1] - then[n][1]) / span / f.base.height
+                           for n, p in now.items() if n in then), default=0.0)
+                k = clamp(dt * (9.0 if top > self.speed else 5.0))    # quick to notice, slow to forgive
+                self.speed += (top - self.speed) * k
         lv = clamp(1.0 - (self.speed - self.p["quiet"]) / (self.p["limit"] - self.p["quiet"]))
         return lv, lv, []
 
@@ -529,19 +627,22 @@ class Energy(Move):
 
 class Steer(Move):
     """Both hands held up like a steering wheel. value: -1 hard left to 1 hard
-    right (the right hand goes down to turn right). level is 0 with the hands down."""
+    right (the right hand goes down to turn right). level is 0 with the hands down.
+    The hands must be clearly above the hips: hanging arms end right at hip height."""
     default_on = 0.3
-    params = {"full": 40.0, "min_width": 0.6}
+    params = {"full": 40.0, "min_width": 0.6, "min_up": 0.25}
 
     def reset(self):
         self.v = 0.0
+        self.held = False
 
     def update(self, f, dt):
         l, r = f.j("l_wrist"), f.j("r_wrist")
-        hip = f.hip[1]
+        need = f.hip[1] + self.p["min_up"] * f.base.torso * (0.4 if self.held else 1.0)
         wide = (r[0] - l[0]) / f.base.shoulder_w
         target = 0.0
-        if wide > self.p["min_width"] and l[1] > hip and r[1] > hip:
+        self.held = wide > self.p["min_width"] * (0.8 if self.held else 1.0) and l[1] > need and r[1] > need
+        if self.held:
             ang = math.degrees(math.atan2(l[1] - r[1], r[0] - l[0]))
             target = clamp(ang / self.p["full"], -1.0, 1.0)
         self.v += (target - self.v) * clamp(dt * 14)

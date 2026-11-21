@@ -152,6 +152,15 @@ class Puppet:
             out, upv, reach = self._hand(side, sign, arm, hip_y, ankle_y, chest, j)
             w = (chest[0] + out * arm, chest[1] + upv * arm, j[s + "_shoulder"][2] - reach * arm)
             sh = j[s + "_shoulder"]
+            if self.lunge[side] is not None:
+                # An arm thrust at the camera cannot also stay far out to the side: the
+                # hand comes in toward the shoulder, as it does in a camera picture.
+                dz = abs(w[2] - sh[2])
+                dxy = math.hypot(w[0] - sh[0], w[1] - sh[1])
+                room = math.sqrt(max(0.0, arm * arm - dz * dz))
+                if dxy > room and dxy > 1e-6:
+                    q = room / dxy
+                    w = (sh[0] + (w[0] - sh[0]) * q, sh[1] + (w[1] - sh[1]) * q, w[2])
             j[s + "_wrist"] = w
             j[s + "_elbow"] = _elbow(sh, w, upper, fore)
         return Body(self.track_id, j, color=(60, 90, 160))

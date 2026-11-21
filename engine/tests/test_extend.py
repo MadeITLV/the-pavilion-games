@@ -671,3 +671,106 @@ def test_forgiving_timing_listening_and_exertion():
     assert busy > calm + 0.15 and inp.exertion < busy * 0.5, (calm, busy, inp.exertion)
     inp.reset()
     assert inp.exertion == 0.0 and inp._listen is None
+
+
+def test_noisy_source_spoils_frames_the_same_way_every_time():
+    from rbg.sources.noisy import NoisySource, PROFILES
+
+    def run(profile, seed):
+        src = NoisySource(KeyboardSource(), profile, seed=seed)
+        out, now = [], 0.0
+        for _ in range(600):
+            now += DT
+            out += src.poll(now)
+        return src, out
+
+    src, a = run("bad", 3)
+    _, b = run("bad", 3)
+    _, c = run("bad", 4)
+    assert [f.to_json() for f in a] == [f.to_json() for f in b]          # same seed, same faults
+    assert [f.to_json() for f in a] != [f.to_json() for f in c]
+    secs = 600 * DT
+    assert 11 * secs < len(a) < 15 * secs and src.stats["dropped"] > 0     # about 15 a second, some lost
+    assert all(y.t > x.t for x, y in zip(a, a[1:]))
+    _, good = run("good", 1)
+    assert len(good) > 28 * secs
+    clean = Puppet().body().joints["l_hip"]
+    off = max(abs(f.bodies[0].joints["l_hip"][0] - clean[0]) for f in good)
+    assert 0.0 < off < 0.05                                              # wobbles, but stays a body
+    try:
+        NoisySource(KeyboardSource(), "normal", wobble=1)
+        assert False
+    except ValueError:
+        pass
+    assert set(PROFILES) == {"good", "normal", "bad", "webcam"}
+
+
+def test_moves_hold_up_against_a_rough_camera():
+    sys.path.insert(0, os.path.join(ENGINE, "tools"))
+    import movecheck as mc
+    # a player who only stands or fidgets fires nothing, on a usual camera picture
+    for kind in ("idle", "fidget"):
+        clean = mc.perform(kind, 1.0, 2.6, 20.0, None, 1)[0]
+        noisy, _, lost, _ = mc.perform(kind, 1.0, 2.6, 20.0, "normal", 1)
+        assert lost == 0
+        for m in ("swing", "wave", "steer", "clap", "jump", "flap", "lunge", "run", "reach", "step", "lane"):
+            assert len(noisy[m]["fires"]) <= len(clean[m]["fires"]), (kind, m, noisy[m]["fires"])
+    # and the moves themselves still come through
+    res = mc.check(["jump", "wave", "swing", "run", "steer", "clap"], ["normal"], 6, 1)["normal"]
+    assert res["lost"] == 0
+    for m, r in res["rows"].items():
+        assert r["want"] >= 40 and r["missed"] <= 0.08 and r["extra"] <= 2.5, (m, r)
+        assert r["idle"] <= 0.5, (m, r)
+    assert mc.main(["--move", "jump", "--profile", "good", "--loops", "3", "--max-missed", "0.1"]) == 0
+
+
+def test_lunge_and_kick_work_with_no_depth():
+    """A webcam gives no depth: every joint sits at the body's distance."""
+    sys.path.insert(0, os.path.join(ENGINE, "tools"))
+    import movecheck as mc
+    res = mc.check(["lunge", "kick", "jump", "squat"], ["webcam"], 6, 1)["webcam"]
+    for m, r in res["rows"].items():
+        assert r["want"] >= 40 and r["missed"] <= 0.12 and r["extra"] <= 2.5, (m, r)
+        assert r["idle"] <= 0.5 and r["fidget"] <= 1.5, (m, r)
+
+
+def test_a_misplaced_wrist_is_not_a_swing_and_a_hidden_hand_keeps_the_player():
+    from rbg.frames import Body
+    from rbg.lock import PlayerLock, ACTIVE
+    r = Rig(1.0); r.join()
+    r.step(0.5); r.log.clear()
+    lock = PlayerLock(0, auto=True)
+    p, t = Puppet(), 0.0
+    p.mouse_hand = None
+    seen = 0
+    for i in range(120):
+        t += 1 / 30
+        b = p.body()
+        if i == 60:                 # one frame with the right wrist 30 cm off
+            w = b.joints["r_wrist"]
+            b.joints["r_wrist"] = (w[0] + 0.3, w[1] + 0.1, w[2])
+        if 80 <= i < 110:           # a second with no right wrist at all
+            b = Body(b.track_id, {k: v for k, v in b.joints.items() if k != "r_wrist"}, color=b.color)
+        pf = lock.update(BodiesFrame(t, [b]))
+        if lock.base is None:
+            continue
+        assert pf is not None and lock.state == ACTIVE, i
+        if 80 <= i < 110:
+            assert pf.body.conf["r_wrist"] == 0.0 and "r_wrist" in pf.joints
+            seen += 1
+        r.inp.tick(1 / 30, [pf])
+        r.log += [(e.action, e.side) for e in r.inp.events]
+    assert seen == 30 and "lost" not in lock.events
+    assert not [e for e in r.log if e[0] == "SWING"], r.log
+
+
+def test_frame_meter_counts_screen_and_camera_frames():
+    app = make_app()
+    for _ in range(70):
+        app.step(1 / 60)
+        app.meter(1 / 60, 0.004, 0.001)
+    m = app.perf["show"]
+    assert 55 < m["fps"] < 65 and 25 < m["cam"] < 35 and 3.9 < m["step"] < 4.1
+    app.overlay = True
+    app.step(DT)
+    app.close()
