@@ -6,10 +6,14 @@ https://creativecommons.org/licenses/by/2.0/). The photos were cut out, shrunk, 
 palette by `tools/photosprite.py`. Which sprite uses which photo is written in `tools/digitize_games.py`, in
 `tools/digitize_scenery.py` (the living backdrops: Baravika's far pines and squirrel, Kanāla pīles' gulls) and in
 `games/tirgus-cirtiens/make_assets.py`. The drifting clouds in Tirgus cirtiens, Jumta balodis, Uz kortočkām, Goda sardze and Mikriņš
-(`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`.
+(`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`. Tirgus cirtiens' market
+pavilions, its counter, awning valance and floor, and its scale come from `tools/digitize_market.py` (a sports hall's
+block wall, glass-block windows, corrugated roof and concrete floor; a garden awning's folds; a weathered plank wall;
+a dial kitchen scale).
 
 | Open Images id | Title | Author | Source |
 | --- | --- | --- | --- |
+| `02e4ed82c924eb5f` | P1080974 | Sarah | https://www.flickr.com/photos/dm-set/3730083545 |
 | `15af9b72490c2251` | Watermelon. | Henrique Yasuda | https://www.flickr.com/photos/henriquetyds/12854773935/ |
 | `1f9e442ffc11ccde` | Seagull | Tim McNamara | https://www.flickr.com/photos/33911344@N03/13946524642 |
 | `2263d178d6c14c60` | Senda en Pinares de Duruelo | Amio Cajander | https://www.flickr.com/photos/10209472@N03/3295448563 |
@@ -18,7 +22,9 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in `
 | `2a28a6dbfeeed164` | Squirrel turning | Richard North | https://www.flickr.com/photos/richardnorth/6884451876 |
 | `3a959dcaa12481df` | Pacific_cod_-_cropped | GrrlScientist | https://www.flickr.com/photos/30540563@N08/12835232793/ |
 | `49503fe11acb5f7a` | Potato Mickey | KateMonkey | https://www.flickr.com/photos/katemonkey/4639647687 |
+| `4ebfa52f6d06a18c` | Leifheit's Soehnle Silvia kitchen scale | Leifheit International USA | https://www.flickr.com/photos/mediacenterleifheitusa/6880646611 |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
+| `66971d46b0209da9` | Yellow & Green Retractable Awning | European Rolling Shutters | https://www.flickr.com/photos/ersshading/16992654531 |
 | `68e5366037a672d9` | Jew's Ear | OakleyOriginals | https://www.flickr.com/photos/oakleyoriginals/3569013292 |
 | `787157682055e26b` | Clouds | TannerWilliamTackett:) | https://www.flickr.com/photos/30439330@N07/4596870049 |
 | `910757a9e87e9bc9` | IMGP2169 | Mike Levad | https://www.flickr.com/photos/47995839@N00/3886815995 |
@@ -27,6 +33,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in `
 | `acbef071c62c9698` | mushroom | garycycles | https://www.flickr.com/photos/garycycles3/4985425227 |
 | `c7d1b8d77ca90b86` | Fruits de Saison 2 | B. Carlson | https://www.flickr.com/photos/bcinfrance/403675289 |
 | `cc2cd347c10183c5` | Seagulls | Just some dust | https://www.flickr.com/photos/craigallen/11759147595 |
+| `cd8b201d73fe64dd` | Colegio Pies Descalzos | Corona Mejora Tu Vida CORONA | https://www.flickr.com/photos/disenoyarquitectura/4707723782 |
 | `cf7514ac8da0b6fd` | Split Oak Basket | Bob | https://www.flickr.com/photos/mullica/9599145637 |
 | `d5e88c84f58b9a82` | Water off a duck's back | Paul Albertella | https://www.flickr.com/photos/paulspace/86203474 |
 | `dc70d4ba179015ea` | Mallard - Male (Anas platyrhynchos) | Hafiz Issadeen | https://www.flickr.com/photos/yimhafiz/3672460350 |
