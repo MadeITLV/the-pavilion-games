@@ -17,6 +17,7 @@ from .frames import LO_W, LO_H
 from .inputs import PlayerInput
 from .juice import FX
 from .loader import discover, GameError
+from .moments import Moments, pick as pick_moment
 from .lock import PlayerLock, IDLE, ENROLLING, ACTIVE, LOST, RELEASE, ZONE, ZONE2_HALF_WIDTH, in_zone, join_pose, place, with_hands
 from .palette import pal
 from .render import G
@@ -102,6 +103,21 @@ T["too_far"] = "NĀC TUVĀK KAMERAI!"
 T["to_middle"] = "NOSTĀJIES PA VIDU!"
 for _k, _v in T.items():
     assert not font.unsupported(_v.replace("{name}", "").replace("{s}", "").replace("{n}", "")), _k
+
+
+def wrap_prompt(text, width=LO_W - 8, scale=2):
+    """A move prompt stays big enough to read from 3 m: when it is too wide for one
+    line it breaks in two (after a colon if there is one, else at the space nearest
+    the middle) rather than shrinking."""
+    if font.text_width(text, scale) <= width or " " not in text:
+        return [text]
+    if ": " in text:
+        a, b = text.split(": ", 1)
+        if font.text_width(a + ":", scale) <= width and font.text_width(b, scale) <= width:
+            return [a + ":", b]
+    spaces = [k for k, ch in enumerate(text) if ch == " "]
+    k = min(spaces, key=lambda k: abs(k - len(text) / 2))
+    return [text[:k], text[k + 1:]]
 
 
 class Tile:
@@ -211,6 +227,7 @@ class App:
         self.lock = PlayerLock(0, auto=bool(self.direct))
         # the second player: joins with the same pose once the first is in, between rounds
         self.want_two = bool(self.direct) and getattr(args, "players", 1) == 2
+        self.two_players = bool(getattr(args, "two_players", False)) or getattr(args, "players", 1) == 2
         self.lock2 = PlayerLock(1, auto=self.want_two, x_min=-ZONE2_HALF_WIDTH, x_max=ZONE2_HALF_WIDTH)
         self.locks = [self.lock, self.lock2]
         self.player2 = None
@@ -241,6 +258,8 @@ class App:
         self.now = 0.0
         self.running = True
         self.overlay = False
+        self.moments = []
+        self.replays = not getattr(args, "no_replay", False)
         self.perf = dict(n=0, t=0.0, step=0.0, flip=0.0, worst=0.0, cam=0, show=None, mins=[])
         self.last_bodies = None
         self._cam_surfaces = {}
@@ -395,9 +414,10 @@ class App:
         if self.state not in ("play",):
             self.ufx.update(dt)
             self.ufx.draw(self.g)
-        if self.ghosts == "always" or (self.ghosts == "menu" and self.state not in ("play", "practice")):
+        if self.ghosts == "always" or (self.ghosts == "menu" and self.state not in ("play", "practice")
+                                       and not self.replaying):
             self.draw_ghosts()
-        if self.state not in ("play", "practice", "attract", "wait"):
+        if self.state not in ("play", "practice", "attract", "wait") and not self.replaying:
             self.draw_pointer()
         if self.overlay:
             self.draw_overlay()
@@ -481,7 +501,11 @@ class App:
     # ---- the second player ---------------------------------------------------
     @property
     def p2_open(self):
-        """True while a second person may join: the first is in and no round is on."""
+        """True while a second person may join: the first is in and no round is on.
+        Never, unless the program was started with --two-players: the games are for
+        one player, and a second body is then a bystander like any other."""
+        if not self.two_players:
+            return False
         if self.direct:
             return self.want_two and self.lock.state == ACTIVE and self.state == "wait"
         return self.lock.state == ACTIVE and self.state not in ("play", "practice", "attract", "name")
@@ -1115,6 +1139,9 @@ class App:
         self.mark("round", game=spec.id, seed=seed, flow=round(flow.level, 3), mode=mode)
         self.round_seed = seed
         self.round_t = 0.0
+        self.moments = [Moments(l.base, i, (l.height or 0) / l.measures["height"] if l.measures else 1.0)
+                        for i, l in enumerate(self.round_locks())]
+        ctx._note = self.note_moment
         try:
             self.game = spec.load()()
             self.game.start(ctx)
@@ -1157,12 +1184,14 @@ class App:
         a = self.inp.actions[name]
         done = self.sv["done_t"] is not None
         g.text(spec.title + " - " + T["try"], LO_W / 2, 4, pal.concrete, align="center")
-        sc = 2 if font.text_width(prompt, 2) < LO_W - 8 else 1
-        g.text(prompt, LO_W / 2, 18 if sc == 2 else 24, pal.amber if not done else pal.verdigris,
-               scale=sc, align="center", shadow=pal.balsam)
+        lines = wrap_prompt(prompt)
+        for n, line in enumerate(lines):
+            g.text(line, LO_W / 2, (18 if len(lines) == 1 else 12) + 24 * n,
+                   pal.amber if not done else pal.verdigris, scale=2, align="center", shadow=pal.balsam)
+        dots_y = 47 if len(lines) == 1 else 63
         for k in range(len(spec.practice)):
             c = pal.verdigris if k < i or (k == i and done) else pal.amber if k == i else pal.concrete
-            pygame.draw.rect(g.lo, c, (LO_W / 2 - len(spec.practice) * 7 + k * 14, 44, 10, 5))
+            pygame.draw.rect(g.lo, c, (LO_W / 2 - len(spec.practice) * 7 + k * 14, dots_y, 10, 5))
         # left: a figure showing the move; right: the player, as in a mirror
         floor, tall = 154, 88
         if kind in ui.SCRIPTS:
@@ -1225,6 +1254,9 @@ class App:
         try:
             if not paused:
                 self.round_t += dt
+                for m, got in zip(self.moments, (self.frames, self.frames2)):
+                    for i, pf in enumerate(got):
+                        m.feed(self.round_t + i * 1e-3, pf)
                 if self.tape is not None:
                     self.tape.tick(dt, [self.frames, self.frames2] if self.inp2 else [self.frames],
                                    self.crowd)
@@ -1346,6 +1378,10 @@ class App:
             spec.id, spec.rules, self.mode, int(res.score), p.profile_id,
             name, detail, res.title, self.round_t, self.round_seed)
 
+    def note_moment(self, label, strength, player):
+        if 0 <= player < len(self.moments):
+            self.moments[player].note(self.round_t, label, strength)
+
     def finish(self, res, early=False):
         spec = self.spec
         old = self.store.record(spec.id, spec.rules, self.mode)
@@ -1362,8 +1398,52 @@ class App:
         self.sound.sting(spec.music, "win" if new_record else "end")
         if new_record:
             self.ufx.confetti()
-        self.go("result", res=res, rid=rid, new_record=new_record, old_record=old,
-                old_best=self.player.best if self.player else None)
+        then = dict(res=res, rid=rid, new_record=new_record, old_record=old,
+                    old_best=self.player.best if self.player else None)
+        clip = None if early or not self.replays else pick_moment(self.moments)
+        self.moments = []
+        if clip is not None:
+            self.mark("moment", what=clip.kind, score=round(clip.score, 2))
+        # the replay is the opening of the result screen, not a state of its own
+        self.go("result", clip=clip, **then)
+
+    # ---- the round's best moment, once more and slowly ---------------------
+    MOMENT_T = {"jump": "LĒCIENS", "kick": "SPĒRIENS", "hand": "ĀTRĀ ROKA", "squat": "PIETUPIENS",
+                "game": "TAVS MIRKLIS", "title": "ATKĀRTOJUMS", "cm": "{n} CM", "kmh": "{n} KM/H"}
+
+    @property
+    def replaying(self):
+        """True while the result screen is still showing the round's best moment."""
+        return self.state == "result" and self.sv.get("clip") is not None
+
+    def draw_moment(self):
+        g, clip, M = self.g, self.sv["clip"], self.MOMENT_T
+        t = self.state_t
+        g.lo.fill(pal.dark(pal.daugava, 0.55))
+        pygame.draw.rect(g.lo, pal.balsam, (0, LO_H - 30, LO_W, 30))
+        g.text(M["title"], LO_W / 2, 6, pal.concrete, align="center")
+        col = self.player_color(clip.slot)
+        base = clip.base
+        cx, floor, tall = LO_W / 2, LO_H - 30, 92
+        for i, body in enumerate(clip.trail(t)):                   # where the body just was
+            ui.draw_figure(g.lo, body, cx, floor, tall, pal.dark(col, 0.75 - 0.12 * i), ref_x=clip.mid_x,
+                           ref_floor=base.ankle_y, ref_height=base.height, depth_cue=False, shadow=False)
+        ui.draw_figure(g.lo, clip.body(t), cx, floor, tall, col, ref_x=clip.mid_x,
+                       ref_floor=base.ankle_y, ref_height=base.height, outline=pal.balsam)
+        words = clip.label or M[clip.kind]
+        if clip.stat is not None:
+            words += "  " + M["cm" if clip.kind in ("jump", "kick") else "kmh"].format(n=int(round(clip.stat)))
+        if t * 2.5 % 1.0 < 0.8 or t > 1.0:
+            big = font.text_width(words, 2) < 300
+            g.text(words, LO_W / 2, LO_H - (24 if big else 18), pal.amber, scale=2 if big else 1,
+                   align="center")
+        players = [self.player, self.player2]
+        who = players[clip.slot] if clip.slot < len(players) else None
+        if who is not None and self.mode == "2p":
+            g.text(who.name, LO_W / 2, 18, col, align="center")
+        if t >= min(4.0, clip.length + 0.6) or self.enter:
+            self.sv["clip"] = None
+            self.state_t = 0.0
 
     # ---- result and name entry ---------------------------------------------
     def enter_result(self):
@@ -1376,6 +1456,9 @@ class App:
         self.dwell = Dwell(tiles, delay=1.2)
 
     def do_result(self, dt):
+        if self.sv.get("clip") is not None:
+            self.draw_moment()
+            return
         g, spec, res = self.g, self.spec, self.sv["res"]
         self.backdrop(T["result"])
         g.text(spec.title, 10, 30, pal.concrete)

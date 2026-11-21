@@ -4,7 +4,7 @@ Half past six in a courtyard between panel houses. A radio on a windowsill calls
 morning exercises, and everybody in front of the camera does them.
 Plug-in for the shared engine (contract version 3).
 
-Run it: `uv run engine/run.py --game rita-rosme` (add `--players 2` for two)
+Run it: `uv run engine/run.py --game rita-rosme`
 
 This is the group game: it uses every move the engine knows, one at a time, so nobody
 has to learn anything beforehand. The notice board on the right shows the exercise.
@@ -23,7 +23,7 @@ has to learn anything beforehand. The notice board on the right shows the exerci
   come to their windows and the more every repetition is worth, up to double.
 - The norm follows the engine's difficulty dial: 70% for a beginner, 130% for a regular.
 
-Two players stand side by side, each with their own count and score. A round always
+One player at a time. A round always
 lasts 67 seconds, so this one never ends early.
 
 ## Exercises
@@ -38,7 +38,7 @@ lasts 67 seconds, so this one never ends early.
 | SKRIEN UZ VIETAS | run on the spot |
 | SPER AR KĀJU | kick |
 | VICINI ROKAS | flap both arms |
-| STĀVI UZ VIENAS KĀJAS | stand on one leg |
+| CEL CELI UN TURI | lift one knee and hold it |
 | STĀVI MIERĀ UN ELPO | stand still |
 
 ## Stand-in keys

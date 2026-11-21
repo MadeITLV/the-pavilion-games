@@ -168,6 +168,9 @@ BUILTIN = {
                           voice(700 * p, 0.05, "sine", 0.12, decay=0.02)),
     "dog": lambda p: seq(voice(260 * p, 0.09, "saw", 0.22, f1=180 * p, noise=0.3, decay=0.06), rest(0.12),
                          voice(280 * p, 0.1, "saw", 0.22, f1=190 * p, noise=0.3, decay=0.06)),
+    "static": lambda p: seq(*(voice((900 + 700 * (k % 3)) * p, d, noise=1.0, vol=v, decay=d * 0.6)
+                              for k, (d, v) in enumerate(((0.05, 0.3), (0.02, 0.15), (0.09, 0.28), (0.03, 0.2),
+                                                          (0.12, 0.25), (0.02, 0.12), (0.06, 0.22))))),
     "cheer": lambda p: mix(voice(900 * p, 1.1, noise=1.0, vol=0.22, attack=0.25, decay=0.6),
                            *(voice(f * p, 0.9, "saw", 0.04, f1=f * 1.25 * p, attack=0.2, vib=0.05,
                                    decay=0.5) for f in (330, 392, 466, 523))),

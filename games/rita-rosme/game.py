@@ -78,6 +78,7 @@ class RitaRosme(Game):
         self.watchers = 0
         self.line = (ctx.t("radio.ready"), 9.0)         # what the radio is saying
         self.pulse = [0.0] * self.n                     # > 0 just after a rep, for the counter
+        self.held_beats = 0                             # ticks heard during a freeze
         self.reps = [0] * self.n                        # repetitions in this exercise, for the climbing note
         self.heads = [(x, y, (x * 3 + y) % 7) for y in (40, 78) for x in range(14, W - 60, 38)]
 
@@ -134,6 +135,8 @@ class RitaRosme(Game):
                 fx.bump("score")
             elif kind == "froze":
                 fx.big(x, FLOOR - HEIGHT - 14, t("radio.froze", n=info["points"]), tint)
+                fx.ring(x + 34, FLOOR - HEIGHT, 6, 30, pal.verdigris, 0.4)
+                self.ctx.sound("chime", 0.6)
             elif kind == "moved":
                 fx.bad(x, FLOOR - HEIGHT - 6, t("radio.moved"))
             elif kind == "norm":
@@ -147,7 +150,9 @@ class RitaRosme(Game):
             elif key == "freeze":
                 self.line = (t("radio.freeze"), rules.FREEZE_S)
                 self.ctx.music_stop(80)
-                self.ctx.sound("whoosh", 0.9)
+                self.ctx.sound("static", 0.9)                  # the radio crackles and the music is gone
+                self.ctx.sound("whoosh", 0.5)
+                self.held_beats = 0
                 fx.flash(pal.plaster, 0.2, 90)
                 fx.banner(t("radio.stop"), pal.carmine, 2.0, rules.FREEZE_S - 0.3, y=60)
             elif key == "go":
@@ -164,6 +169,11 @@ class RitaRosme(Game):
                 self.line = (t("radio.end"), 9.0)
                 self.ctx.sound("fanfare")
                 fx.confetti()
+        if r.phase == "FREEZE" and r.t >= rules.FREEZE_GRACE:     # held breath: a soft tick each half second, rising
+            beats = int((r.t - rules.FREEZE_GRACE) / 0.5) + 1
+            if beats > self.held_beats:
+                self.held_beats = beats
+                self.ctx.sound("tick", 0.6, pitch=min(12, beats * 2))
         self.line = (self.line[0], self.line[1] - dt)
         self.pulse = [max(0.0, v - dt) for v in self.pulse]
         if r.done:
@@ -204,11 +214,12 @@ class RitaRosme(Game):
             pygame.draw.rect(lo, pal.amber if up or k == 0 else pal.daugava, (x, y, 22, 20))
             pygame.draw.rect(lo, pal.plaster, (x + 10, y, 1, 20))
             if up:
-                bob = int(math.sin(self.clock * 9 + n) * 2)
+                still = r.phase == "FREEZE"                                # they freeze too when the radio crackles
+                bob = 0 if still else int(math.sin(self.clock * 9 + n) * 2)
                 shirt = (pal.carmine, pal.verdigris, pal.tram, pal.brick)[n % 4]
                 pygame.draw.rect(lo, shirt, (x + 5, y + 12 + bob, 9, 8 - bob))
                 pygame.draw.rect(lo, SKIN, (x + 7, y + 7 + bob, 5, 5))
-                arm = y + 3 + bob if int(self.clock * 4 + n) % 2 else y + 12 + bob
+                arm = y + 3 + bob if (n % 2 if still else int(self.clock * 4 + n) % 2) else y + 12 + bob
                 pygame.draw.rect(lo, shirt, (x + 3, arm, 2, 8))
                 pygame.draw.rect(lo, shirt, (x + 14, arm, 2, 8))
         # the radio on its sill, bottom left window
@@ -217,12 +228,22 @@ class RitaRosme(Game):
         pygame.draw.rect(lo, pal.dark(pal.daugava, 0.3), (rx - 2, ry - 1, 42, 26))
         pygame.draw.rect(lo, pal.plaster, (rx - 6, ry + 25, 50, 3))
         beat = int(self.clock * 4) % 2 if r.phase != "FREEZE" else 0     # the radio stops bouncing when it crackles
+        if r.phase == "FREEZE":
+            rx += (1, -1, 0, 1, 0)[int(self.clock * 30) % 5]                # and rattles with static
         pygame.draw.rect(lo, pal.dark(pal.brick, 0.25), (rx + 6, ry + 11 - beat, 26, 14 + beat))
         pygame.draw.rect(lo, pal.plaster, (rx + 8, ry + 14 - beat, 10, 8))
         for i in range(3):
             pygame.draw.rect(lo, pal.balsam, (rx + 9, ry + 15 - beat + i * 2, 8, 1))
         pygame.draw.circle(lo, pal.amber, (rx + 25, ry + 18 - beat), 3)
         pygame.draw.line(lo, pal.concrete, (rx + 30, ry + 11 - beat), (rx + 38, ry + 1), 1)
+        if r.phase == "FREEZE":                                            # static: speckles and zigzags
+            k = int(self.clock * 20)
+            for i in range(6):
+                lo.set_at((rx + 9 + (k * 7 + i * 3) % 9, ry + 15 + (k * 3 + i * 5) % 7), pal.plaster)
+            for i in range(2):
+                f = (self.clock * 2.5 + i * 0.5) % 1.0
+                zx, zy = rx + 40 + f * 18, ry + 2 - f * 10
+                pygame.draw.lines(lo, pal.plaster, False, [(zx, zy), (zx + 3, zy - 3), (zx + 1, zy - 5), (zx + 4, zy - 8)], 1)
         if r.phase not in ("READY", "END", "FREEZE"):
             for i in range(2):                                             # notes drifting off
                 f = (self.clock * 0.7 + i * 0.5) % 1.0
@@ -279,6 +300,19 @@ class RitaRosme(Game):
         if r.yard > 0.08:
             g.text(t("hud.yard", m=f"{r.mult:.1f}"), W / 2, 2, pal.verdigris, align="center", shadow=shadow,
                    layer="hd")
+        if r.phase == "FREEZE" and r.t >= rules.FREEZE_GRACE:          # a ring closing beside each player's head
+            f = min(1.0, (r.t - rules.FREEZE_GRACE) / (rules.FREEZE_S - rules.FREEZE_GRACE))
+            for i in range(self.n):
+                cx, cy = STAND[self.n][i] + 34, FLOOR - HEIGHT
+                ok = r.frozen[i]
+                col = pal.verdigris if ok else pal.carmine
+                rect = pygame.Rect(cx - 9, cy - 9, 18, 18)
+                pygame.draw.circle(g.lo, pal.balsam, (cx, cy), 10, 3)
+                if ok:
+                    pygame.draw.arc(g.lo, col, rect, math.pi / 2, math.pi / 2 + f * math.tau, 2)
+                else:
+                    pygame.draw.line(g.lo, col, (cx - 5, cy - 5), (cx + 5, cy + 5), 2)
+                    pygame.draw.line(g.lo, col, (cx + 5, cy - 5), (cx - 5, cy + 5), 2)
         if r.phase in ("CALL", "WORK", "FREEZE"):
             calling = r.phase == "CALL"
             name = t("ex." + r.key) if r.phase != "FREEZE" else ""

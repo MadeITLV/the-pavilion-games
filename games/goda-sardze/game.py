@@ -103,10 +103,18 @@ class GodaSardze(Game):
     def _read_body(self, side, inp):
         """The player's joints as lo points."""
         f = inp.frame
-        if f is not None and all(n in f.joints for n in NEED):
+        if f is None:
+            return
+        j = dict(f.joints)
+        for s_ in ("l_", "r_"):               # the camera may see no lower than the knees:
+            hip, knee = j.get(s_ + "hip"), j.get(s_ + "knee")
+            if s_ + "ankle" not in j and hip and knee:          # a shin as long as the thigh, straight down
+                shin = ((knee[0] - hip[0]) ** 2 + (knee[1] - hip[1]) ** 2) ** 0.5
+                j[s_ + "ankle"] = (knee[0], knee[1] - shin) + tuple(knee[2:])      # y is up
+        if all(n in j for n in NEED):
             b = f.base
-            side.pts = {n: (side.cx + (f.joints[n][0] - b.spot_x) / b.height * S,
-                            FLOOR - (f.joints[n][1] - b.ankle_y) / b.height * S) for n in NEED}
+            side.pts = {n: (side.cx + (j[n][0] - b.spot_x) / b.height * S,
+                            FLOOR - (j[n][1] - b.ankle_y) / b.height * S) for n in NEED}
             side.hip_x = (side.pts["l_hip"][0] + side.pts["r_hip"][0]) / 2
 
     def _stand_as_they_stand(self, players):
@@ -251,31 +259,30 @@ class GodaSardze(Game):
         off = -int(self.clock * 2.0) % cw
         lo.blit(clouds, (off - cw, 4))
         lo.blit(clouds, (off, 4))
-        for i, x in enumerate(range(-10, W, 38)):                       # lindens along the boulevard
-            h = 46 + (i * 17) % 14
-            pygame.draw.rect(lo, pal.dark(pal.brick, 0.5), (x + 14, 150 - h, 4, h))
-            pygame.draw.circle(lo, pal.dark(pal.verdigris, 0.25), (x + 16, 150 - h), 17)
-            pygame.draw.circle(lo, pal.verdigris, (x + 11, 146 - h), 10)
-        pygame.draw.rect(lo, pal.concrete, (140, 0, 40, 34))            # the shaft goes up out of sight
-        pygame.draw.rect(lo, pal.lite(pal.concrete, 0.3), (140, 0, 8, 34))
-        pygame.draw.rect(lo, pal.dark(pal.plaster, 0.12), (100, 30, 120, 112))
-        pygame.draw.rect(lo, pal.plaster, (100, 30, 120, 4))
-        pygame.draw.rect(lo, pal.dark(pal.plaster, 0.3), (212, 30, 8, 112))
-        g.text(self.ctx.t("inscription"), CX, 38, pal.dark(pal.concrete, 0.3), align="center")
-        for i, (x, w) in enumerate(((88, 144), (76, 168))):             # two granite steps
-            pygame.draw.rect(lo, pal.dark(pal.brick, 0.25 + 0.1 * i), (x, 140 + i * 6, w, 6))
-        for i, x in enumerate((92, 106, 121, 196, 210, 224)):             # flowers laid at the foot
-            stem = pal.dark(pal.verdigris, 0.2)
-            pygame.draw.line(lo, stem, (x, 145), (x + 5, 141), 1)
-            pygame.draw.line(lo, stem, (x + 2, 145), (x + 3, 140), 1)
-            for j, (dx, dy) in enumerate(((5, 140), (3, 139), (7, 141), (1, 141))):
-                col = pal.carmine if (i + j) % 3 else pal.white
-                lo.fill(col, (x + dx - 1, dy - 1, 2, 2))
-        pygame.draw.rect(lo, pal.concrete, (0, 152, W, H - 152))
-        for y in range(154, H, 6):                                      # cobbles
-            for x in range((y // 6 % 2) * 6 - 6, W, 12):
-                pygame.draw.rect(lo, pal.dark(pal.concrete, 0.18), (x, y, 11, 1))
-                pygame.draw.rect(lo, pal.dark(pal.concrete, 0.18), (x, y, 1, 6))
+        lo.blit(self._square_layer(), (0, 0))
+        g.text(self.ctx.t("inscription"), CX, 38, pal.dark(pal.concrete, 0.45), align="center")
+
+    def _square_layer(self):
+        """The square, built once from the digitized photos: lindens along the boulevard,
+        the stone monument, its red granite steps, carnations at the foot and the cobbles."""
+        if getattr(self, "_square", None) is not None:
+            return self._square
+        img = self.ctx.image
+        sq = pygame.Surface((W, H), pygame.SRCALPHA, 32)
+        trees = [img(f"liepa_{i}.png") for i in range(3)]
+        for i, x in enumerate(range(-14, W, 38)):
+            tree = trees[(i * 2) % 3]
+            if i % 2:
+                tree = pygame.transform.flip(tree, True, False)
+            sq.blit(tree, (x, 154 - tree.get_height() + (i * 5) % 7))
+        sq.blit(img("piemineklis.png"), (100, 0))
+        sq.blit(img("pakapieni.png"), (76, 140))
+        for name, x, y, flip in (("ziedi_0", 84, 129, False), ("ziedi_1", 104, 130, False),
+                                 ("ziedi_1", 190, 130, True), ("ziedi_0", 210, 129, True)):
+            sq.blit(pygame.transform.flip(img(name + ".png"), flip, False), (x, y))
+        sq.blit(img("brugis.png"), (0, 152))
+        self._square = sq
+        return sq
 
     @staticmethod
     def _guard(surf, p, pal, flat=None, blink=False):
@@ -416,7 +423,7 @@ class GodaSardze(Game):
             elif c["kind"] == "zibspuldze":
                 x = W + 20 - walk * (44 + i * 30)
                 top = self._person(lo, x, 168, pal.amber, pal.tram, h=36, arm_up=True, flip=True)
-                pygame.draw.rect(lo, pal.balsam, (x - 9, top + 2, 7, 5))            # the camera
+                g.sprite(self.ctx.image("fotoaparats.png"), x - 5, top + 5, h=6)    # the camera
                 if c["on"] and since < 0.12:
                     pygame.draw.circle(lo, pal.white, (int(x - 10), int(top + 2)), 6)
             elif c["kind"] == "berns":
@@ -424,7 +431,7 @@ class GodaSardze(Game):
                 top = self._person(lo, x, 170, pal.carmine, pal.tram, h=22,
                                    arm_up=int(self.clock * 5) % 2 == 0)
                 pygame.draw.line(lo, pal.balsam, (x + 5, top), (x + 9, top - 16), 1)  # a balloon
-                pygame.draw.circle(lo, pal.amber, (int(x + 9), int(top - 20)), 5)
+                g.sprite(self.ctx.image("balons.png"), x + 9, top - 14, h=12, anchor="midbottom")
                 if c["on"] and since < 2.2 and hold:
                     self._bubble(g, self.ctx.t("tourist." + c["line"]), x + 4, top - 44)
         if r.laugh > 0 and r.phase != "END":

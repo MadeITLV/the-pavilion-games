@@ -1,7 +1,7 @@
 id = "goda-sardze"
 title = "Goda sardze"
 cover = "../../covers/goda-sardze.png"
-players = [1, 2]
+players = [1]
 rules = 1
 on_lost = "pause"
 music = "march"          # a slow brass-band march for the changing of the guard

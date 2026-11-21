@@ -68,6 +68,16 @@ class Context:
         self.flow = flow if flow is not None else Flow()
         # effects get their own random stream so they never change the game's
         self.fx = FX(random.Random(f"fx:{seed}"))
+        self._note = None           # the shell listens here for ctx.moment()
+
+    def moment(self, label=None, strength=1.0, player=0):
+        """Tell the shell that right now is worth showing again. After the round it
+        replays the best moment as a slow figure: this one, or the highest jump or
+        fastest hand it found itself. label: a few words for the caption, already
+        in the player's language (ctx.t(...)). strength 0..1 ranks it against
+        others. Changes nothing in the round."""
+        if self._note is not None:
+            self._note(label, strength, player)
 
     def t(self, key, **fields):
         return self._spec.text(key, **fields)

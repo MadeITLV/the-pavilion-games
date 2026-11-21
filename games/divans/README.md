@@ -4,15 +4,15 @@ Moving day in a five-storey house with no lift. A sofa has to go up the stairwel
 everything the neighbours keep there, and the cat has decided to ride on it.
 Plug-in for the shared engine (contract version 3).
 
-Run it: `uv run engine/run.py --game divans` (add `--players 2` for two)
+Run it: `uv run engine/run.py --game divans`
 
-The first game where two players work together on one thing. It reads only where the
+It reads only where the
 hands are in the picture, so a plain webcam is enough.
 
 ## Rules
 
-- The sofa hangs between two carrying points. One player holds both ends, one in each
-  hand. Two players hold an end each. An end is as high as the hands are.
+- The sofa hangs between two carrying points. The player holds both ends, one in each
+  hand. An end is as high as the hands are.
 - The stairwell drifts past. Lamps, washing and pipes hang from the ceiling. Boxes, a
   pram and a bicycle stand on the floor. A doorway is both.
 - The right end meets each thing first and the left end last, and the whole length in
@@ -30,8 +30,6 @@ hands are in the picture, so a plain webcam is enough.
 - The engine's difficulty dial sets the pace and how far things reach.
 - People watching can cheer a cushion back (or 20 points if none is missing), once every
   12 seconds.
-
-Two players share one score.
 
 ## Stand-in keys
 

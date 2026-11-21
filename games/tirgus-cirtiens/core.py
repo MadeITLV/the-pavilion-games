@@ -1,15 +1,15 @@
 """Tirgus cirtiens: the rules, with no engine and no pygame in sight.
 
 Everything is in the engine's 320x180 screen units. game.py feeds this module
-pointers, swings and kicks, and reads the lists below to draw the frame.
+pointers and swings, and reads the lists below to draw the frame.
 """
 import math
 import random
 
 W, H = 320, 180
 COUNTER_Y = 118          # top edge of the counter: goods rise from behind it and drop back behind it
-FLOOR_Y = 162            # where low goods roll
-FOOT_X = {"left": 135, "right": 185}   # painted foot marks on the floor
+FLOOR_Y = 150            # where low goods roll: low, but where a hand held down by the thigh still reaches.
+                         # Nothing in this game asks for feet: the camera may see no lower than the knees
 
 TUNING = dict(
     round_seconds=60.0,
@@ -20,7 +20,6 @@ TUNING = dict(
     stroke_min=0.25,      # slower than this the hand is just resting
     stroke_time=0.18,     # seconds of slow hand on an item before it purrs
     combo_window=0.4,     # seconds between cuts that still count as one chop
-    kick_reach=26,        # how far from a foot mark a kick still lands
     low_speed=92.0,       # rolling speed of floor goods
     first_bumba=8.0,      # no kettlebell before this many seconds
     order_bias=0.45,      # chance that a thrown good is one the order still needs
@@ -270,25 +269,13 @@ class Rules:
         """A fast hand travelled from (x0, y0) to (x1, y1). Cuts everything on the way."""
         if self.state != "play":
             return 0
-        hit = [i for i in self.items if not i.low and seg_dist(i.x, i.y, x0, y0, x1, y1) <= i.r + 3]
+        hit = [i for i in self.items if seg_dist(i.x, i.y, x0, y0, x1, y1) <= i.r + 3]     # rolling goods too
         ang = math.degrees(math.atan2(y1 - y0, x1 - x0))
         for it in hit:
             if GOODS[it.kind].get("forbidden"):
                 self.hit_bumba(it)
             else:
                 self.cut(it, ang)
-        return len(hit)
-
-    def kick(self, side):
-        if self.state != "play":
-            return 0
-        fx = FOOT_X.get(side, 160)
-        hit = [i for i in self.items if i.low and abs(i.x - fx) <= self.k["kick_reach"]]
-        for it in hit:
-            self.cut(it, -90)
-        if not hit:
-            self.sfx("jump")
-            self.event("whiff", fx, FLOOR_Y + 6, side=side)
         return len(hit)
 
     def hand(self, x, y, speed, dt):

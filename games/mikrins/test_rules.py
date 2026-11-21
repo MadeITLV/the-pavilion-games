@@ -56,6 +56,48 @@ def test_people_at_the_kerb_get_in_only_if_you_pass_close():
     assert ev[0][0] == "left_behind" and r.aboard == 2 and r.missed == 3 and r.streak == 0
 
 
+def test_people_across_the_street_pay_more_and_want_the_far_kerb():
+    r = driving(); r.x = 0.7
+    put(r, "LAUDIS", -1.0, n=2)
+    ev = run(r, 2.0, KERB)                                # still at the right kerb: they stay
+    assert ev[0][0] == "left_behind" and ev[0][1] < 0 and r.missed == 2
+    put(r, "LAUDIS", -1.0, n=2)
+    ev = run(r, 2.0, -1.0)
+    assert ev[0][0] == "pickup" and r.far == 2 and r.score == (rules.FARE + rules.FAR_FARE) * 2
+
+
+def test_the_far_kerb_is_only_for_a_driver_doing_well_and_never_twice_running():
+    far = 0
+    for seed in range(6):
+        r, sides, streak_then = Round(seed), [], []
+        while not r.done:
+            r.update(DT, rules.driver(r))
+            for th in r.things:
+                if th.kind == "LAUDIS" and not getattr(th, "seen", False):
+                    th.seen = True
+                    sides.append(th.side)
+                    streak_then.append((th.side, r.streak, r.drive))
+        assert all(not (a < 0 and b < 0) for a, b in zip(sides, sides[1:]))
+        assert all(streak >= 2 and drive >= rules.FAR_FROM for side, streak, drive in streak_then if side < 0)
+        far += sum(s < 0 for s in sides)
+    assert far >= 6
+    idle = Round(3)                                       # someone who picks nobody up never sees them
+    while not idle.done:
+        idle.update(DT, -0.3)
+        assert all(th.side > 0 for th in idle.things if th.kind == "LAUDIS")
+
+
+def test_a_sensible_driver_reaches_most_of_the_far_kerb_without_a_scratch():
+    got = lost = crashes = 0
+    for seed in range(20):
+        r = Round(seed)
+        while not r.done:
+            r.update(DT, rules.driver(r))
+            lost += sum(i["n"] for k, x, i in r.events if k == "left_behind" and x < 0)
+        got, crashes = got + r.far, crashes + r.crashes
+    assert got >= 4 * lost and crashes <= 2, (got, lost, crashes)
+
+
 def test_pickups_in_a_row_pay_more():
     r = driving(); r.x = 0.7
     for _ in range(3):

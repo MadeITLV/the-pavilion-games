@@ -73,9 +73,8 @@ def tirgus(level, seed):
             if not decide(it, fooled if trap else ok, rng):
                 continue
             if it.low:
-                side = min(core.FOOT_X, key=lambda s: abs(core.FOOT_X[s] - it.x))
-                if abs(core.FOOT_X[side] - it.x) < 12:
-                    r.kick(side)
+                if 110 < it.x < 210:                          # in reach of a low hand
+                    r.swing(it.x - it.r, it.y - 2, it.x + it.r, it.y + 2)
             elif it.vy > late * 120:                      # just past the top of its arc
                 r.swing(it.x - it.r, it.y - 2, it.x + it.r, it.y + 2)
     return t - 5.0, r.score, dict(dishes=r.stats["dishes"], end=r.end_reason)
@@ -140,7 +139,7 @@ def balodis(level, seed):
             glide = 1.0
         g.update(DT, flap=flap, glide=glide, squat=g.fat >= 6 and rng.random() < 0.02)
         t += DT
-    return t - core.CRASH_TIME, g.score, dict(metres=g.metres, by=g.crash_by)
+    return t - (core.HOME_TIME if g.won else core.CRASH_TIME), g.score, dict(metres=g.metres, home=g.won, by=g.crash_by or "-")
 
 
 def piles(level, seed):

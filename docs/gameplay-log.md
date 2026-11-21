@@ -20,6 +20,57 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 19: Jumta balodis gets soft wires and an ending
+
+The bots pointed at it: every master flight ended in the wires (16 of 16). A full flap
+lifts 58 units and the late gaps are 54 high, and a camera reads the size of a flap
+roughly. Too high was both the easiest mistake and a deadly one.
+
+**The wires are soft.** Flying into them throws the pigeon back down and shakes two
+seeds out. They never take the hat and never end a flight. What ends a flight is what
+looks hard: chimneys, lamp posts, roofs, the cat, a gull meeting an empty pigeon.
+
+**The rooster is reached.** It used to be "always ahead, never reached", and with soft
+wires a good player would have flown for ten minutes with a queue behind them. Now it
+stands 540 m out, at the end of the third district. Arriving ends the round (about 78
+seconds) with 150 points, 50 more with the hat on. The top rank, GAIĻA DRAUGS, is for
+getting there. Bots: beginners get there one time in eight, average players nearly
+always, and the score still spreads them (900 to 1300).
+
+## Round 18: Mikriņš, the far kerb
+
+The bots showed the problem: a beginner made 912, a master 995. The best line was
+"park at the right kerb", and once you were there the street had nothing more to ask.
+
+**People across the street.** A driver with two pickups in a row starts seeing people
+at the left kerb, beyond the tram rails. They pay 20 more a head. Getting there means
+crossing every lane and coming back for the next stop, so the whole street is in play
+and the one move (the wheel) has more to do. Never two far stops running, never a tram
+alongside them, and one miss sends them away until the next two in a row: the game
+gets wider only for somebody who is ready. Bots now: 780 / 960 / 1040, with the top
+tenth of masters at 1265 against 1140 before. The first time, the screen says VIŅPUS
+IELAS MAKSĀ VAIRĀK!
+
+Checked in a closed loop through the webcam noise profile with a quarter second of
+reaction time: no more crashes than before the change.
+
+**Goda sardze** draws the guard's shins itself when the camera sees no ankles.
+
+## Round 17: one player, and nothing below the knees
+
+The room is small: the camera sees a player down to the knees and no further, and
+one player at a time is what the room has space for.
+
+**One player everywhere.** Every game's `players` is `[1]` now, Rīta rosme and Dīvāns
+included (the sofa is carried by one person, an end in each hand). The two-player code
+in the rules stays, tested and unused, for a bigger room.
+
+**No feet.** The engine reads kick, one leg, run, jump and squat from knees and hips.
+Game side: Tirgus cirtiens has no kick any more, the goods that used to roll along the
+floor now roll at knee height and are chopped with a low hand (one verb, two heights).
+The giant baravika is pulled with a deep squat instead of hands at the ground. The
+"stork" pose in Goda sardze and Rīta rosme asks for a lifted knee in words too.
+
 ## Round 16: Pēdējais tramvajs forgives what the camera sees late
 
 Played Tramvajs through the webcam noise with a bot that presses jump at the perfect
