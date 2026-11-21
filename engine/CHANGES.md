@@ -3,6 +3,19 @@
 Newest first. Each entry says what changed and why. The contract itself is in
 `engine/README.md`.
 
+## 2026-11-21: a clap that is easier to make
+
+R: the clap needs more sensitivity. Three things made real claps miss on a webcam: the
+wrists had to come within 0.45 shoulder widths (in a clap they stay a hand apart, and a
+slow camera rarely catches the closest frame), the hands had to open past 0.95 shoulder
+widths before the next clap (quick claps open far less), and the closing speed asked
+for was high. Now: `near` 0.62, `min_speed` 0.9, and the next clap is ready once the
+hands have parted by `open` (0.22) from where they met. To keep it honest the hands
+must be closing two frames running (one misplaced wrist is not a clap) and a clap is
+never read on the way out. On the stand-in pictures: missed claps went from 3.3% to 0
+(normal), 20% to about 5% (bad) and 1.1% to 0 (room), with no extra claps. The level
+(`touch`, `far`) reads as before. Not yet tried on a real recording with claps in it.
+
 ## 2026-11-21: nothing needs the feet, and a jump that reads sooner
 
 R: the room is too small, so the feet are often out of the picture; knees are the lowest

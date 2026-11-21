@@ -117,7 +117,7 @@ Defaults are starting values to be tuned on the real camera.
 | `hands_up` | 1 when both wrists are above the head | same | no | `on` (0.6) |
 | `hands_low` | 1 when both wrists are down at the knees or lower | same | no | `on` (0.6) |
 | `run` | pace of running on the spot, 1 at `full` steps a second | same | once per step from the second step on, `side`, `strength` = pace. Steps are read from the knees coming up in turn, or from the hips bobbing when the knees barely lift | `min_lift` (0.08 of leg length), `bob` (0.02 of leg length: the hip bob that counts as a step), `full` (4.0 steps a second), `gap` (0.8 s between steps ends the run) |
-| `clap` | closeness of the two hands | same | once per clap, `strength` = how hard, `x,y` where | `near` (0.45 shoulder widths), `far` (0.95), `min_speed` (1.2) |
+| `clap` | closeness of the two hands | same | once per clap, `strength` = how hard, `x,y` where | `near` (0.62 shoulder widths between the wrists: a camera sees wrists, not palms), `min_speed` (0.9 shoulder widths a second, closing), `open` (0.22: how far the hands must part before the next clap), `far` (0.95) and `touch` (0.45) set the level |
 | `one_leg` | 1 while one knee is raised and the other is not | -1 left knee up, 1 right knee up | on `hold` only | `min_lift` (0.12 of leg length) |
 | `reach` | how high the higher hand is above the head | -1 left hand, 1 right hand | once each time a hand gets up there, `side`, `x,y` | `full` (0.45 arm length above the nose = level 1) |
 | `step` | 1 when off the home spot | 1 a step toward the camera, 0 home, -1 a step back | on every change | `step` (0.18 of body height). Steadier with a depth camera; a webcam guesses distance from body size |

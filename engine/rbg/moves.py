@@ -555,32 +555,45 @@ class Run(Move):
 
 
 class Clap(Move):
-    """Both hands brought together quickly. Distances in shoulder widths."""
+    """Both hands brought together quickly. Distances in shoulder widths.
+
+    A camera sees wrists, not palms, and in a clap the wrists stay a hand apart;
+    a quick clap also opens only a little before the next one. So the hands need
+    to come within `near`, closing faster than `min_speed`, and the next clap is
+    ready once they have opened by `open` from where they met (or past `far`)."""
     default_on = 0.7
-    params = {"near": 0.45, "far": 0.95, "min_speed": 1.2}
+    params = {"near": 0.62, "far": 0.95, "open": 0.22, "min_speed": 0.9, "touch": 0.45}
 
     def reset(self):
         self.prev = None
         self.fast = 0.0
         self.armed = False
+        self.was = 0.0
+        self.low = 9.0              # the closest the hands have been since they last met
 
     def update(self, f, dt):
         l, r = f.j("l_wrist"), f.j("r_wrist")
         d = math.hypot(l[0] - r[0], l[1] - r[1]) / f.base.shoulder_w
         closing = 0.0 if self.prev is None or dt <= 0 else (self.prev - d) / dt
         self.prev = d
+        going = closing > 0 and self.was > 0        # two frames running: not one misplaced wrist
+        self.was = closing
         self.fast = max(closing, self.fast - 10.0 * dt)
         ev = []
-        if d > self.p["far"]:
-            self.armed = True
-        elif self.armed and d < self.p["near"]:
+        if not self.armed:
+            self.low = min(self.low, d)
+            if d > self.p["far"] or d > self.low + self.p["open"]:
+                self.armed = True
+        elif d < self.p["near"] and going:       # still coming together, not on the way out
             self.armed = False
+            self.low = d
             if self.fast > self.p["min_speed"]:
                 xl, yl = f.pointer_xy("left")
                 xr, yr = f.pointer_xy("right")
                 ev.append(_fire(self.fast / (self.p["min_speed"] * 4), None,
                                 x=(xl + xr) / 2, y=(yl + yr) / 2))
-        lv = clamp(1.0 - (d - self.p["near"]) / (self.p["far"] - self.p["near"]))
+        # the level is how close the hands are, full at `touch`: unchanged by the easier clap
+        lv = clamp(1.0 - (d - self.p["touch"]) / (self.p["far"] - self.p["touch"]))
         return lv, lv, ev
 
 
