@@ -44,6 +44,15 @@ macOS only lets the RealSense library reach the camera as administrator, hence `
 `"$(which python3)"` part keeps your virtual environment. Without `sudo` the engine now says so
 instead of crashing. Use a USB 3 port and cable.
 
+**If the RealSense will not start.** The engine now tries four ways of starting it (colour or
+infrared picture, two sizes), each in a child process, and uses the first that delivers pictures.
+If none does, this tests the camera step by step, prints which call fails and saves
+`realsense-report.txt`:
+
+```
+sudo "$(which python3)" engine/run.py --realsense-report
+```
+
 **Debugging view.** `--debug` opens it, **F2** switches it on and off at any time. It shows the
 colour picture, the depth picture (RealSense only), every skeleton the pose model found with its
 ID, the frame rate, and for each body its distance, whether it stands in the play zone and whether
