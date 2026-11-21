@@ -6,6 +6,7 @@ import rules
 from rules import Round, Thing
 
 DT = 1 / 30
+KERB = 0.7 / (rules.EDGE * rules.REACH)      # the wheel held so the minibus runs along the kerb
 
 
 def driving(seed=1):
@@ -31,23 +32,25 @@ def put(r, kind, x, z=1.0, n=1):
     return th
 
 
-def test_the_wheel_moves_the_minibus_and_no_hands_means_straight_on():
+def test_the_minibus_goes_where_the_wheel_points_and_no_hands_means_the_middle():
     r = driving()
-    run(r, 0.4, 1.0)
-    assert 0.4 < r.x < 0.6
-    x = r.x
-    run(r, 0.4, 1.0, hands=False)
-    assert r.x == x
+    run(r, 0.2, 1.0)
+    assert 0.2 < r.x < 0.4                                # it takes a moment to get across
+    run(r, 2.0, 1.0)
+    assert abs(r.x - rules.EDGE) < 0.01
+    run(r, 2.0, 0.5)                                      # half a turn holds it short of the kerb lane's edge
+    assert abs(r.x - 0.5 * rules.REACH * rules.EDGE) < 0.01
+    run(r, 2.0, 0.0, hands=False)
+    assert abs(r.x) < 0.01
     run(r, 3.0, -1.0)
-    assert r.x == -rules.EDGE
+    assert abs(r.x + rules.EDGE) < 0.01
 
 
 def test_people_at_the_kerb_get_in_only_if_you_pass_close():
     r = driving(); r.x = 0.7
     put(r, "LAUDIS", 1.0, n=2)
-    ev = run(r, 2.0)
+    ev = run(r, 2.0, KERB)
     assert ev[0][0] == "pickup" and r.aboard == 2 and r.score == rules.FARE * 2
-    r.x = 0.0
     put(r, "LAUDIS", 1.0, n=3)
     ev = run(r, 2.0)
     assert ev[0][0] == "left_behind" and r.aboard == 2 and r.missed == 3 and r.streak == 0
@@ -57,13 +60,13 @@ def test_pickups_in_a_row_pay_more():
     r = driving(); r.x = 0.7
     for _ in range(3):
         put(r, "LAUDIS", 1.0)
-        run(r, 2.0)
+        run(r, 2.0, KERB)
     assert r.score == rules.FARE * 3 + rules.FARE_STEP * 3 and r.streak == 3
 
 
 def test_a_pothole_shakes_a_passenger_out_and_costs_no_hubcap():
     r = driving(); r.aboard = 4
-    put(r, "BEDRE", 0.05)
+    put(r, "BEDRE", 0.0)
     ev = run(r, 2.0)
     assert ev[0][0] == "bump" and r.aboard == 3 and r.hubcaps == 3
     put(r, "BEDRE", 0.6)                       # one well to the side is nothing
@@ -92,15 +95,15 @@ def test_the_first_crash_early_on_is_only_a_warning():
 
 def test_squeezing_past_a_car_pays_a_little():
     r = driving()
-    r.x = 0.0 + rules.BUS_HALF + rules.THINGS["ZIGULIS"][0] + 0.03
-    put(r, "ZIGULIS", 0.0, z=0.6)
+    off = rules.BUS_HIT + rules.THINGS["ZIGULIS"][0] + 0.03
+    r.x = 0.0
+    put(r, "ZIGULIS", -off, z=0.6)
     ev = run(r, 3.0)
     assert [e[0] for e in ev] == ["near"] and r.score == rules.NEAR
 
 
 def test_a_tram_is_long():
     r = driving(); r.crashes = 1
-    r.x = 0.3
     tram = put(r, "TRAMVAJS", rules.RAILS, z=0.3)
     run(r, 0.6)                                # alongside it now
     assert tram.z < 0.1 and tram.tail > 0 and not tram.hit
