@@ -439,6 +439,17 @@ def decor():
 
 
 # ---------------------------------------------------------------- 8-bit backdrops, 320 x 180
+def token():
+    """A talons: the paper tram coupon of the 1990s, punched once."""
+    t, d = tile(44, 30)
+    box(d, (2, 4, 41, 25), lite('amber', 0.55), r=2)
+    d.rectangle((6, 8, 37, 11), fill=col('carmine'))
+    d.rectangle((6, 14, 24, 16), fill=dark('amber', 0.2))
+    d.rectangle((6, 19, 18, 21), fill=dark('amber', 0.2))
+    d.ellipse((29, 15, 35, 21), fill=INK)
+    save(t, 'talons')
+
+
 def backdrops():
     W, H = 320, 180
     far = Image.new('RGBA', (W, H), (*P['balsam'], 255))
@@ -519,5 +530,5 @@ def sounds():
 
 
 if __name__ == '__main__':
-    hare(); tram(); ground_things(); hanging_things(); decor(); backdrops(); sounds()
+    hare(); tram(); ground_things(); hanging_things(); decor(); token(); backdrops(); sounds()
     print('assets written to', OUT)
