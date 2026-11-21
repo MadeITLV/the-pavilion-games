@@ -20,6 +20,21 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 16: Pēdējais tramvajs forgives what the camera sees late
+
+Played Tramvajs through the webcam noise with a bot that presses jump at the perfect
+moment, and one that presses 0.15 s early.
+
+- Finding: the jump window was about 0.15 s either side of perfect. On the clean
+  picture the perfect bot reached the depot 7 times in 8 and the early one never. On the
+  webcam picture it was the other way round: perfect timing tripped on every obstacle,
+  because the camera sees a jump about 0.15 s after it starts.
+- Change: the hare may be inside an obstacle for 0.14 s (`LATE`) before it trips, and
+  time on the way up does not count. The same grace covers a squat under a hanging thing.
+- After: both bots reach the depot 8 times in 8 on both pictures.
+- Jumta balodis could not be checked this way: the keyboard stand-in flaps too slowly to
+  fly it, even on a clean picture. It needs a person at a camera.
+
 ## Round 15: Mikriņš retuned against a noisy webcam picture
 
 Played Mikriņš through the engine's webcam noise (`NoisySource`, 90 ms late, jitter,
