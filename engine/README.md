@@ -53,6 +53,7 @@ players = [1]                   # [1] or [1, 2]. Engine v1 runs one player only
 rules = 1                       # raise when scoring changes; old boards are archived
 on_lost = "pause"               # "pause" (default) or "continue"
 practice = ["CIRTIENS", "SPERIENS"]   # actions the player tries once before a round; [] to skip
+hidden = false                  # true keeps the game out of the menu
 
 [score]
 format = "Ls {whole},{cents:02d}"   # fields: n, whole (n // 100), cents (n % 100)
@@ -106,7 +107,7 @@ Defaults are starting values to be tuned on the real camera.
 | `lean` | amount of lean, 0 to 1 | signed, -1 left to 1 right | no | `on` (0.5), `full` (25 degrees = 1) |
 | `flap` | 0 | 0 | once per downstroke of both arms, `strength` 0 to 1 | `min_speed` (2.0 arm lengths per second) |
 | `arms_out` | 1 when both arms are held out flat and still | same | no | `on` (0.6) |
-| `swing` | current speed of the fastest hand, 0 to 1 | same | once per fast swing, `side`, `strength`, path `x0,y0` to `x,y` | `min_speed` (3.0 arm lengths per second) |
+| `swing` | current speed of the fastest hand, 0 to 1 | same | once when a hand passes `min_speed`: `side`, `strength`, and the path so far `x0,y0` to `x,y`. To cut along the rest of the swing, follow `inp.pointer(side)` while its `.speed` stays high | `min_speed` (3.0 arm lengths per second) |
 | `kick` | 0 | 0 | once per kick, `side`, `strength` | `min_speed` (2.5 leg lengths per second) |
 | `lunge` | reach of the furthest hand toward the camera | same | once per lunge, `side`, `strength`, `x,y` | `min_reach` (0.55 arm length), `min_speed` (1.5) |
 | `hand_to_mouth` | closeness of the nearer hand to the mouth | same | once each time a hand arrives, `side` | `on` (0.7) |
@@ -152,7 +153,11 @@ class TirgusCirtiens(Game):            # any name; the engine finds the Game sub
 ```
 
 The engine calls `start` once per round, then `update` and `draw` 60 times a second.
-While the engine is paused (player lost) neither is called.
+While the engine is paused (player lost) `update` is not called; `draw` still is, and
+the engine draws the pause over it.
+
+Optional: `abort(self)` is called if the player leaves for good in the middle of a
+round. Return a `Result` to save the score so far, or None (the default) to drop the round.
 
 ### `ctx` (given to `start`, keep it)
 
@@ -200,7 +205,7 @@ Two layers. Draw the 8-bit world on `g.lo` and the detailed sprites with `g.spri
 | `g.lo` | `pygame.Surface`, 320x180. Use any pygame drawing on it. Scaled up in whole steps with hard pixels |
 | `g.hd` | `pygame.Surface` with alpha, `320*g.scale` by `180*g.scale`, cleared every frame, drawn above `g.lo` |
 | `g.scale` | whole number, screen pixels per lo unit (4 on a 1280x720 window) |
-| `g.sprite(img, x, y, h=None, anchor="center", flip=False, angle=0, alpha=255)` | draws a high-definition sprite on the hd layer at lo position (x, y). `h` is its height in lo units; default is image height / 4, so author sprites **4 pixels per lo unit** (a 1280x720 sheet covers the screen). `anchor`: "center", "midbottom", "topleft". Scaling is cached |
+| `g.sprite(img, x, y, h=None, anchor="center", flip=False, angle=0, alpha=255)` | draws a high-definition sprite on the hd layer at lo position (x, y). `h` is its height in lo units; default is image height / 4, so author sprites **4 pixels per lo unit** (a 1280x720 sheet covers the screen). `anchor`: "center", "midbottom", "midtop", "topleft". Draws at once, so call order is draw order on `g.hd`. Scaling is cached |
 | `g.text(s, x, y, color, scale=1, align="left", shadow=None, layer="lo")` | shared pixel font. Glyph cell 6x12 lo units at scale 1 (5x7 letter, marks above and below). `align`: "left", "center", "right". Returns the width |
 | `g.text_width(s, scale=1)` | width without drawing |
 | `g.pal` | the palette |
@@ -238,7 +243,11 @@ python engine/run.py --check                 # load every game, validate manifes
 ```
 
 Options: `--input keyboard|replay|realsense|webcam` (default keyboard), `--replay FILE`,
-`--record FILE`, `--seed N`, `--window 1280x720`, `--fullscreen`, `--practice`.
+`--record FILE`, `--seed N`, `--window 1280x720`, `--fullscreen`, `--practice`, `--mute`,
+`--data FOLDER` (scores and profiles, default `data/` beside `engine/`), `--body 0.7`
+(a smaller keyboard puppet, to test body scaling and recognition).
+
+Tests: `python engine/tests/test_engine.py` (headless).
 
 ### Keyboard and mouse stand-in
 
@@ -264,7 +273,21 @@ you see with the keyboard is what the camera path will do.
 | Enter / Esc | confirm / back in the shell; Esc leaves a game | |
 | F1 | tuning overlay: skeleton and every bound action | |
 
-## 8. What the engine does for you
+## 8. Camera input (not yet run on real hardware)
+
+```
+pip install -r engine/requirements-camera.txt
+python engine/run.py --input webcam      # any camera, distance guessed from body size
+python engine/run.py --input realsense   # RealSense colour + depth
+```
+
+- The pose model is Ultralytics YOLO pose with tracking (`--model yolo11n-pose.pt`, downloaded on first run). On an Apple Silicon Mac it runs on the GPU (`mps`) automatically.
+- `realsense` needs `pyrealsense2`. On macOS use the community build `pyrealsense2-macosx`; recent macOS versions may need the program started with `sudo` for USB access.
+- `webcam` needs no RealSense software and can read the D435's colour camera like any webcam. Everything works except moves toward the camera (lunge), which need depth.
+- Mount the camera level at about chest height. The player stands 1.4 to 3.8 m away, within 0.9 m of the centre line.
+- `--record session.jsonl` saves what the camera saw (skeleton numbers only, no pictures); `--replay session.jsonl` plays it back.
+
+## 9. What the engine does for you
 
 - Registration, recognition, the menu, practice, pause on a lost player, the result screen, name entry and the boards.
 - Saving the score. A game never writes files.

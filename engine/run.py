@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Launcher for the retro-body games engine. See README.md."""
+import argparse
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+
+def parse(argv=None):
+    p = argparse.ArgumentParser(description="Retro-body games engine")
+    p.add_argument("--game", help="run one game directly as a guest, e.g. tirgus-cirtiens")
+    p.add_argument("--input", default="keyboard", choices=["keyboard", "replay", "realsense", "webcam"])
+    p.add_argument("--replay", help="recorded session to play back (implies --input replay)")
+    p.add_argument("--record", help="write every camera frame to this file")
+    p.add_argument("--games", default=os.path.join(ROOT, "games"), help="folder that holds the games")
+    p.add_argument("--data", default=os.path.join(ROOT, "data"), help="folder for scores and profiles")
+    p.add_argument("--window", default="1280x720", help="window size, e.g. 1280x720")
+    p.add_argument("--fullscreen", action="store_true")
+    p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--practice", action="store_true", help="with --game: show the practice screen first")
+    p.add_argument("--mute", action="store_true")
+    p.add_argument("--check", action="store_true", help="load and validate every game, then exit")
+    p.add_argument("--body", type=float, default=1.0, help="keyboard puppet size, 1.0 = 1.75 m tall")
+    p.add_argument("--model", default="yolo11n-pose.pt", help="pose model for realsense/webcam input")
+    p.add_argument("--camera", type=int, default=0, help="webcam index for --input webcam")
+    p.add_argument("--device", default=None, help="torch device for the pose model: cpu, mps, cuda")
+    a = p.parse_args(argv)
+    try:
+        w, h = a.window.lower().split("x")
+        a.window = (int(w), int(h))
+    except ValueError:
+        p.error("--window must look like 1280x720")
+    if a.replay:
+        a.input = "replay"
+    return a
+
+
+def check(args):
+    os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+    os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+    import pygame
+    pygame.display.init()
+    pygame.display.set_mode((320, 180))
+    from rbg.loader import discover
+    specs, errors = discover(args.games)
+    for s in specs:
+        print(f"ok    {s.id}: {s.title}, actions {sorted((s.controls.get('actions') or {}))}, "
+              f"score like {s.format_score(1234)!r}")
+    for e in errors:
+        print("FAIL ", e)
+    return 1 if errors else 0
+
+
+def make_source(args):
+    if args.input == "keyboard":
+        from rbg.sources.keyboard import KeyboardSource
+        return KeyboardSource(args.body)
+    if args.input == "replay":
+        if not args.replay:
+            raise SystemExit("--input replay needs --replay FILE")
+        from rbg.sources.replay import ReplaySource
+        return ReplaySource(args.replay)
+    from rbg.sources.camera import CameraSource
+    return CameraSource(depth=(args.input == "realsense"), model=args.model,
+                        camera=args.camera, device=args.device)
+
+
+def main(argv=None):
+    args = parse(argv)
+    if args.check:
+        return check(args)
+    from rbg.app import App
+    app = App(args, make_source(args))
+    app.run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

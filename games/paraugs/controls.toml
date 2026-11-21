@@ -1,0 +1,6 @@
+[actions.LEC]
+move = "jump"
+
+[actions.TUPIES]
+move = "squat"
+on = 0.45

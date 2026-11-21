@@ -1,0 +1,76 @@
+"""What a game plug-in sees: Game, Result and the round context."""
+from dataclasses import dataclass, field
+import os
+import pygame
+from .palette import pal
+
+
+@dataclass
+class Result:
+    """Returned from Game.update to end a round. Higher score is better."""
+    score: int
+    detail: dict = field(default_factory=dict)
+    title: str | None = None
+
+
+@dataclass
+class Player:
+    name: str
+    slot: int = 0
+    best: int | None = None
+    guest: bool = True
+    profile_id: int | None = None
+
+
+class Game:
+    """Subclass this in games/<id>/game.py."""
+
+    def start(self, ctx):
+        """A round begins. Keep ctx."""
+
+    def update(self, dt, inp):
+        """One tick. Return None to go on, or a Result to end the round."""
+        return None
+
+    def draw(self, g):
+        """Draw one frame: g.lo for the 8-bit world, g.sprite for HD sprites."""
+
+    def abort(self):
+        """The player left for good mid-round. Return a Result to keep the
+        score so far, or None to drop the round."""
+        return None
+
+
+class Context:
+    W, H = 320, 180
+
+    def __init__(self, spec, players, record, seed, rng, sound, mode="1p"):
+        self._spec = spec
+        self.players = players
+        self.record = record
+        self.seed, self.rng = seed, rng
+        self.mode = mode
+        self.pal = pal
+        self.manifest = spec.manifest
+        self._sound = sound
+        self._images = {}
+
+    def t(self, key, **fields):
+        return self._spec.text(key, **fields)
+
+    def image(self, name):
+        img = self._images.get(name)
+        if img is None:
+            path = os.path.join(self._spec.folder, "assets", name)
+            if not os.path.exists(path):
+                raise FileNotFoundError(f"{self._spec.id}: no asset {path}")
+            img = pygame.image.load(path)
+            img = img.convert_alpha() if pygame.display.get_surface() else img
+            self._images[name] = img
+        return img
+
+    def sound(self, name, volume=1.0):
+        self._sound.play(name, volume, os.path.join(self._spec.folder, "assets"))
+
+    def format_score(self, n):
+        return self._spec.format_score(n)

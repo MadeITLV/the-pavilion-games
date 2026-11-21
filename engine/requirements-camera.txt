@@ -1,0 +1,6 @@
+# Only for --input realsense or --input webcam
+numpy
+opencv-python
+ultralytics
+# RealSense depth: on Windows/Linux `pyrealsense2`; on macOS the community build
+# `pyrealsense2-macosx` (not needed for --input webcam)

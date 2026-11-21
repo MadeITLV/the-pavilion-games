@@ -203,4 +203,5 @@ class Round:
         self.sounds.append("SVITRA")
         if self.stripes <= 0:
             self.phase = "BEIGAS"
+            self.event = None
             self.messages.append("KAJAS_PADEVAS")

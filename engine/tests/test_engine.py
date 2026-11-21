@@ -1,0 +1,394 @@
+"""Headless tests: python engine/tests/test_engine.py"""
+import os, sys, tempfile, types
+os.environ["SDL_VIDEODRIVER"] = "dummy"
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+HERE = os.path.dirname(os.path.abspath(__file__))
+ENGINE = os.path.dirname(HERE)
+ROOT = os.path.dirname(ENGINE)
+sys.path.insert(0, ENGINE)
+import pygame
+from rbg.sources.keyboard import Puppet, KeyboardSource
+from rbg.frames import BodiesFrame
+from rbg.lock import PlayerLock, ACTIVE, LOST, IDLE
+from rbg.inputs import PlayerInput, build_actions
+from rbg.moves import LIBRARY
+from rbg.store import Store
+
+DT = 1 / 30
+ALL = {"actions": {n.upper(): {"move": n} for n in LIBRARY}}
+
+
+class Rig:
+    """A puppet, a lock and every library move bound, stepped at camera rate."""
+    def __init__(self, scale=1.0):
+        self.p = Puppet(scale)
+        self.lock = PlayerLock(0, auto=False)
+        self.inp = PlayerInput(build_actions(ALL))
+        self.t = 0.0
+        self.log = []
+        self.downs = []
+
+    def step(self, seconds):
+        for _ in range(round(seconds / DT)):
+            self.t += DT
+            self.p.step(DT)
+            bodies = [self.p.body()] if self.p.present else []
+            pf = self.lock.update(BodiesFrame(self.t, bodies))
+            self.inp.tick(DT, [pf] if pf else [])
+            self.log += [(e.action, e.side, round(e.strength, 2)) for e in self.inp.events]
+            self.downs += [n for n, a in self.inp.actions.items() if a.down]
+
+    def tap(self, key, hold=0.0):
+        self.p.key(key, True)
+        if hold:
+            self.step(hold)
+        self.p.key(key, False)
+
+    def join(self):
+        self.p.mouse_hand = None
+        self.p.key(pygame.K_u, True)
+        self.step(1.8)
+        self.p.key(pygame.K_u, False)
+        self.step(0.5)
+        assert self.lock.state == ACTIVE, self.lock.state
+        self.log.clear(); self.downs.clear()
+
+    def fired(self, name):
+        return [e for e in self.log if e[0] == name]
+
+
+def test_join_needs_pose():
+    r = Rig()
+    r.step(2.0)
+    assert r.lock.state == IDLE
+    r.join()
+    assert abs(r.lock.measures["height"] - 1.75) < 0.12, r.lock.measures
+
+
+def expect_only(r, fired, downs=()):
+    """Exactly these actions fired; nothing else did."""
+    got = sorted({e[0] for e in r.log})
+    assert got == sorted(fired), f"fired {got}, expected {sorted(fired)}"
+    for d in downs:
+        assert d in r.downs, f"{d} did not turn on; downs {r.downs}"
+
+
+def test_moves():
+    for scale in (1.0, 0.7):                       # an adult and a child-sized body
+        r = Rig(scale); r.join()
+        r.step(1.0); expect_only(r, [])
+        assert r.inp.level("STAND") > 0.9 and r.inp.level("SQUAT") < 0.1
+
+        r.tap(pygame.K_SPACE); r.step(1.0)
+        assert len(r.fired("JUMP")) == 1, r.log
+        expect_only(r, ["JUMP"]); r.log.clear(); r.downs.clear()
+
+        r.p.key(pygame.K_DOWN, True); r.step(1.0)
+        assert r.inp.level("SQUAT") > 0.95 and r.inp.held("SQUAT") > 0.5
+        assert "SQUAT" in r.downs
+        r.p.key(pygame.K_DOWN, False); r.step(1.0)
+        assert r.inp.level("SQUAT") < 0.05
+        expect_only(r, ["STAND"]); assert len(r.fired("STAND")) == 1
+        r.log.clear(); r.downs.clear()
+
+        r.tap(pygame.K_RIGHT); r.step(1.0)
+        assert r.inp.value("LANE") == 1, r.inp.value("LANE")
+        r.tap(pygame.K_LEFT); r.tap(pygame.K_LEFT); r.step(1.5)
+        assert r.inp.value("LANE") == -1
+        r.tap(pygame.K_RIGHT); r.step(1.0)
+        assert r.inp.value("LANE") == 0
+        expect_only(r, ["LANE"]); assert len(r.fired("LANE")) == 4, r.log
+        r.log.clear(); r.downs.clear()
+
+        r.p.key(pygame.K_e, True); r.step(0.8)
+        assert r.inp.value("LEAN") > 0.9
+        r.p.key(pygame.K_e, False); r.p.key(pygame.K_q, True); r.step(0.8)
+        assert r.inp.value("LEAN") < -0.9
+        r.p.key(pygame.K_q, False); r.step(0.8)
+        expect_only(r, []); r.log.clear(); r.downs.clear()
+
+        r.tap(pygame.K_f); r.step(1.2)
+        f = r.fired("FLAP"); assert len(f) == 1, r.log
+        medium = f[0][2]
+        r.log.clear()
+        r.tap(pygame.K_r); r.step(1.2)
+        f = r.fired("FLAP"); assert len(f) == 1, r.log
+        assert 0.45 < medium < 0.8 and f[0][2] > 0.9, (medium, f[0][2])
+        r.log = [e for e in r.log if e[0] != "SWING"]     # arms flung up: a swing is fair
+        expect_only(r, ["FLAP"]); r.log.clear(); r.downs.clear()
+
+        r.p.key(pygame.K_g, True); r.step(0.8)
+        assert r.inp.level("ARMS_OUT") > 0.9
+        r.p.key(pygame.K_g, False); r.step(0.8)
+        assert r.inp.level("ARMS_OUT") < 0.1
+        r.log.clear(); r.downs.clear()
+
+        for key, side in ((pygame.K_a, "left"), (pygame.K_d, "right")):
+            r.tap(key); r.step(0.8)
+            k = r.fired("KICK"); assert len(k) == 1 and k[0][1] == side, r.log
+            expect_only(r, ["KICK"]); r.log.clear()
+
+        r.p.mouse_hand = "right"; r.p.mouse = (200, 90); r.step(0.6); r.log.clear(); r.downs.clear()
+        r.tap(pygame.K_x); r.step(0.8)
+        l = r.fired("LUNGE"); assert len(l) == 1 and l[0][1] == "right", r.log
+        expect_only(r, ["LUNGE"]); r.log.clear()
+
+        # slow hand: pointer follows, no swing
+        for i in range(30):
+            r.p.mouse = (200 + i * 2, 90); r.step(DT)
+        p = r.inp.pointer("right")
+        assert abs(p.x - 258) < 6 and abs(p.y - 90) < 4, (p.x, p.y)
+        assert p.tracked and not r.fired("SWING")
+        # fast drag: one swing, with a path
+        for i in range(5):
+            r.p.mouse = (258 - i * 30, 90 + i * 8); r.step(DT)
+        r.step(0.4)
+        s = [e for e in r.log if e[0] == "SWING"]
+        assert len(s) == 1 and s[0][1] == "right", r.log
+        r.log.clear(); r.downs.clear()
+
+        r.p.mouse_hand = None; r.step(0.6); r.log.clear(); r.downs.clear()
+        r.tap(pygame.K_m); r.step(1.0)
+        assert len(r.fired("HAND_TO_MOUTH")) == 1, r.log
+        r.log.clear(); r.downs.clear()
+
+        r.p.key(pygame.K_v, True); r.step(1.5)
+        assert r.inp.level("WAVE") == 1.0 and len(r.fired("WAVE")) == 1, r.log
+        r.p.key(pygame.K_v, False); r.step(1.2)
+        assert r.inp.level("WAVE") == 0.0
+        r.log.clear(); r.downs.clear()
+
+        r.p.key(pygame.K_u, True); r.step(0.6)
+        assert r.inp.level("HANDS_UP") > 0.9
+        r.p.key(pygame.K_u, False); r.step(0.6)
+        r.p.key(pygame.K_DOWN, True); r.p.key(pygame.K_b, True); r.step(0.8)
+        assert r.inp.level("HANDS_LOW") > 0.9, r.inp.level("HANDS_LOW")
+        r.p.key(pygame.K_DOWN, False); r.p.key(pygame.K_b, False); r.step(0.8)
+        assert r.inp.level("HANDS_LOW") < 0.1 and r.inp.level("HANDS_UP") < 0.1
+
+
+def test_standing_and_squatting_is_not_leaving():
+    r = Rig(); r.join()
+    r.p.key(pygame.K_DOWN, True); r.step(3.0)
+    assert r.lock.state == ACTIVE
+    r.p.key(pygame.K_DOWN, False); r.step(1.0)
+    assert r.lock.state == ACTIVE
+
+
+def test_lost_and_back_and_release():
+    r = Rig(); r.join()
+    r.p.present = False; r.step(0.3)
+    assert r.lock.state == ACTIVE              # a short gap is bridged
+    r.step(1.0)
+    assert r.lock.state == LOST
+    r.p.present = True; r.p.track_id = 7       # the tracker gave the same person a new ID
+    r.step(0.3)
+    assert r.lock.state == ACTIVE and r.lock.track_id == 7
+    r.p.present = False; r.step(11.0)
+    assert r.lock.state == IDLE
+
+
+def test_lock_ignores_other_people():
+    r = Rig(); r.join()
+    other = Puppet(0.8, x=0.6, track_id=2)
+    for _ in range(60):
+        r.t += DT; r.p.step(DT); other.step(DT)
+        pf = r.lock.update(BodiesFrame(r.t, [other.body(), r.p.body()]))
+        assert pf is not None and pf.body.track_id == 1
+    # the player leaves and only the other person remains: they must not take over
+    for _ in range(90):
+        r.t += DT; other.step(DT)
+        pf = r.lock.update(BodiesFrame(r.t, [other.body()]))
+        assert pf is None
+    assert r.lock.state == LOST
+
+
+def test_store():
+    d = tempfile.mkdtemp()
+    s = Store(d)
+    adult = dict(height=1.75, shoulder_w=0.38, torso=0.52, leg=0.86, arm=0.57)
+    child = dict(height=1.25, shoulder_w=0.28, torso=0.38, leg=0.60, arm=0.40)
+    pa = s.create_profile("JĀNIS", adult)
+    pc = s.create_profile("ANNA", child)
+    m = s.match(dict(adult, height=1.76))
+    assert [r["name"] for r, _ in m] == ["JĀNIS"], m
+    assert s.match(dict(height=1.95, shoulder_w=0.45, torso=0.6, leg=0.98, arm=0.66)) == []
+    r1 = s.add_round("g", 1, "1p", 100, pa, "JĀNIS", now=10)
+    r2 = s.add_round("g", 1, "1p", 100, pc, "ANNA", now=20)
+    r3 = s.add_round("g", 1, "1p", 250, None, None, now=30)          # a guest
+    assert [r["name"] for r in s.board("g", 1)] == ["JĀNIS", "ANNA"]   # tie: earlier first
+    assert s.record("g", 1) == 100 and s.place(r3) == 1 and s.place(r2) == 2
+    s.claim_round(r3, pc, "ANNA")
+    assert s.record("g", 1) == 250 and s.personal_best(pc, "g", 1) == 250
+    assert s.board("g", 2) == []                                       # new rules, fresh board
+    s.forget(pc)
+    assert [r["name"] for r in s.board("g", 1)] == ["JĀNIS"]
+    s.close()
+
+
+def test_camera_maths_with_a_simulated_camera():
+    """Project a puppet into a fake colour + depth picture and read it back."""
+    try:
+        import numpy as np
+    except ImportError:
+        print("     (numpy missing, skipped)")
+        return
+    from rbg.sources.camera import CameraSource
+    from rbg.frames import JOINTS, measures
+    cam = object.__new__(CameraSource)
+    cam.np, cam.filters = np, {}
+    fx = fy = 600.0; cx, cy = 320.0, 240.0
+    p = Puppet(1.0, x=0.3, z=2.5); p.mouse_hand = None
+    truth = p.body()
+    pts = np.zeros((17, 2), np.float32); dep = np.zeros((480, 640), np.float32)
+    for i, n in enumerate(JOINTS):
+        x, y, z = truth.joints[n]
+        u, v = cx - x / z * fx, cy - y / z * fy          # the camera sees the player mirrored
+        pts[i] = (u, v)
+        dep[max(0, int(v) - 4):int(v) + 5, max(0, int(u) - 4):int(u) + 5] = z
+    img = np.zeros((480, 640, 3), np.uint8); img[:] = (160, 90, 60)       # BGR
+    conf = np.ones(17, np.float32)
+    b = cam._body(5, pts, conf, img, dep, fx, fy, cx, cy, 0.0)
+    assert b is not None and b.complete and b.track_id == 5
+    for n in JOINTS:
+        for a, c in zip(b.joints[n], truth.joints[n]):
+            assert abs(a - c) < 0.02, (n, b.joints[n], truth.joints[n])
+    assert b.joints["r_wrist"][0] > b.joints["l_wrist"][0]      # the player's right is +x
+    assert b.color == (60, 90, 160)
+    m, mt = measures(b), measures(truth)
+    assert all(abs(m[k] - mt[k]) < 0.03 for k in m), (m, mt)
+    # no depth (webcam): distance from torso size, still about right
+    cam.filters = {}
+    b2 = cam._body(5, pts, conf, img, None, fx, fy, cx, cy, 0.0)
+    assert abs(b2.hip[2] - 2.5) < 0.2, b2.hip
+    # a wrist that landed on someone far behind is pulled back to the body
+    cam.filters = {}
+    u, v = pts[JOINTS.index("r_wrist")]
+    dep[int(v) - 4:int(v) + 5, int(u) - 4:int(u) + 5] = 4.2
+    b3 = cam._body(5, pts, conf, img, dep, fx, fy, cx, cy, 0.0)
+    assert abs(b3.joints["r_wrist"][2] - 2.5) < 0.1, b3.joints["r_wrist"]
+
+
+def make_app(direct=None, data=None):
+    import run
+    argv = ["--mute", "--data", data or tempfile.mkdtemp(), "--games", os.path.join(ROOT, "games"),
+            "--seed", "1"]
+    if direct:
+        argv += ["--game", direct]
+    args = run.parse(argv)
+    from rbg.app import App
+    app = App(args, KeyboardSource())
+    if not direct:                       # the example game is hidden from the menu; test with it anyway
+        from rbg.loader import GameSpec
+        spec = GameSpec(os.path.join(ROOT, "games", "paraugs")); spec.load()
+        app.specs = [spec]
+    return app
+
+
+def key(k, down=True, uni=""):
+    return pygame.event.Event(pygame.KEYDOWN if down else pygame.KEYUP, key=k, unicode=uni)
+
+
+def run_app(app, seconds, events=()):
+    events = list(events)
+    for i in range(round(seconds * 60)):
+        app.step(1 / 60, events if i == 0 else ())
+
+
+def test_direct_game_round():
+    app = make_app("paraugs")
+    pygame.mouse.get_focused = lambda: False
+    run_app(app, 1.0)
+    assert app.state == "play", app.state
+    for _ in range(40):                       # answer every call
+        call = app.game.call
+        if app.game.wait <= 0:
+            if call == "LEC":
+                run_app(app, 0.1, [key(pygame.K_SPACE)]); run_app(app, 0.1, [key(pygame.K_SPACE, False)])
+            else:
+                run_app(app, 0.5, [key(pygame.K_DOWN)]); run_app(app, 0.4, [key(pygame.K_DOWN, False)])
+        run_app(app, 0.5)
+        if app.state != "play":
+            break
+    assert app.state == "result", app.state
+    assert app.sv["res"].score > 50, app.sv["res"]
+    rows = app.store.db.execute("SELECT * FROM rounds").fetchall()
+    assert len(rows) == 1 and rows[0]["name"] is None and rows[0]["score"] == app.sv["res"].score
+    return app
+
+
+def test_full_shell_flow():
+    data = tempfile.mkdtemp()
+    app = make_app(None, data)
+    pygame.mouse.get_focused = lambda: False
+    pup = app.source.puppet
+    pup.mouse_hand = None
+    run_app(app, 1.0)
+    assert app.state == "attract"
+    run_app(app, 2.2, [key(pygame.K_u)])
+    run_app(app, 0.2, [key(pygame.K_u, False)])
+    assert app.state == "hello" and app.player.guest, app.state
+    run_app(app, 2.0)
+    assert app.state == "menu"
+    # point at the first cover and hold
+    idx = [s.id for s in app.specs].index("paraugs")
+    tile = app.dwell.tiles[idx]
+    pup.mouse_hand = "right"; pup.mouse = tile.rect.center
+    run_app(app, 2.5)
+    assert app.state == "practice", app.state
+    run_app(app, 0.2, [key(pygame.K_SPACE)]); run_app(app, 1.5, [key(pygame.K_SPACE, False)])
+    assert app.sv["i"] == 1, app.sv
+    run_app(app, 0.6, [key(pygame.K_DOWN)]); run_app(app, 1.5, [key(pygame.K_DOWN, False)])
+    assert app.state == "play", app.state
+    # leave mid-round: pause, then come back
+    run_app(app, 0.1, [key(pygame.K_p)]); run_app(app, 1.5)
+    left = app.game.left
+    run_app(app, 1.0)
+    assert app.game.left == left, "the round must freeze while the player is lost"
+    run_app(app, 0.1, [key(pygame.K_p)]); run_app(app, 0.5)
+    assert app.game.left < left
+    run_app(app, 0.2, [key(pygame.K_SPACE)]); run_app(app, 0.2, [key(pygame.K_SPACE, False)])
+    run_app(app, 31)
+    assert app.state == "result", app.state
+    # take a name: point at the tile, then type it
+    t = next(t for t in app.dwell.tiles if t.id == "name")
+    pup.mouse = t.rect.center
+    run_app(app, 3.0)
+    assert app.state == "name", app.state
+    pup.mouse = (5, 5)
+    run_app(app, 0.2, [key(pygame.K_z, uni="ž"), key(pygame.K_a, uni="a"), key(pygame.K_n, uni="n")])
+    t = next(t for t in app.dwell.tiles if t.id == ("ch", "E"))
+    pup.mouse = t.rect.center
+    run_app(app, 1.6)
+    assert app.sv["name"] == "ŽANE", app.sv["name"]
+    pup.mouse = (5, 5)
+    run_app(app, 0.2, [key(pygame.K_RETURN)])
+    assert app.state == "result" and app.player.name == "ŽANE" and not app.player.guest
+    assert [r["name"] for r in app.store.board("paraugs", 1)] == ["ŽANE"]
+    # walk away, come back: recognised by body
+    t = next(t for t in app.dwell.tiles if t.id == "quit")
+    pup.mouse = t.rect.center
+    run_app(app, 3.0)
+    assert app.state == "attract" and app.player is None, app.state
+    pup.mouse_hand = None
+    run_app(app, 2.2, [key(pygame.K_u)])
+    run_app(app, 0.2, [key(pygame.K_u, False)])
+    assert app.state == "hello" and app.sv["name"] == "ŽANE", (app.state, app.sv)
+    run_app(app, 4.0)
+    assert app.state == "menu" and app.player.name == "ŽANE"
+    app.close()
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    failed = 0
+    for t in tests:
+        try:
+            t()
+            print("ok  ", t.__name__)
+        except Exception:
+            failed += 1
+            import traceback
+            print("FAIL", t.__name__)
+            traceback.print_exc()
+    sys.exit(1 if failed else 0)
