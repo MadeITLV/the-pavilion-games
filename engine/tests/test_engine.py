@@ -210,6 +210,7 @@ def test_text_really_draws():
     from rbg.render import G
     pygame.display.init(); pygame.display.set_mode((1280, 720))
     g = G(4)
+    g.crt = "off"                  # exact colours are checked below
     assert g.font_mode == "alpha", g.font_mode
     back, ink = (36, 54, 79), (239, 230, 207)
     for mode in ("alpha", "key"):
