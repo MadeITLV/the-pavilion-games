@@ -2,6 +2,15 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 10z: a clean Zhiguli and a hat with ear flaps
+
+The car's rally number plate and stickers are painted off the photo (filled with
+the door colour around them) before it is cut out, so a rerun of
+`tools/digitize_games.py` keeps the door clean; the drawn wash sparkles are now
+found at full size, so they survive the move onto the pixel grid. The pigeon's
+hat is a 1950s children's flap hat from a museum photo, its ear flaps hanging
+down beside the head, in place of the shapeless pile of fur hats.
+
 ## Round 11: Jumta balodis comes home
 
 Reaching the golden rooster now feels like an arrival: the band swings in with

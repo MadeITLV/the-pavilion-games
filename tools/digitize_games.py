@@ -59,6 +59,7 @@ SKIP = {"backdrop", "fons_majas", "fons_tali", "iela", "makoni",     # full-scre
 #        (x, y), the photo shrunk by `scale` (sprite pixels per photo pixel). Frames of one animal share a scale
 #        and a pin on the head, so the head stays put while the wings move and the hat sits on it in every frame
 #   grey: take that much colour out of the photo; lift: brighten it
+#   paint: [(x0, x1, y0, y1), ...] photo fractions painted over with the colour around them (stickers)
 #   tint: (colour, amount) pull the cut-out toward a palette colour
 #   drop_dark: cut away what is darker than this (0..255), keep the biggest piece, close its holes in a fur shade
 #   eyes: "open" or "shut": a black cat's yellow eyes made big enough to stay, or painted shut
@@ -69,6 +70,8 @@ SKIP = {"backdrop", "fons_majas", "fons_tali", "iela", "makoni",     # full-scre
 FLOCK = "test/b63a5763d1a2b6c3"      # pigeons in flight against a blue sky
 CAT = "test/048c5a3cccc35143"        # a black cat sitting, yellow eyes
 CAR = "test/1cdb03c91439e267"        # a Polski Fiat 125p, the Zhiguli's cousin, side on
+CAR_STICKERS = [(0.443, 0.531, 0.476, 0.622),   # its rally number plate on the door, painted off
+                (0.530, 0.565, 0.510, 0.569), (0.571, 0.609, 0.519, 0.564)]
 SEED = (0.165, 0.27, 0.285, 0.62)    # one striped sunflower seed out of a heap
 
 PHOTOS = {
@@ -109,8 +112,9 @@ PHOTOS = {
                               grey=0.35, colours=20),
         "balodis_apdullis": dict(photo=FLOCK, box=(0.115, 0.445, 0.005, 0.245), fit=(0.98, 0.95), grey=0.35,
                                  colours=20, rotate=25),
-        "cepure": dict(photo="test/5e6d2e9cc6ecd1bd", box=(0.28, 1.0, 0.33, 0.80), place=(100, 24, 124, 46),
-                       fit=(1, 1), anchor="bottom", colours=12, drop_dark=38, tint=((122, 62, 40), 0.35)),
+        # a 1950s children's flap hat (Finnish museum photo), ear flaps hanging down beside the head
+        "cepure": dict(photo="validation/cc2fc2f77ec703e5", box=(0.12, 0.84, 0.04, 0.80), place=(95, 14, 123, 50),
+                       fit=(1, 1), anchor="bottom", colours=12, lift=1.4, grey=0.8, tint=((122, 62, 40), 0.45), contrast=1.4),
         "kaija1": dict(photo="test/aa085b73c1df05f1", box=(0.0, 0.76, 0.1, 0.82), flip=True, place=(0, 0, 104, 58),
                        fit=(0.98, 0.98), colours=14, lift=1.35, grey=0.3),
         "kaija2": dict(photo="test/4cf969b653a23e31", box=(0.22, 0.86, 0.1, 0.95), place=(0, 6, 104, 64),
@@ -125,9 +129,9 @@ PHOTOS = {
         "gailis": dict(photo="test/2530c0af68019228", box=(0.13, 1.0, 0.0, 1.0), place=(0, 0, 88, 60), fit=(1, 1),
                        anchor="bottom", keep_below=60, colours=16, contrast=1.3, colour=1.3),
         "zigulis": dict(photo=CAR, box=(0.085, 0.925, 0.36, 0.69), fit=(0.98, 0.94), anchor="bottom",
-                        pale_from="zigulis_netirs"),
+                        paint=CAR_STICKERS, pale_from="zigulis_netirs"),
         "zigulis_netirs": dict(photo=CAR, box=(0.085, 0.925, 0.36, 0.69), fit=(0.98, 0.94), anchor="bottom",
-                               pale_from="zigulis"),
+                               paint=CAR_STICKERS, pale_from="zigulis"),
         "seklina": dict(photo="test/49fc6bf532ed8086", box=SEED, fit=(0.8, 0.92), colours=10, lift=0.7, contrast=1.5),
         "davana": dict(photo="test/c30b97e7f2118e42", box=(0.6, 0.84, 0.18, 0.42), fit=(0.9, 0.9), colours=10, lift=1.25, grey=0.6),
         "spalva": dict(photo="test/5b327d5afeb001c3", box=(0.05, 0.8, 0.05, 0.9), fit=(0.98, 0.9), rotate=-52,
@@ -259,9 +263,25 @@ def cat_eyes(im, how):
     return Image.fromarray(arr.clip(0, 255).astype(np.uint8))
 
 
+def painted(im, boxes):
+    """Paint boxes (x0, x1, y0, y1 as fractions of the photo) over with the colour around them: the
+    median of a thin ring just outside each box, so a sticker on a car door becomes plain door."""
+    arr = np.array(im).astype(np.float32)
+    W, H = im.size
+    for x0, x1, y0, y1 in boxes:
+        a, b, c, d = int(x0 * W), int(x1 * W), int(y0 * H), int(y1 * H)
+        m = max(3, (b - a) // 12)
+        ring = np.concatenate([arr[c - m:c, a:b].reshape(-1, 3), arr[d:d + m, a:b].reshape(-1, 3),
+                               arr[c:d, a - m:a].reshape(-1, 3), arr[c:d, b:b + m].reshape(-1, 3)])
+        arr[c:d, a:b] = np.median(ring, axis=0)
+    return Image.fromarray(arr.clip(0, 255).astype(np.uint8))
+
+
 def cut_from(spec):
     """The photo's subject cut out, and the crop's top-left corner in photo pixels."""
     im = ps.photo(spec["photo"])
+    if spec.get("paint"):
+        im = painted(im, spec["paint"])
     x0, y0, _, _ = crop_rect(im, spec["box"])
     return ps.largest_part(ps.cutout(crop(im, spec["box"]))), (x0, y0), im.size
 
@@ -288,14 +308,23 @@ def pinned(cut, canvas, cell, point, at, scale, colours=24, flip=False, contrast
 
 
 def pale_extra(im, other, canvas, cell):
-    """The pale pixels (sparkles, a splat) drawn sprite `im` has where drawn sprite `other` has none."""
-    a = np.array(ps.pixelate(fitted(im, canvas), cell)).astype(np.int32)
-    b = np.array(ps.pixelate(fitted(other, canvas), cell)).astype(np.int32)
+    """The pale pixels (sparkles, a splat) drawn sprite `im` has where drawn sprite `other` has none,
+    found at full size and thickened a pixel so thin sparkle lines survive the move onto the grid."""
+    from PIL import ImageFilter
+    a = np.array(fitted(im, canvas)).astype(np.int32)
+    b = np.array(fitted(other, canvas)).astype(np.int32)
     lum = a[..., :3].mean(-1)
-    pale = (lum > 175) & (a[..., :3].max(-1) - a[..., :3].min(-1) < 70) & (a[..., 3] > 0)
+    pale = (lum > 175) & (a[..., :3].max(-1) - a[..., :3].min(-1) < 70) & (a[..., 3] > 100)
     changed = np.abs(a - b).sum(-1) > 90
-    out = np.where((pale & changed)[..., None], a, 0).astype(np.uint8)
-    return Image.fromarray(out)
+    keep = pale & changed
+    col = np.median(a[keep][:, :3], axis=0) if keep.any() else np.array([240, 235, 220])
+    out = np.zeros(a.shape, np.uint8)
+    out[keep] = a[keep]
+    mask = Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(3))
+    grow = (np.array(mask) > 0) & ~keep
+    out[grow, :3] = col
+    out[grow, 3] = 255
+    return ps.pixelate(Image.fromarray(out), cell)
 
 
 def photo_sprite(spec, canvas, cell, drawn, im):
