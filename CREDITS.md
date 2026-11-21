@@ -5,7 +5,8 @@ Each photo is listed there under the Creative Commons Attribution 2.0 licence (C
 https://creativecommons.org/licenses/by/2.0/). The photos were cut out, shrunk, recoloured and reduced to a small
 palette by `tools/photosprite.py`. Which sprite uses which photo is written in the script that makes it:
 
-- `tools/digitize_games.py`: the games' sprites; with `--scenery`, the drifting clouds (`makoni.png`) used in
+- `tools/digitize_games.py`: the games' sprites (in Jumta balodis the pigeon, its fur hat, the gulls, the cat, the
+  rooster, the Zhiguli, the seeds, the present and the feather); with `--scenery`, the drifting clouds (`makoni.png`) used in
   Tirgus cirtiens, Jumta balodis, Uz kortočkām, Goda sardze and Mikriņš.
 - `tools/digitize_scenery.py`: the living backdrops (Baravika's far pines and squirrel, Kanāla pīles' gulls).
 - `tools/digitize_forest.py`: Baravika's forest itself (pine and birch bark on the trunks, the moss and
@@ -22,10 +23,13 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
   window, and Rīta rosme's panel house (a Lasnamäe block rebuilt around the game's windows), courtyard and radio.
 - `tools/digitize_mikrins.py`: Mikriņš' street (the white minibus, the old sedans, the tram, the potholes,
   the "H" stop sign, the house fronts and the spires on the horizon).
+- `tools/digitize_rooftops.py`: Jumta balodis' scenery (tile roofs, brick chimneys, the grannies' plastered walls,
+  courtyards, the river under the bridge, the far skylines and the near cumulus puffs).
 - `games/tirgus-cirtiens/make_assets.py`: Tirgus cirtiens' goods.
 
 | Open Images id | Title | Author | Source |
 | --- | --- | --- | --- |
+| `017c776a67956dd9` | Disney's Paws | Ty Konzak | https://www.flickr.com/photos/aramek/8169361788 |
 | `01f110a4290f3df0` | Univerza v Ljubljani (University of Ljubljana) | Michael R Perry | https://farm1.staticflickr.com/7410/9491660013_422dfb054b_o.jpg |
 | `02e4ed82c924eb5f` | P1080974 | Sarah | https://www.flickr.com/photos/dm-set/3730083545 |
 | `03390446d74c6576` | Tram Büschingstraße | Robert Agthe | https://farm7.staticflickr.com/5282/5272313176_7fb310f6eb_o.jpg |
@@ -33,26 +37,34 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `04644a8486f5fa0c` | Above Ground Tree Roots | frankieleon | https://www.flickr.com/photos/armydre2008/3205168138 |
 | `048c5a3cccc35143` | Geri | Paul8032 | https://www.flickr.com/photos/7694225@N04/5388075019 |
 | `06b255fa64d55ab5` | Hamilton Avenue Recreation Ground, SUTTON, Surrey, Greater London (4) | Tony Monblat | https://farm6.staticflickr.com/5623/20792642581_62d97cd2ce_o.jpg |
+| `0858c2306f62cf06` | "Verde, amarelo, azul e branco… Forma o pavilhão do meu país…" | José Mauro O. Jr. | https://www.flickr.com/photos/zemaurojr/6998486581 |
 | `08b3c320192522bd` | grass2 | Thanasis Anastasiou | https://c6.staticflickr.com/4/3405/3440241803_006b1fb521_o.jpg |
 | `08d83762a3d0a5c2` | Things are starting to green up fast here in Texas. | Mike P. | https://www.flickr.com/photos/ncmichael2k3/16965546575 |
 | `0bf0f85a86ad212f` | Mój kot | Konrad Gruza | https://www.flickr.com/photos/customek/4218862964 |
 | `0f6884fe4916c322` | Colorful pillows | Dan Perry | https://www.flickr.com/photos/golf_pictures/3264183572 |
 | `10640e5a9704050e` | Dresden mit Frauenkirche | Dirk Vorderstraße | https://c7.staticflickr.com/8/7459/10566265365_752704c324_o.jpg |
+| `11d4d1f7f9d362d8` | Zaanse Schans Wooden Houses | Michela Simoncini | https://www.flickr.com/photos/comunicati/3501800033/ |
 | `13f0417ed3a015a6` | 294 of 366 | Phil Gradwell | https://www.flickr.com/photos/philgradwell/8106854318 |
+| `1417ea01d9e44bc2` | DSC00313 | Nicholas | https://www.flickr.com/photos/wzdd/3432490903 |
 | `150d97334649f96f` | Tampere raudteejaam | Lauri Oherd | https://www.flickr.com/photos/lauri_/8081950538 |
 | `159b0499772cbabf` | GET LAMP Packing August 2010 | Jason Scott | https://www.flickr.com/photos/textfiles/4861809893 |
 | `15af9b72490c2251` | Watermelon. | Henrique Yasuda | https://www.flickr.com/photos/henriquetyds/12854773935/ |
 | `183bbe471e68c820` | bear scratches in tree | Jimmie | https://www.flickr.com/photos/jimmiehomeschoolmom/4814516065 |
 | `1a2a2ac059b13bf9` | 2007-05-07 | Guillaume Baviere | https://www.flickr.com/photos/84554176@N00/509846933 |
 | `1aa8469f9d910ff0` | before and after | cara fealy choate | https://www.flickr.com/photos/carabou/146530613 |
+| `1cdb03c91439e267` | fiat 125 | Eduardo Díaz González | https://www.flickr.com/photos/xedox/5698241610 |
 | `1f9e442ffc11ccde` | Seagull | Tim McNamara | https://www.flickr.com/photos/33911344@N03/13946524642 |
+| `20ad238f3bf6a187` | Post Danmark | Tiberiu Ana | https://www.flickr.com/photos/txberiu/7875325192 |
 | `20d50fc921fe8829` | Olympus OM-30 (front) | Tim Williams | https://www.flickr.com/photos/timmythesuk/195779313 |
 | `2263d178d6c14c60` | Senda en Pinares de Duruelo | Amio Cajander | https://www.flickr.com/photos/10209472@N03/3295448563 |
 | `22cead7fcfc8b3f9` | Birch tree seems unhappy! Branches are dying | Michael Charron-Plante | https://www.flickr.com/photos/mvplante/5026933165 |
 | `251f404fa9b400f7` | Green Vinyl Overboot/Black Vinyl Overboot (GVO/BVO) | Program Executive Office Soldier | https://www.flickr.com/photos/peosoldier/4997098118 |
+| `2530c0af68019228` | Luckenbach Rooster | David | https://www.flickr.com/photos/davidw/3484865551 |
 | `2764aa3121d1ede9` | DDR-Musikkassetten | Andreas Petersell | https://www.flickr.com/photos/petersell/14100194486 |
 | `287909df1719f47e` | There was a random zucchini in the Litigation Support area... #7thfloorballin | amber {♚} | https://www.flickr.com/photos/atlantica/20523220695 |
 | `2a28a6dbfeeed164` | Squirrel turning | Richard North | https://www.flickr.com/photos/richardnorth/6884451876 |
+| `2b3146e7217400ab` | Du vieux avec du nouveaux avec du plastique (Une maison dans Bruxelles) | Stephane Mignon | https://www.flickr.com/photos/topsteph53/5776375506 |
+| `2e764b2b2a052ab6` | Portugal 2013 -  - 002 | Kyle Taylor | https://www.flickr.com/photos/kyletaylor/10887621106 |
 | `30272be4b215c07d` | hugo häring, siemensstadt housing, 1929 | seier+seier | https://www.flickr.com/photos/seier/2565057817 |
 | `312953fd455deea8` | Craigroyston High School, Muirhouse | Denna  Jones | https://www.flickr.com/photos/dennajones/4406607685 |
 | `34f2b37f1d5618e1` | tree | Sheila in Moonducks | https://www.flickr.com/photos/aspis7/5075169756 |
@@ -63,10 +75,13 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `3c9a8acb5a091cc1` | United habitation - Le Corbusier | Steve Tiesdell Legacy Collection | https://www.flickr.com/photos/steve_tiesdell_legacy/8775813773 |
 | `3cb2aced760142e7` | Carnations | Elizabeth McClay | https://www.flickr.com/photos/emcclay/4588289250 |
 | `40df031fa97a66f0` | Moose!  Wild Moose! | Bob Keefer | https://www.flickr.com/photos/rkeefer/166000590 |
+| `4728d08f71017579` | Hradcany Square | Robot B | https://www.flickr.com/photos/robotb/2563322888 |
 | `473015509db3da2c` | Tallinn | Petr Magera | https://c5.staticflickr.com/9/8511/8374161944_e5e82d3e30_o.jpg |
 | `49503fe11acb5f7a` | Potato Mickey | KateMonkey | https://www.flickr.com/photos/katemonkey/4639647687 |
+| `49fc6bf532ed8086` | Sunflower Seeds | oatsy40 | https://www.flickr.com/photos/oatsy40/8923459422 |
 | `4a7ce6fc500d9432` | Obelisk | Christine Wagner | https://www.flickr.com/photos/christine-wagner/15875108540 |
 | `4b2356a2d405e7d4` | St George the Martyr and the Shard | DncnH | https://farm5.staticflickr.com/7175/6410567465_af0a7861dc_o.jpg |
+| `4cf969b653a23e31` | Mouette de la rade d'Helsinki | Jean-Pierre Dalbéra | https://www.flickr.com/photos/dalbera/2753776865 |
 | `4d05c5eff296f5da` | Untitled | mi) | https://www.flickr.com/photos/46695600@N03/8110651680 |
 | `4d6d17f9ed60e02b` | Mount Vernon-Woodward Opera House (CORF) | Ohio Redevelopment Projects - ODSA | https://www.flickr.com/photos/63837784@N08/5955627670 |
 | `4d93eeb1403977d7` | 2 Seat Couch Furniture Public Domain Photo | Iwan Gabovitch | https://www.flickr.com/photos/qubodup/8756821513 |
@@ -75,8 +90,10 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `52abd853c176b087` | Modern designer lamp top shade | Wonderlane | https://www.flickr.com/photos/wonderlane/3133968823 |
 | `5807548c98054d4b` | 1206 Apperson Street | Taber Andrew Bain | https://c4.staticflickr.com/2/1411/774875515_1088302eab_o.jpg |
 | `58f451b8ee77b512` | Krakow Church and carriages | amanderson2 | https://farm3.staticflickr.com/2089/2133431250_5f26b2b2c4_o.jpg |
+| `5b327d5afeb001c3` | I am planning to have a Nature Table in my house for little nick knacks like these. When I go out for my walk or run now, I keep my eye open for treasures to bring home for our table. | feli* | https://www.flickr.com/photos/absolut_feli/10472737784 |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
 | `5dd6d76d3a402eef` | 1957 olds 88 rear | jim simonson | https://c8.staticflickr.com/1/14/16974233_7e7670eccf_o.jpg |
+| `5e6d2e9cc6ecd1bd` | Real Fur Hats @ Ismailovo Park | reibai | https://www.flickr.com/photos/reibai/4689248705 |
 | `652ae6572f100bea` | Red Balloons | Kendall | https://www.flickr.com/photos/kendallsentertaininglife/3551551191 |
 | `66971d46b0209da9` | Yellow & Green Retractable Awning | European Rolling Shutters | https://www.flickr.com/photos/ersshading/16992654531 |
 | `66f893feb1a13409` | Snow reptile | islandjoe | https://www.flickr.com/photos/islandjoe/3226240019 |
@@ -96,11 +113,16 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `9afab31afacbba12` | wardrobe revamp | Sean MacEntee | https://www.flickr.com/photos/smemon/4951453299 |
 | `a3623d61abcc8fb9` | Eiszapfen | Michael Lehmann | https://www.flickr.com/photos/phoenstudio/8559899990 |
 | `a70fbefc3c442f3e` | Tram, Victoria Parade | pru_mitchell | https://www.flickr.com/photos/pru/8046846288/ |
+| `a73e6849ec90582a` | School chimney pots | raider of gin | https://www.flickr.com/photos/fairerdingo/416449460 |
 | `a79445d4edb4125d` | Minnemynt fra Kroningen 1906 - 2 kroner (Advers) | Municipal Archives of Trondheim | https://www.flickr.com/photos/trondheim_byarkiv/9208397006 |
+| `aa085b73c1df05f1` | Shattuck_32203, Silver Gull, Broulee, NSW | Steve Shattuck | https://www.flickr.com/photos/steve_shattuck/3817538270 |
+| `aac82b823eb7d098` | South Molton | Gavin Mackintosh | https://www.flickr.com/photos/gavinmackintosh/8286816927 |
 | `acbef071c62c9698` | mushroom | garycycles | https://www.flickr.com/photos/garycycles3/4985425227 |
 | `aef1a42597adc655` | 2012-09-20 14-16-35 - 0001_resize | Peter Long | https://www.flickr.com/photos/peterlong/8007531835 |
+| `b63a5763d1a2b6c3` | Loose formation fly-by | mill56 | https://www.flickr.com/photos/dmrcollection/3240058230/ |
 | `b95c3949ca123a55` | P1000291.JPG | Shinichi Haramizu | https://farm6.staticflickr.com/4136/4935174320_9ba3e23e42_o.jpg |
 | `bd8d71023f70c98e` | houses | Erich Ferdinand | https://www.flickr.com/photos/erix/12171124 |
+| `c30b97e7f2118e42` | IMG_6933 | Timothy Vollmer | https://www.flickr.com/photos/sixteenmilesofstring/16743941523 |
 | `c4e179c1a2aa1672` | Ask the Seller to Pay Closing Costs and Other Fees (236/365) | trenttsd | https://farm3.staticflickr.com/8421/7623990924_cf5e88c169_o.jpg |
 | `c6c113bc99582bfe` | E:s vagn | Frugan | https://www.flickr.com/photos/frugan/3144575556 |
 | `c7d1b8d77ca90b86` | Fruits de Saison 2 | B. Carlson | https://www.flickr.com/photos/bcinfrance/403675289 |
