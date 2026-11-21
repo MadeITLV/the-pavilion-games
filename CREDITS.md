@@ -16,19 +16,27 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 - `tools/digitize_sardze.py`: Goda sardze's square (lindens, stone monument, granite steps, carnations, cobbles)
   and the child's balloon and the tourist's camera.
 - `tools/digitize_lastekas.py`: Lāstekas' facade (a palace front under a grey sky), icicles, snow heap and knitted hats.
+- `tools/digitize_homes.py`: Dīvāns' sofa, cushion, cat, boxes, pram, bicycle, lamp shade, door and landing
+  window, and Rīta rosme's panel house (a Lasnamäe block rebuilt around the game's windows), courtyard and radio.
 - `games/tirgus-cirtiens/make_assets.py`: Tirgus cirtiens' goods.
 
 | Open Images id | Title | Author | Source |
 | --- | --- | --- | --- |
 | `02e4ed82c924eb5f` | P1080974 | Sarah | https://www.flickr.com/photos/dm-set/3730083545 |
 | `04644a8486f5fa0c` | Above Ground Tree Roots | frankieleon | https://www.flickr.com/photos/armydre2008/3205168138 |
+| `048c5a3cccc35143` | Geri | Paul8032 | https://www.flickr.com/photos/7694225@N04/5388075019 |
 | `06b255fa64d55ab5` | Hamilton Avenue Recreation Ground, SUTTON, Surrey, Greater London (4) | Tony Monblat | https://farm6.staticflickr.com/5623/20792642581_62d97cd2ce_o.jpg |
 | `08b3c320192522bd` | grass2 | Thanasis Anastasiou | https://c6.staticflickr.com/4/3405/3440241803_006b1fb521_o.jpg |
 | `08d83762a3d0a5c2` | Things are starting to green up fast here in Texas. | Mike P. | https://www.flickr.com/photos/ncmichael2k3/16965546575 |
+| `0bf0f85a86ad212f` | Mój kot | Konrad Gruza | https://www.flickr.com/photos/customek/4218862964 |
+| `0f6884fe4916c322` | Colorful pillows | Dan Perry | https://www.flickr.com/photos/golf_pictures/3264183572 |
 | `10640e5a9704050e` | Dresden mit Frauenkirche | Dirk Vorderstraße | https://c7.staticflickr.com/8/7459/10566265365_752704c324_o.jpg |
+| `13f0417ed3a015a6` | 294 of 366 | Phil Gradwell | https://www.flickr.com/photos/philgradwell/8106854318 |
+| `159b0499772cbabf` | GET LAMP Packing August 2010 | Jason Scott | https://www.flickr.com/photos/textfiles/4861809893 |
 | `15af9b72490c2251` | Watermelon. | Henrique Yasuda | https://www.flickr.com/photos/henriquetyds/12854773935/ |
 | `183bbe471e68c820` | bear scratches in tree | Jimmie | https://www.flickr.com/photos/jimmiehomeschoolmom/4814516065 |
 | `1a2a2ac059b13bf9` | 2007-05-07 | Guillaume Baviere | https://www.flickr.com/photos/84554176@N00/509846933 |
+| `1aa8469f9d910ff0` | before and after | cara fealy choate | https://www.flickr.com/photos/carabou/146530613 |
 | `1f9e442ffc11ccde` | Seagull | Tim McNamara | https://www.flickr.com/photos/33911344@N03/13946524642 |
 | `20d50fc921fe8829` | Olympus OM-30 (front) | Tim Williams | https://www.flickr.com/photos/timmythesuk/195779313 |
 | `2263d178d6c14c60` | Senda en Pinares de Duruelo | Amio Cajander | https://www.flickr.com/photos/10209472@N03/3295448563 |
@@ -38,13 +46,16 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `287909df1719f47e` | There was a random zucchini in the Litigation Support area... #7thfloorballin | amber {♚} | https://www.flickr.com/photos/atlantica/20523220695 |
 | `2a28a6dbfeeed164` | Squirrel turning | Richard North | https://www.flickr.com/photos/richardnorth/6884451876 |
 | `34f2b37f1d5618e1` | tree | Sheila in Moonducks | https://www.flickr.com/photos/aspis7/5075169756 |
+| `39053402594ca414` | apt #3 | brian kelly | https://www.flickr.com/photos/y2bk/494441340 |
 | `3a959dcaa12481df` | Pacific_cod_-_cropped | GrrlScientist | https://www.flickr.com/photos/30540563@N08/12835232793/ |
 | `3cb2aced760142e7` | Carnations | Elizabeth McClay | https://www.flickr.com/photos/emcclay/4588289250 |
 | `473015509db3da2c` | Tallinn | Petr Magera | https://c5.staticflickr.com/9/8511/8374161944_e5e82d3e30_o.jpg |
 | `49503fe11acb5f7a` | Potato Mickey | KateMonkey | https://www.flickr.com/photos/katemonkey/4639647687 |
 | `4a7ce6fc500d9432` | Obelisk | Christine Wagner | https://www.flickr.com/photos/christine-wagner/15875108540 |
+| `4d93eeb1403977d7` | 2 Seat Couch Furniture Public Domain Photo | Iwan Gabovitch | https://www.flickr.com/photos/qubodup/8756821513 |
 | `4ebfa52f6d06a18c` | Leifheit's Soehnle Silvia kitchen scale | Leifheit International USA | https://www.flickr.com/photos/mediacenterleifheitusa/6880646611 |
 | `50cc2a357615670e` | Grund | Boyko Blagoev | https://c7.staticflickr.com/4/3869/14881461343_8fe76faf85_o.jpg |
+| `52abd853c176b087` | Modern designer lamp top shade | Wonderlane | https://www.flickr.com/photos/wonderlane/3133968823 |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
 | `652ae6572f100bea` | Red Balloons | Kendall | https://www.flickr.com/photos/kendallsentertaininglife/3551551191 |
 | `66971d46b0209da9` | Yellow & Green Retractable Awning | European Rolling Shutters | https://www.flickr.com/photos/ersshading/16992654531 |
@@ -55,6 +66,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `7961ba41eee9eedd` | Athyrium filix-femina var. cyclosorum (lady fern) | oliveoligarchy | https://www.flickr.com/photos/oliveoligarchy/8033809525 |
 | `8ab1fd8fa38b5ade` | Glacier National Park | Kevin McCarthy | https://www.flickr.com/photos/kevin1024/4883997617 |
 | `910757a9e87e9bc9` | IMGP2169 | Mike Levad | https://www.flickr.com/photos/47995839@N00/3886815995 |
+| `93fedc2a5e469045` | 2008 Lasnamäe | Tiia Monto | https://www.flickr.com/photos/kulmalukko/5438946499 |
 | `9679db4e52bc6bd2` | Seaweed Texture | L.C. Nøttaasen | https://www.flickr.com/photos/magnera/3407048154 |
 | `991af141ad5e7af3` | Odessa Beanie complete | Glen MacLarty | https://www.flickr.com/photos/glenmaclarty/424667956 |
 | `9afab31afacbba12` | wardrobe revamp | Sean MacEntee | https://www.flickr.com/photos/smemon/4951453299 |
@@ -63,7 +75,9 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `acbef071c62c9698` | mushroom | garycycles | https://www.flickr.com/photos/garycycles3/4985425227 |
 | `aef1a42597adc655` | 2012-09-20 14-16-35 - 0001_resize | Peter Long | https://www.flickr.com/photos/peterlong/8007531835 |
 | `b95c3949ca123a55` | P1000291.JPG | Shinichi Haramizu | https://farm6.staticflickr.com/4136/4935174320_9ba3e23e42_o.jpg |
+| `c6c113bc99582bfe` | E:s vagn | Frugan | https://www.flickr.com/photos/frugan/3144575556 |
 | `c7d1b8d77ca90b86` | Fruits de Saison 2 | B. Carlson | https://www.flickr.com/photos/bcinfrance/403675289 |
+| `cb6e95de20400b16` | Sony ICF-18 | James Case | https://www.flickr.com/photos/capcase/9471329199 |
 | `cc2cd347c10183c5` | Seagulls | Just some dust | https://www.flickr.com/photos/craigallen/11759147595 |
 | `ccc24c5734983c88` | Pink Granite | S. Rae | https://www.flickr.com/photos/35142635@N05/5474453747 |
 | `cccb74cb779e583d` | The Wall | Tripp | https://c6.staticflickr.com/2/1332/1029750589_6ffd8fdc5b_o.jpg |

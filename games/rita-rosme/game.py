@@ -202,17 +202,10 @@ class RitaRosme(Game):
     def _yard(self, g):
         lo, pal, r = g.lo, g.pal, self.round
         lo.fill(pal.lite(pal.tram, 0.6))                                   # early sky
-        pygame.draw.rect(lo, pal.dark(pal.concrete, 0.08), (0, 26, W, 112))   # the panel house
-        for x in range(0, W, 38):
-            pygame.draw.rect(lo, pal.dark(pal.concrete, 0.22), (x, 26, 1, 112))
-        for y in (26, 64, 102):
-            pygame.draw.rect(lo, pal.dark(pal.concrete, 0.22), (0, y, W, 1))
         lively = r.yard
-        for n, (x, y, k) in enumerate(self.heads):
+        for n, (x, y, k) in enumerate(self.heads):                         # behind the windows' open glass
             up = lively > 0.15 + (k / 7.0) * 0.7                           # this neighbour has joined in
-            pygame.draw.rect(lo, pal.balsam, (x - 1, y - 1, 24, 22))
             pygame.draw.rect(lo, pal.amber if up or k == 0 else pal.daugava, (x, y, 22, 20))
-            pygame.draw.rect(lo, pal.plaster, (x + 10, y, 1, 20))
             if up:
                 still = r.phase == "FREEZE"                                # they freeze too when the radio crackles
                 bob = 0 if still else int(math.sin(self.clock * 9 + n) * 2)
@@ -222,24 +215,19 @@ class RitaRosme(Game):
                 arm = y + 3 + bob if (n % 2 if still else int(self.clock * 4 + n) % 2) else y + 12 + bob
                 pygame.draw.rect(lo, shirt, (x + 3, arm, 2, 8))
                 pygame.draw.rect(lo, shirt, (x + 14, arm, 2, 8))
+        lo.blit(self.ctx.image("fasade.png"), (0, 26))                    # the photographed panel house
         # the radio on its sill, bottom left window
         rx, ry = 20, 112
-        pygame.draw.rect(lo, pal.balsam, (rx - 3, ry - 2, 44, 28))
-        pygame.draw.rect(lo, pal.dark(pal.daugava, 0.3), (rx - 2, ry - 1, 42, 26))
         pygame.draw.rect(lo, pal.plaster, (rx - 6, ry + 25, 50, 3))
         beat = int(self.clock * 4) % 2 if r.phase != "FREEZE" else 0     # the radio stops bouncing when it crackles
         if r.phase == "FREEZE":
             rx += (1, -1, 0, 1, 0)[int(self.clock * 30) % 5]                # and rattles with static
-        pygame.draw.rect(lo, pal.dark(pal.brick, 0.25), (rx + 6, ry + 11 - beat, 26, 14 + beat))
-        pygame.draw.rect(lo, pal.plaster, (rx + 8, ry + 14 - beat, 10, 8))
-        for i in range(3):
-            pygame.draw.rect(lo, pal.balsam, (rx + 9, ry + 15 - beat + i * 2, 8, 1))
-        pygame.draw.circle(lo, pal.amber, (rx + 25, ry + 18 - beat), 3)
-        pygame.draw.line(lo, pal.concrete, (rx + 30, ry + 11 - beat), (rx + 38, ry + 1), 1)
-        if r.phase == "FREEZE":                                            # static: speckles and zigzags
-            k = int(self.clock * 20)
+        g.sprite(self.ctx.image("radio.png"), rx + 19, ry + 25.5 - beat, h=16, anchor="midbottom")
+        if r.phase == "FREEZE":                                            # static: speckles on the speaker, zigzags
+            k, s = int(self.clock * 20), g.scale
             for i in range(6):
-                lo.set_at((rx + 9 + (k * 7 + i * 3) % 9, ry + 15 + (k * 3 + i * 5) % 7), pal.plaster)
+                px, py = rx + 9 + (k * 7 + i * 3) % 9, ry + 15 + (k * 3 + i * 5) % 7
+                g.hd.fill(pal.plaster, (px * s, py * s, s, s))
             for i in range(2):
                 f = (self.clock * 2.5 + i * 0.5) % 1.0
                 zx, zy = rx + 40 + f * 18, ry + 2 - f * 10
@@ -250,10 +238,7 @@ class RitaRosme(Game):
                 nx, ny = rx + 40 + f * 22, ry + 4 - f * 18 + math.sin(f * 9) * 3
                 pygame.draw.rect(lo, pal.balsam, (nx, ny, 3, 2))
                 pygame.draw.rect(lo, pal.balsam, (nx + 2, ny - 5, 1, 6))
-        pygame.draw.rect(lo, pal.dark(pal.verdigris, 0.25), (0, 138, W, H - 138))   # the courtyard
-        pygame.draw.rect(lo, pal.dark(pal.concrete, 0.1), (0, FLOOR - 6, W, 14))    # asphalt strip
-        for x in range(6, W, 30):
-            pygame.draw.rect(lo, pal.verdigris, (x, 142 + (x * 7) % 9, 5, 1))
+        lo.blit(self.ctx.image("pagalms.png"), (0, 138))                  # the courtyard: grass, the paved strip
 
     def _board(self, g):
         """The notice board on the right: a small figure doing the exercise."""
