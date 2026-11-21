@@ -126,6 +126,7 @@ class Balodis:
     crash_by: str = ""
     cheer_cd: float = 4.0         # seconds until the crowd can earn the next gift
     cheers: int = 0
+    roomy: float = 0.0          # extra pixels of gap in every gate: the adapter sets it from the dial
 
     gates: list = field(default_factory=list)
     seed_items: list = field(default_factory=list)
@@ -212,7 +213,7 @@ class Balodis:
     # ---- level generation -------------------------------------------------
     def _gap(self) -> float:
         k = min(1.0, self.metres / 500.0)
-        return GATE_GAP_START + (GATE_GAP_MIN - GATE_GAP_START) * k
+        return GATE_GAP_START + (GATE_GAP_MIN - GATE_GAP_START) * k + self.roomy
 
     def _fill(self):
         """Spawn everything up to one screen ahead of the right edge."""

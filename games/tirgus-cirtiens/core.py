@@ -123,6 +123,7 @@ class Rules:
     def __init__(self, t, rng=None, record=None, tuning=None, players=1):
         """t(key, **fields) returns a string from the text table."""
         self.t = t
+        self.pace = 1.0                 # gap between throws, times this: the adapter sets it from the dial
         self.players = players          # 2: four hands at one counter, and the tante throws faster
         self.rng = rng or random.Random(0)
         self.record = record
@@ -260,6 +261,7 @@ class Rules:
         self.next_spawn = (lo + (hi - lo) * d) * self.rng.uniform(0.85, 1.15)
         if self.players == 2:
             self.next_spawn *= self.k["two_gap"]
+        self.next_spawn *= self.pace
         if self.sale:
             self.next_spawn = self.k["sale_gap"] * self.rng.uniform(0.85, 1.15)
 
