@@ -70,7 +70,7 @@ class Crowd:
         self.count = 0
         self.cheer = 0.0           # 0..1: share of the crowd with both hands up, eased
         self.energy = 0.0          # 0..1: how lively the crowd is
-        self.cheered = False       # True on the tick the crowd starts cheering
+        self.cheered = False       # True on the tick the crowd starts cheering (about half of them, hands up)
         self.jumps = 0             # bystander jumps this tick
         self._by_id = {}
         self._last_t = None
@@ -106,7 +106,7 @@ class Crowd:
         self.cheer = sum(p.cheer for p in self.people) / n if n else 0.0
         self.energy = sum(p.energy for p in self.people) / n if n else 0.0
         was = self._cheering
-        self._cheering = self.cheer >= 0.5 if not was else self.cheer >= 0.3
+        self._cheering = self.cheer >= (0.25 if was else 0.4)
         self.cheered = self._cheering and not was
 
     def clear(self):

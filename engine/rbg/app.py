@@ -556,6 +556,7 @@ class App:
             self.fail(f"{type(e).__name__}: {e}")
             return
         self.fx = ctx.fx
+        self.held_frames = []
         self.go("play")
         self.sound.music(spec.music, spec.id)
 
@@ -616,9 +617,12 @@ class App:
         try:
             if not paused:
                 self.round_t += dt
-                self.inp.tick(dt, self.frames)
                 fx.update(dt)
-                if not fx.frozen:            # hit-stop: the game holds still for a beat
+                if fx.frozen:                # hit-stop: the game holds still for a beat,
+                    self.held_frames += self.frames      # and no move made meanwhile is lost
+                else:
+                    self.inp.tick(dt, self.held_frames + self.frames)
+                    self.held_frames = []
                     res = self.game.update(dt, self.inp)
             self.game.draw(g)
             fx.draw(g)
