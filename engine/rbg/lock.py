@@ -16,6 +16,40 @@ RELEASE = 10.0          # seconds away before the slot is freed
 TOL = dict(height=0.035, shoulder_w=0.035, torso=0.035, leg=0.04, arm=0.035)
 
 
+# A webcam has no depth: the camera source takes every torso to be half a metre long
+# and scales the body to fit, so a child measures as tall as an adult. A head barely
+# grows after the age of five, so the width of the head against the body gives the
+# real size back: ear to ear is about 14.5 cm on anyone.
+HEAD_M = 0.145
+EYES_M = 0.062
+
+
+def true_height(bodies, height):
+    """The real standing height in metres. bodies: the frames gathered while joining;
+    height: what they measured. Bodies with depth are already true to size."""
+    if not bodies:
+        return height
+    b0 = bodies[0]
+    z = b0.hip[2]
+    if any(abs(p[2] - z) >= 1e-3 for p in b0.joints.values()):
+        return height
+    wide = []
+    for b in bodies:
+        j = b.joints
+        if "l_ear" in j and "r_ear" in j:
+            wide.append(abs(j["l_ear"][0] - j["r_ear"][0]) / HEAD_M)
+        elif "l_eye" in j and "r_eye" in j:
+            wide.append(abs(j["l_eye"][0] - j["r_eye"][0]) / EYES_M)
+    if len(wide) < 3:
+        return height
+    # a head turned aside looks narrower, never wider: trust the wide readings
+    wide.sort()
+    k = wide[min(len(wide) - 1, int(len(wide) * 0.8))]
+    if k <= 0:
+        return height
+    return height * max(0.5, min(1.15, 1.0 / k))
+
+
 # Mid-game a body is squatting, reaching or pointing at the camera, so only the
 # parts that keep their length in any pose are compared when finding it again.
 POSE_FREE = ("shoulder_w", "torso", "leg")
@@ -58,6 +92,7 @@ class PlayerLock:
         self.track_id = None
         self.base = None
         self.measures = None
+        self.height = None          # real standing height, metres (see true_height)
         self.color = None
         self.progress = 0.0
         self._acc = []
@@ -160,6 +195,7 @@ class PlayerLock:
             shoulder_w=m["shoulder_w"], arm=m["arm"],
             spot_x=sum(h[0] for h in hips) / n, spot_z=sum(h[2] for h in hips) / n)
         last = self._acc[-1]
+        self.height = true_height(self._acc, m["height"])
         self.color = last.color
         self._last_pos = last.hip
         self._last_body = last

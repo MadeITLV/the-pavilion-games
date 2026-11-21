@@ -148,8 +148,31 @@ class PlayerFrame:
         return (self.hip[0] - self.base.spot_x) / self.base.height
 
     @property
+    def flat(self):
+        """True when the body has no depth of its own (a webcam): every joint sits
+        at the same distance, so nothing can be read from z."""
+        z = self.hip[2]
+        return all(abs(p[2] - z) < 1e-3 for p in self.body.joints.values())
+
+    @property
+    def distance(self):
+        """Distance from the camera, metres. A webcam guesses it from how long the
+        torso looks, so a player who bends forward seems to step back, and the
+        whole body is scaled up with the mistake. The shoulders give that away:
+        they cannot be wider than when the player joined."""
+        z = self.hip[2]
+        if self.flat and self.base.shoulder_w > 0:
+            j = self.body.joints
+            wide = math.hypot(j["l_shoulder"][0] - j["r_shoulder"][0],
+                              j["l_shoulder"][1] - j["r_shoulder"][1]) / self.base.shoulder_w
+            if wide > 1.0:
+                z /= min(wide, 2.0)
+        return z
+
+    @property
     def offset_z(self):
-        return (self.hip[2] - self.base.spot_z) / self.base.height
+        """Toward or away from the camera against the standing spot, in body heights."""
+        return (self.distance - self.base.spot_z) / self.base.height
 
     @property
     def lean_deg(self):

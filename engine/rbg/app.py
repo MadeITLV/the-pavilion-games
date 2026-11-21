@@ -513,7 +513,7 @@ class App:
             self.player2 = Player(row["name"], 1, None, False, row["id"])
         else:
             self.player2 = Player(T["guest"], 1, None, True, None)
-        self.player2.height = m["height"]
+        self.player2.height = self.lock2.height
         self.sound.play("coin")
         self.ufx.ring(LO_W * 0.75, 80, 6, 50, self.player_color(1), 0.5, 2)
         if self.direct and self.state == "wait" and self.player is not None:
@@ -1061,7 +1061,7 @@ class App:
         players = [self.player] + ([self.player2] if mode == "2p" else [])
         for p, lock in zip(players, self.locks):
             p.best = self.store.personal_best(p.profile_id, spec.id, spec.rules, mode)
-            p.height = lock.measures["height"] if lock.measures else None
+            p.height = lock.height
             p.flow = Flow(start_level(self.store.skill(p.profile_id, spec.id, spec.rules), p.height))
         # one player: their own dial. Two: a shared one that starts with the gentler of the two
         flow = players[0].flow if mode == "1p" else Flow(min(p.flow.level for p in players))
