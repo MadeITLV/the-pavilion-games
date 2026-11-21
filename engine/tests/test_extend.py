@@ -38,7 +38,8 @@ def test_new_moves():
         assert r.inp.level("ENERGY") > 0.2
         r.p.key(pygame.K_t, False); r.step(1.2)
         assert r.inp.level("RUN") == 0.0
-        assert quiet(r, "RUN") == [], r.log
+        # a kick is read from the knee, so the first step of a run may pass for one; no more than that
+        assert quiet(r, "RUN", "KICK") == [] and len(r.fired("KICK")) <= 1, r.log
         r.log.clear(); r.downs.clear()
 
         # one kick or one jump is not a run
@@ -56,8 +57,9 @@ def test_new_moves():
         assert r.inp.level("ONE_LEG") > 0.9 and r.inp.value("ONE_LEG") == -1.0
         assert r.inp.held("ONE_LEG") > 0.5
         r.p.key(pygame.K_z, False); r.step(1.0)
-        assert r.inp.level("ONE_LEG") < 0.1 and not r.log, r.log
-        r.downs.clear()
+        # the knee came up sharply: with no foot to look at, that is a (weak) kick too
+        assert r.inp.level("ONE_LEG") < 0.1 and quiet(r, "KICK") == [], r.log
+        r.log.clear(); r.downs.clear()
 
         for k, side, val in ((pygame.K_h, "right", 1.0), (pygame.K_y, "left", -1.0)):
             r.p.key(k, True); r.step(0.6)
@@ -709,7 +711,7 @@ def test_noisy_source_spoils_frames_the_same_way_every_time():
         assert False
     except ValueError:
         pass
-    assert set(PROFILES) == {"good", "normal", "bad", "webcam"}
+    assert set(PROFILES) == {"good", "normal", "bad", "webcam", "room"}
 
 
 def test_moves_hold_up_against_a_rough_camera():
@@ -739,6 +741,29 @@ def test_lunge_and_kick_work_with_no_depth():
     for m, r in res["rows"].items():
         assert r["want"] >= 40 and r["missed"] <= 0.12 and r["extra"] <= 2.5, (m, r)
         assert r["idle"] <= 0.5 and r["fidget"] <= 1.5, (m, r)
+
+
+def test_no_move_needs_the_feet():
+    """A small room: the picture ends at the knees. The `room` picture is a webcam with no ankles."""
+    sys.path.insert(0, os.path.join(ENGINE, "tools"))
+    import movecheck as mc
+    res = mc.check(["jump", "squat", "kick", "run", "one_leg", "hands_low", "stand"], ["room"], 4, 1)["room"]
+    assert res["lost"] == 0                     # the player joined and was never dropped
+    for m, r in res["rows"].items():
+        assert r["want"] >= 12 and r["missed"] <= 0.12 and r["extra"] <= 3.0, (m, r)
+        assert r["idle"] <= 0.5, (m, r)
+
+
+def test_running_and_standing_up_are_not_jumps():
+    r = Rig(1.0); r.join(); r.step(1.0); r.log.clear()
+    r.p.key(pygame.K_t, True); r.step(3.0); r.p.key(pygame.K_t, False); r.step(1.0)
+    assert r.fired("RUN") and not r.fired("JUMP"), r.log
+    r.log.clear()
+    for _ in range(3):                          # squat and stand up again
+        r.p.key(pygame.K_DOWN, True); r.step(0.8); r.p.key(pygame.K_DOWN, False); r.step(0.8)
+    assert not r.fired("JUMP"), r.log
+    r.tap(pygame.K_SPACE); r.step(1.0)
+    assert len(r.fired("JUMP")) == 1, r.log
 
 
 def test_a_misplaced_wrist_is_not_a_swing_and_a_hidden_hand_keeps_the_player():

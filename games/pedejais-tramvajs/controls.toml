@@ -2,8 +2,7 @@
 # Numbers are starting values, to be tuned on the real camera.
 
 [actions.LEC]
-move = "jump"
-min_rise = 0.10
+move = "jump"        # caught at take-off, from the hips' speed (engine default, tuned on a recording)
 
 [actions.TUPIES]
 move = "squat"

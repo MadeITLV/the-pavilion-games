@@ -44,24 +44,49 @@ class Squat(Move):
 
 
 class Jump(Move):
+    """A jump, caught at take-off: the hips going up fast, a little above where
+    they stand. Speed tells a jump from the bob of running on the spot (which
+    lifts the hips as high as a small hop, but slowly) and fires two or three
+    camera frames sooner than waiting for height. Standing up fast out of a squat
+    is not a jump unless it really leaves the ground. Feet are never looked at:
+    the knees must come up with the hips."""
     default_on = 0.3
-    params = {"min_rise": 0.10, "need_feet": True}
+    params = {"min_rise": 0.0,      # hips this far above standing, leg lengths
+              "min_speed": 1.15,    # going up this fast, leg lengths a second
+              "from_squat": 0.15,   # rising out of a squat: must clear this much instead
+              "need_feet": True}    # kept by name: the knees must rise too
 
     def reset(self):
         self.air = False
-        self.prev = None
+        self.hist = []              # (time, rise) for the last 0.6 s
+        self.t = 0.0
+        self.rest = 0.0
 
     def update(self, f, dt):
         rise = -f.hip_drop
-        vy = 0.0 if self.prev is None or dt <= 0 else (rise - self.prev) / dt
-        self.prev = rise
-        feet = min(f.j("l_ankle")[1], f.j("r_ankle")[1]) - f.base.ankle_y
-        feet_ok = (not self.p["need_feet"]) or feet > 0.03 * f.base.leg
+        self.t += dt
+        self.rest = max(0.0, self.rest - dt)
+        if dt <= 0 or dt > 0.15:        # the player was out of sight: where they reappear is not a leap
+            self.hist = []
+            self.rest = max(self.rest, 0.3)
+        h = self.hist
+        h.append((self.t, rise))
+        while h and self.t - h[0][0] > 0.6:
+            h.pop(0)
+        # speed over two camera frames: one wobbling frame is not a take-off
+        vy = 0.0
+        if len(h) >= 3 and self.t - h[-3][0] > 0:
+            vy = (rise - h[-3][1]) / (self.t - h[-3][0])
+        low = min(r for _, r in h)
+        need = self.p["from_squat"] if low < -0.25 else self.p["min_rise"]
+        knees = min(f.knee_lift("left"), f.knee_lift("right"))
+        knees_ok = (not self.p["need_feet"]) or knees > rise * 0.3 - 0.03
         ev = []
-        if not self.air and rise > self.p["min_rise"] and feet_ok:
+        if (not self.air and self.rest <= 0 and rise > need and vy > self.p["min_speed"] and knees_ok):
             self.air = True
+            self.rest = 0.3
             ev.append(_fire(max(0.3, vy / 2.5)))
-        elif self.air and rise < self.p["min_rise"] * 0.4:
+        elif self.air and rise < max(0.02, self.p["min_rise"] * 0.4) and self.rest <= 0:
             self.air = False
         lv = clamp(rise / 0.35)
         return lv, lv, ev
@@ -226,7 +251,10 @@ def _flat(f):
 
 
 class Kick(Move):
-    """A quick foot off the floor while the other one stands. With no depth (a
+    """A kick, read from the knee: it comes up or forward fast while the other
+    knee stays down. The foot itself is never looked at (it is often out of the
+    picture), so a sharp knee lift is a kick too. Speeds and heights are given
+    for the foot, as before; a knee travels about half as far. With no depth (a
     webcam) a kick straight at the camera shows only its rise, so less speed is
     asked for."""
     default_on = 0.5
@@ -236,13 +264,17 @@ class Kick(Move):
         self.prev = {}
         self.pv = {}
         self.rest = {"left": 0.0, "right": 0.0}
+        self.down = {"left": 9.0, "right": 9.0}     # seconds since that knee was last up
 
     def update(self, f, dt):
         ev = []
         hip = f.hip
-        ms = self.p["min_speed"] * (self.p["flat_speed"] if _flat(f) else 1.0)
+        ms = 0.5 * self.p["min_speed"] * (self.p["flat_speed"] if _flat(f) else 1.0)
+        ml = 0.5 * self.p["min_lift"]
+        for side in SIDES:
+            self.down[side] = 0.0 if f.knee_lift(side) >= ml else self.down[side] + max(0.0, dt)
         for side, s in SIDES.items():
-            a = f.j(s + "_ankle")
+            a = f.j(s + "_knee")
             rel = (a[0] - hip[0], a[1] - hip[1], a[2] - hip[2])
             p = self.prev.get(side)
             self.prev[side] = rel
@@ -253,13 +285,12 @@ class Kick(Move):
             pv = self.pv.get(side, (0.0, 0.0, 0.0))
             self.pv[side] = v
             speed = math.sqrt(sum(x * x for x in v))
-            # the frame before was already going the same way: not one misplaced ankle
+            # the frame before was already going the same way: not one misplaced knee
             going = sum(x * y for x, y in zip(v, pv)) > 0 and math.sqrt(sum(x * x for x in pv)) > ms * 0.3
-            lift = (a[1] - f.base.ankle_y) / f.base.leg
-            other = f.j(("r" if s == "l" else "l") + "_ankle")
-            planted = (other[1] - f.base.ankle_y) / f.base.leg < self.p["min_lift"]
-            if (self.rest[side] <= 0 and speed > ms and going
-                    and lift > self.p["min_lift"] and planted):
+            lift = f.knee_lift(side)
+            # the other knee is down and has been for a while: a running step is not a kick
+            planted = self.down["right" if side == "left" else "left"] > 0.45
+            if self.rest[side] <= 0 and speed > ms and going and lift > ml and planted:
                 self.rest[side] = 0.4
                 ev.append(_fire(speed / (ms * 2), side))
         return 0.0, 0.0, ev
@@ -451,8 +482,11 @@ class HandsUp(Move):
 
 
 class HandsLow(Move):
+    """Both hands down at the knees or lower (the knees are the lowest thing the
+    camera is sure to see). Heights are leg lengths above the floor: the knees are
+    at about 0.5, hands hanging by a standing body at about 0.85."""
     default_on = 0.6
-    params = {"low": 0.30, "high": 0.60}
+    params = {"low": 0.50, "high": 0.78}
 
     def update(self, f, dt):
         hi = max(f.j("l_wrist")[1], f.j("r_wrist")[1])
@@ -462,33 +496,58 @@ class HandsLow(Move):
 
 
 class Run(Move):
-    """Running on the spot. A lone lifted foot is not a run (it may be a kick):
-    steps count from the second one, when the feet alternate."""
+    """Running on the spot, read two ways, and either counts a step:
+    - the knees come up in turn (marching, high knees);
+    - the hips bob, once a step (a light jog whose knees barely rise, or whose
+      knees the camera cannot follow).
+    A lone step is not a run (it may be a kick or a jump): steps count from the
+    second one. Feet are never looked at. min_lift is given for the foot, as
+    before; a knee rises about half as far."""
     default_on = 0.3
-    params = {"min_lift": 0.08, "full": 4.0, "gap": 0.8}
+    params = {"min_lift": 0.08, "full": 4.0, "gap": 0.8, "bob": 0.02}
 
     def reset(self):
         self.up = {"left": False, "right": False}
         self.last_side = None
         self.since = 9.0
         self.rate = 0.0
+        self.mean = None            # the hips' slow average height, leg lengths
+        self.down = False           # the hips were below it since the last bob
+
+    def _step(self, side, ev):
+        if self.since < 0.18:       # the same step, seen both ways
+            return
+        if self.since < self.p["gap"]:
+            self.rate = 1.0 / max(self.since, 0.08)
+            ev.append(_fire(self.rate / self.p["full"], side))
+        self.last_side, self.since = side, 0.0
 
     def update(self, f, dt):
         self.since += dt
         ev = []
-        lift = {side: (f.j(s + "_ankle")[1] - f.base.ankle_y) / f.base.leg for side, s in SIDES.items()}
-        ml = self.p["min_lift"]
+        lift = {side: f.knee_lift(side) for side in SIDES}
+        ml = 0.5 * self.p["min_lift"]
         for side in ("left", "right"):
             other = "right" if side == "left" else "left"
-            # this foot clearly higher than the other: a jump lifts both and is not a step
+            # this knee clearly higher than the other: a jump lifts both and is not a step
             if not self.up[side] and lift[side] > ml and lift[side] - lift[other] > ml * 0.6:
                 self.up[side] = True
-                if self.last_side == other and self.since < self.p["gap"]:
-                    self.rate = 1.0 / max(self.since, 0.08)
-                    ev.append(_fire(self.rate / self.p["full"], side))
-                self.last_side, self.since = side, 0.0
+                if self.last_side != side:
+                    self._step(side, ev)
             elif self.up[side] and lift[side] < ml * 0.6:
                 self.up[side] = False
+        # the bob: the hips cross their own slow average going up, having been under it
+        rise = -f.hip_drop
+        if self.mean is None or dt <= 0 or dt > 0.15:
+            self.mean, self.down = rise, False
+        else:
+            self.mean += (rise - self.mean) * clamp(dt * 3.0)
+            off = rise - self.mean
+            if off < -self.p["bob"]:
+                self.down = True
+            elif off > self.p["bob"] and self.down and abs(off) < 0.15:
+                self.down = False
+                self._step("right" if self.last_side == "left" else "left", ev)
         if self.since > self.p["gap"]:
             self.rate = 0.0
         lv = clamp(min(self.rate, 1.0 / max(self.since, 0.08)) / self.p["full"])
@@ -496,37 +555,52 @@ class Run(Move):
 
 
 class Clap(Move):
-    """Both hands brought together quickly. Distances in shoulder widths."""
+    """Both hands brought together quickly. Distances in shoulder widths.
+
+    A camera sees wrists, not palms, and in a clap the wrists stay a hand apart;
+    a quick clap also opens only a little before the next one. So the hands need
+    to come within `near`, closing faster than `min_speed`, and the next clap is
+    ready once they have opened by `open` from where they met (or past `far`)."""
     default_on = 0.7
-    params = {"near": 0.45, "far": 0.95, "min_speed": 1.2}
+    params = {"near": 0.62, "far": 0.95, "open": 0.22, "min_speed": 0.9, "touch": 0.45}
 
     def reset(self):
         self.prev = None
         self.fast = 0.0
         self.armed = False
+        self.was = 0.0
+        self.low = 9.0              # the closest the hands have been since they last met
 
     def update(self, f, dt):
         l, r = f.j("l_wrist"), f.j("r_wrist")
         d = math.hypot(l[0] - r[0], l[1] - r[1]) / f.base.shoulder_w
         closing = 0.0 if self.prev is None or dt <= 0 else (self.prev - d) / dt
         self.prev = d
+        going = closing > 0 and self.was > 0        # two frames running: not one misplaced wrist
+        self.was = closing
         self.fast = max(closing, self.fast - 10.0 * dt)
         ev = []
-        if d > self.p["far"]:
-            self.armed = True
-        elif self.armed and d < self.p["near"]:
+        if not self.armed:
+            self.low = min(self.low, d)
+            if d > self.p["far"] or d > self.low + self.p["open"]:
+                self.armed = True
+        elif d < self.p["near"] and going:       # still coming together, not on the way out
             self.armed = False
+            self.low = d
             if self.fast > self.p["min_speed"]:
                 xl, yl = f.pointer_xy("left")
                 xr, yr = f.pointer_xy("right")
                 ev.append(_fire(self.fast / (self.p["min_speed"] * 4), None,
                                 x=(xl + xr) / 2, y=(yl + yr) / 2))
-        lv = clamp(1.0 - (d - self.p["near"]) / (self.p["far"] - self.p["near"]))
+        # the level is how close the hands are, full at `touch`: unchanged by the easier clap
+        lv = clamp(1.0 - (d - self.p["touch"]) / (self.p["far"] - self.p["touch"]))
         return lv, lv, ev
 
 
 class OneLeg(Move):
-    """Standing on one leg. value: -1 the left foot is up, 1 the right."""
+    """Standing on one leg, read from the knees: one is raised, the other is not.
+    value: -1 the left leg is up, 1 the right. min_lift is given for the foot; a
+    knee rises about half as far."""
     default_on = 0.6
     params = {"min_lift": 0.12}
 
@@ -535,10 +609,9 @@ class OneLeg(Move):
         self.side = 0
 
     def update(self, f, dt):
-        ml = self.p["min_lift"]
-        ll = (f.j("l_ankle")[1] - f.base.ankle_y) / f.base.leg
-        rl = (f.j("r_ankle")[1] - f.base.ankle_y) / f.base.leg
-        ok = (ll > ml) != (rl > ml) and min(ll, rl) < ml * 0.6
+        ml = 0.5 * self.p["min_lift"]
+        ll, rl = f.knee_lift("left"), f.knee_lift("right")
+        ok = (ll > ml) != (rl > ml) and max(ll, rl) - min(ll, rl) > ml * 0.6
         if ok:
             self.side = -1 if ll > rl else 1
         self.lv += ((1.0 if ok else 0.0) - self.lv) * clamp(dt * 8)

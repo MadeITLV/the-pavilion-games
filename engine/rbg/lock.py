@@ -4,6 +4,8 @@ A person registers by standing in the floor zone with both hands above the
 head. The lock then follows that one body and ignores everyone else. There is
 one lock per player slot; each is told which bodies the other has taken.
 """
+import math
+
 from .frames import Baseline, PlayerFrame, measures, MEASURE_KEYS, mid
 
 IDLE, ENROLLING, ACTIVE, LOST = "idle", "enrolling", "active", "lost"
@@ -105,6 +107,32 @@ def with_hands(body):
     return type(body)(body.track_id, joints, conf, body.color, body.raw)
 
 
+def with_feet(body):
+    """Feet are often out of the picture (a small room, a camera on a desk), and
+    nothing in the engine may need them. A missing ankle is put straight below
+    its knee, a shin's length down, with confidence 0, so the body still has a
+    floor to stand on and a height. Knees are never made up."""
+    j = body.joints
+    todo = [s for s in ("l", "r") if s + "_ankle" not in j and s + "_knee" in j and s + "_hip" in j]
+    if not todo:
+        return body
+    joints, conf = dict(j), dict(body.conf)
+    for s in todo:
+        hip, knee = j[s + "_hip"], j[s + "_knee"]
+        other = j.get(("r" if s == "l" else "l") + "_ankle")
+        okn = j.get(("r" if s == "l" else "l") + "_knee")
+        # the other leg's shin if it is seen, else a shin as long as this thigh nearly is
+        shin = (math.dist(okn, other) if other and okn else 0.95 * math.dist(hip, knee))
+        joints[s + "_ankle"] = (knee[0], knee[1] - shin, knee[2])
+        conf[s + "_ankle"] = 0.0
+    return type(body)(body.track_id, joints, conf, body.color, body.raw)
+
+
+def whole(body):
+    """A body as the lock takes it: missing wrists and ankles filled in."""
+    return with_feet(with_hands(body))
+
+
 def in_zone(body, zone=ZONE, x_min=None, x_max=None):
     x, z = place(body)
     lo = -zone["half_width"] if x_min is None else x_min
@@ -156,7 +184,7 @@ class PlayerLock:
         open=False: do not start registering anybody new (the slot is closed)."""
         dt = 0.0 if self._last_t is None else max(0.0, min(0.5, bf.t - self._last_t))
         self._last_t = bf.t
-        bodies = [b for b in (self._mend(with_hands(b)) for b in bf.bodies)
+        bodies = [b for b in (self._mend(whole(b)) for b in bf.bodies)
                   if b.complete and b.track_id not in taken]
         if self.state == IDLE:
             if not open:
@@ -226,12 +254,14 @@ class PlayerLock:
         self.measures = {k: sum(m[k] for m in ms) / n for k in MEASURE_KEYS}
         hips = [b.hip for b in self._acc]
         ank = [mid(b.joints["l_ankle"], b.joints["r_ankle"])[1] for b in self._acc]
+        knee = [mid(b.joints["l_knee"], b.joints["r_knee"])[1] for b in self._acc]
         m = self.measures
         self.base = Baseline(
             hip_y=sum(h[1] for h in hips) / n, ankle_y=sum(ank) / n,
             height=m["height"], leg=m["leg"], torso=m["torso"],
             shoulder_w=m["shoulder_w"], arm=m["arm"],
-            spot_x=sum(h[0] for h in hips) / n, spot_z=sum(h[2] for h in hips) / n)
+            spot_x=sum(h[0] for h in hips) / n, spot_z=sum(h[2] for h in hips) / n,
+            knee_y=sum(knee) / n)
         last = self._acc[-1]
         self.height = true_height(self._acc, m["height"])
         self.color = last.color
