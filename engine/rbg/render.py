@@ -35,6 +35,10 @@ class G:
     def shake(self, dx, dy):
         self._shake = (dx, dy)
 
+    def nudge(self, dx, dy):
+        """Add to this frame's shake (ctx.fx uses it, so a game's own shake still counts)."""
+        self._shake = (self._shake[0] + dx, self._shake[1] + dy)
+
     # ---- sprites -------------------------------------------------------
     def _fit(self, img, h_px, flip):
         key = (id(img), h_px, flip)
