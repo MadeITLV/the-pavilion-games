@@ -33,6 +33,11 @@ class KanalaPiles(Game):
         self.round = Round(ctx.seed)
         self.round.rng = ctx.rng
         self.hands = {"L": None, "R": None}
+        self.fx = ctx.fx
+        self.prev_score = 0
+        self.last_n = None
+        self.hurry = False
+        self.wake_t = 0.0
 
     def format_score(self, n):
         one = n % 10 == 1 and n % 100 != 11
@@ -52,9 +57,12 @@ class KanalaPiles(Game):
                     hand = self._nearest_hand(ev)
                 if hand:
                     lunges.add(hand)
+        ready = {h for h in lunges if r.grab.get(h, 1) <= 0 and self.hands.get(h)}
+        phase = r.phase
         r.update(dt, self.hands, lunges)
         for key in r.sounds:
             self._sound(key)
+        self._feel(dt, ready, phase)
         if r.done:
             res = r.result()
             return Result(res["score"], detail=res["details"])
@@ -69,6 +77,121 @@ class KanalaPiles(Game):
             if best_d is None or d < best_d:
                 best, best_d = hand, d
         return best
+
+    # ------------------------------------------------------------ game feel
+    def _feel(self, dt, lunged, was):
+        """Effects from what the round did this update. The rules leave a floater
+        where each thing happened, so new floaters (age 0) are this frame's events."""
+        r, fx, pal, ctx = self.round, self.fx, self.ctx.pal, self.ctx
+        bx, by = rules.BASKET[0] / U, 178 - 34
+        for hand in lunged:
+            if r.phase == "SPELE":
+                ctx.sound("swish", 0.35)
+        for key, x, y, age, extra in r.floaters:
+            if age != 0.0:
+                continue
+            x, y = x / U, y / U
+            if key in ("NOKERTA", "ATRA", "ZELTA"):
+                hy = y + 10                                 # the floater sits above the hand
+                pts = rules.KINDS[{"NOKERTA": "PILE", "ATRA": "ATRA", "ZELTA": "ZELTA"}[key]][0]
+                n = fx.combo(window=3.0)
+                if key == "ZELTA":
+                    fx.big(x, hy, None, pal.amber)
+                    fx.confetti(n=70, colors=(pal.amber, pal.plaster, pal.white))
+                else:
+                    fx.good(x, hy, None, pal.verdigris if key == "ATRA" else pal.amber)
+                fx.splash(x, hy + 6, n=10)
+                fx.pop(f"+{pts}", bx, by - 8, pal.amber, 1.5 if pts > 1 else 1.0)
+                fx.burst(bx, by, pal.plaster, 6, 40)
+                fx.bump("basket")
+                ctx.combo_sound(n)
+                if n >= 3:
+                    fx.pop(f"X{n}", x + 24, hy - 2, pal.plaster, 1 + min(n, 8) * 0.12, rise=14)
+                if n in (5, 10, 15) and not r.banner:
+                    fx.banner(f"KOMBO X{n}", pal.amber, 2.0, 1.0, y=136)
+                    ctx.sound("power", 0.6)
+            elif key in ("GUMIJA", "BATONS"):
+                fx.break_combo()
+                hy = y + 10
+                fx.burst(x, hy, pal.amber if key == "GUMIJA" else pal.brick, 10, 60, gravity=200)
+                fx.ring(x, hy, 3, 18, pal.lite(pal.carmine, 0.45))
+                fx.shake(0.2)
+                ctx.sound("boing" if key == "GUMIJA" else "thud", 0.6)
+            elif key == "SSS":
+                # white feathers fly off the swan
+                fx.shards(x, y + 26, pal.plaster, 8, 90)
+                fx.burst(x, y + 26, pal.white, 10, 70, gravity=60)
+            elif key == "SODS":
+                fx.break_combo()
+                fx.bad(x, y + 10)
+                fx.hitstop(0.06)
+                if extra.get("lost"):
+                    fx.pop("-1", bx, by - 8, pal.lite(pal.carmine, 0.45), rise=-10)
+                    fx.bump("basket")
+                ctx.sound("hurt", 0.6)
+            elif key == "PLUNKS":
+                fx.break_combo()
+                fx.splash(x, y + 15, n=18)
+                fx.shake(0.1)
+            elif key == "AIZBEGA":
+                fx.splash(bx + 18, (rules.WATER_BOTTOM - 40) / U, n=12)
+                fx.pop("-1", bx, by - 8, pal.lite(pal.carmine, 0.45), rise=-10)
+                fx.bump("basket")
+                ctx.sound("quack", 0.6)
+        if r.score != self.prev_score:
+            fx.bump("score")
+            self.prev_score = r.score
+
+        if r.phase == "GATAVS":
+            n = max(1, int(math.ceil(rules.COUNTDOWN - r.t)))
+            if n != self.last_n:
+                self.last_n = n
+                fx.bump("count")
+                ctx.sound("count", 0.6)
+        elif was == "GATAVS":                                # go!
+            fx.ring(160, 52, 6, 80, pal.amber, 0.5, 2)
+            fx.flash(pal.plaster, 0.12, 60)
+            ctx.sound("go", 0.6)
+        elif r.phase == "SPELE":
+            sec = int(math.ceil(r.left))
+            if r.left <= 10 and not self.hurry:
+                self.hurry = True
+                music = getattr(ctx, "music", None)
+                if music:
+                    music(hurry=True)
+            if 0 < sec <= 5 and sec != self.last_n:
+                fx.bump("time")
+                ctx.sound("count", 0.5, 0 if sec > 1 else 5)
+            self.last_n = sec
+            if r.bread and 0.6 - dt <= r.bread["t"] - dt < 0.6 <= r.bread["t"]:
+                fx.splash(r.bread["x"] / U, r.bread["y"] / U + 6, n=14)   # the loaf hits the water
+                ctx.sound("splash", 0.4, 3)
+            # wakes: fleeing ducks throw spray, the golden one sparkles
+            self.wake_t -= dt
+            if self.wake_t <= 0:
+                self.wake_t = 0.09
+                for s in r.swimmers:
+                    sx, sy = s.x / U, s.y / U + 4
+                    if not -10 < sx < 330:
+                        continue
+                    if s.scared > 0:
+                        fx.burst(sx - s.facing * 8, sy, pal.lite(pal.tram, 0.5), 2, 30,
+                                 life=0.3, gravity=200, size=1)
+                    if s.kind == "ZELTA":
+                        fx.burst(sx, sy - 10, pal.amber, 1, 20, life=0.4, gravity=-10, size=1)
+        if r.phase == "BEIGAS" and was == "SPELE":           # the whistle; the basket is opened
+            fx.break_combo()
+            fx.splash(bx + 20, (rules.WATER_BOTTOM - 40) / U, n=24)
+            fx.flash(pal.plaster, 0.15, 70)
+            ctx.sound("bell", 0.6)
+            rec = ctx.record
+            if r.score > 0 and rec is not None and r.score > rec:
+                fx.confetti(n=90)
+                fx.banner(ctx.t("hud.rekords", n=r.score), pal.amber, 2.5, 2.4, y=30)
+                ctx.sound("fanfare", 0.7)
+        if r.phase == "BEIGAS" and r.t - dt < 1.2 <= r.t:     # the judge takes the floor
+            fx.ring(72, 110, 4, 40, pal.amber, 0.4, 2)
+            ctx.sound("quack", 0.7, -5)
 
     def _sound(self, key):
         own, builtin = SOUND.get(key, (None, "blip"))
@@ -120,9 +243,11 @@ class KanalaPiles(Game):
         for i in range(min(r.score, 4)):
             wob = math.sin(r.t * 6 + i * 1.7) * 1.2
             g.sprite(img("pile.png"), bx - 16 + i * 11, by - 30 + wob, h=18, anchor="midbottom", flip=i % 2 == 1)
-        g.sprite(img("grozs.png"), bx, by, h=44, anchor="midbottom")
+        fx = self.fx
+        g.sprite(img("grozs.png"), bx, by, h=44 * fx.bump_scale("basket", 1.0, 0.2, 0.3),
+                 anchor="midbottom")
         g.text(ctx.t("hud.groza", n=r.score), bx, by - 16, pal.plaster, align="center",
-               shadow=pal.balsam, layer="hd")
+               shadow=pal.balsam, layer="hd", scale=fx.bump_scale("score"))
 
         # hands: thumbs point inward, a grab closes the fist and shrinks it (it went forward)
         for hand, pos in self.hands.items():
@@ -155,7 +280,8 @@ class KanalaPiles(Game):
         if r.phase == "SPELE":
             low = r.left <= 10
             g.text(ctx.t("hud.laiks", s=int(math.ceil(r.left))), 4, 3,
-                   pal.lite(pal.carmine, 0.45) if low else pal.plaster, shadow=pal.balsam, layer="hd")
+                   pal.lite(pal.carmine, 0.45) if low else pal.plaster, shadow=pal.balsam, layer="hd",
+                   scale=self.fx.bump_scale("time"))
             if ctx.record is not None:
                 g.text(ctx.t("hud.rekords", n=ctx.record), 316, 3, pal.amber, align="right",
                        shadow=pal.balsam, layer="hd")
@@ -170,7 +296,8 @@ class KanalaPiles(Game):
             n = max(1, int(math.ceil(rules.COUNTDOWN - r.t)))
             g.text(ctx.t("hud.gatavs"), 160, 54, pal.plaster, scale=2, align="center",
                    shadow=pal.balsam, layer="hd")
-            g.text(str(n), 160, 84, pal.amber, scale=4, align="center", shadow=pal.balsam, layer="hd")
+            g.text(str(n), 160, 84, pal.amber, scale=self.fx.bump_scale("count", 4, 0.4, 0.3),
+                   align="center", shadow=pal.balsam, layer="hd")
         if r.phase == "BEIGAS":
             self._verdict(g)
 
