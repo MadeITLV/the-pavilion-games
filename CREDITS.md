@@ -4,7 +4,9 @@ The digitized sprites are made from photographs in the [Open Images](https://sto
 Each photo is listed there under the Creative Commons Attribution 2.0 licence (CC BY 2.0,
 https://creativecommons.org/licenses/by/2.0/). The photos were cut out, shrunk, recoloured and reduced to a small
 palette by `tools/photosprite.py`. Which sprite uses which photo is written in `tools/digitize_games.py`, in
-`tools/digitize_scenery.py` (the living backdrops: Baravika's far pines and squirrel, Kanāla pīles' gulls) and in
+`tools/digitize_scenery.py` (the living backdrops: Baravika's far pines and squirrel, Kanāla pīles' gulls), in
+`tools/digitize_forest.py` (Baravika's forest itself: pine and birch bark on the trunks, the moss and pine-needle floor,
+the ferns and stumps by the path, and the cassette tape) and in
 `games/tirgus-cirtiens/make_assets.py`. The drifting clouds in Tirgus cirtiens, Jumta balodis, Uz kortočkām, Goda sardze and Mikriņš
 (`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`.
 Kanāla pīles' canal scenery (`fons_foto.png`: the old town houses, willows, granite wall, setts and grass;
@@ -15,10 +17,14 @@ Kanāla pīles' canal scenery (`fons_foto.png`: the old town houses, willows, gr
 | `06b255fa64d55ab5` | Hamilton Avenue Recreation Ground, SUTTON, Surrey, Greater London (4) | Tony Monblat | https://farm6.staticflickr.com/5623/20792642581_62d97cd2ce_o.jpg |
 | `08b3c320192522bd` | grass2 | Thanasis Anastasiou | https://c6.staticflickr.com/4/3405/3440241803_006b1fb521_o.jpg |
 | `10640e5a9704050e` | Dresden mit Frauenkirche | Dirk Vorderstraße | https://c7.staticflickr.com/8/7459/10566265365_752704c324_o.jpg |
+| `04644a8486f5fa0c` | Above Ground Tree Roots | frankieleon | https://www.flickr.com/photos/armydre2008/3205168138 |
 | `15af9b72490c2251` | Watermelon. | Henrique Yasuda | https://www.flickr.com/photos/henriquetyds/12854773935/ |
+| `183bbe471e68c820` | bear scratches in tree | Jimmie | https://www.flickr.com/photos/jimmiehomeschoolmom/4814516065 |
 | `1f9e442ffc11ccde` | Seagull | Tim McNamara | https://www.flickr.com/photos/33911344@N03/13946524642 |
 | `2263d178d6c14c60` | Senda en Pinares de Duruelo | Amio Cajander | https://www.flickr.com/photos/10209472@N03/3295448563 |
+| `22cead7fcfc8b3f9` | Birch tree seems unhappy! Branches are dying | Michael Charron-Plante | https://www.flickr.com/photos/mvplante/5026933165 |
 | `251f404fa9b400f7` | Green Vinyl Overboot/Black Vinyl Overboot (GVO/BVO) | Program Executive Office Soldier | https://www.flickr.com/photos/peosoldier/4997098118 |
+| `2764aa3121d1ede9` | DDR-Musikkassetten | Andreas Petersell | https://www.flickr.com/photos/petersell/14100194486 |
 | `287909df1719f47e` | There was a random zucchini in the Litigation Support area... #7thfloorballin | amber {♚} | https://www.flickr.com/photos/atlantica/20523220695 |
 | `2a28a6dbfeeed164` | Squirrel turning | Richard North | https://www.flickr.com/photos/richardnorth/6884451876 |
 | `3a959dcaa12481df` | Pacific_cod_-_cropped | GrrlScientist | https://www.flickr.com/photos/30540563@N08/12835232793/ |
@@ -28,11 +34,15 @@ Kanāla pīles' canal scenery (`fons_foto.png`: the old town houses, willows, gr
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
 | `68e5366037a672d9` | Jew's Ear | OakleyOriginals | https://www.flickr.com/photos/oakleyoriginals/3569013292 |
 | `787157682055e26b` | Clouds | TannerWilliamTackett:) | https://www.flickr.com/photos/30439330@N07/4596870049 |
+| `7961ba41eee9eedd` | Athyrium filix-femina var. cyclosorum (lady fern) | oliveoligarchy | https://www.flickr.com/photos/oliveoligarchy/8033809525 |
+| `8ab1fd8fa38b5ade` | Glacier National Park | Kevin McCarthy | https://www.flickr.com/photos/kevin1024/4883997617 |
 | `910757a9e87e9bc9` | IMGP2169 | Mike Levad | https://www.flickr.com/photos/47995839@N00/3886815995 |
+| `9679db4e52bc6bd2` | Seaweed Texture | L.C. Nøttaasen | https://www.flickr.com/photos/magnera/3407048154 |
 | `9afab31afacbba12` | wardrobe revamp | Sean MacEntee | https://www.flickr.com/photos/smemon/4951453299 |
 | `a79445d4edb4125d` | Minnemynt fra Kroningen 1906 - 2 kroner (Advers) | Municipal Archives of Trondheim | https://www.flickr.com/photos/trondheim_byarkiv/9208397006 |
 | `acbef071c62c9698` | mushroom | garycycles | https://www.flickr.com/photos/garycycles3/4985425227 |
 | `b95c3949ca123a55` | P1000291.JPG | Shinichi Haramizu | https://farm6.staticflickr.com/4136/4935174320_9ba3e23e42_o.jpg |
+| `aef1a42597adc655` | 2012-09-20 14-16-35 - 0001_resize | Peter Long | https://www.flickr.com/photos/peterlong/8007531835 |
 | `c7d1b8d77ca90b86` | Fruits de Saison 2 | B. Carlson | https://www.flickr.com/photos/bcinfrance/403675289 |
 | `cc2cd347c10183c5` | Seagulls | Just some dust | https://www.flickr.com/photos/craigallen/11759147595 |
 | `cccb74cb779e583d` | The Wall | Tripp | https://c6.staticflickr.com/2/1332/1029750589_6ffd8fdc5b_o.jpg |
