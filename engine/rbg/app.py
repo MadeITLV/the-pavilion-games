@@ -1265,6 +1265,8 @@ class App:
             self.fail(f"{type(e).__name__}: {e}")
             return
         self.sound.music_volume(0.3 if paused else 1.0)
+        if not paused:                      # the scene's own far-off sounds: birds, dogs, gulls
+            self.sound.ambient(dt, self.spec.id, getattr(self.spec, "ambience", None))
         if paused:
             self.draw_pause()
         if res is not None:

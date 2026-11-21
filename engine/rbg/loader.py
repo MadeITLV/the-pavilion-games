@@ -69,6 +69,10 @@ class GameSpec:
         self.music = m.get("music") or MOOD_FOR_GAME.get(self.id, "bouncy")
         if self.music not in MOODS and self.music != "off":
             raise GameError(f"{self.id}: music must be one of {', '.join(MOODS)} or off")
+        amb = m.get("ambience")                  # None: the engine's list for this game (sound.AMBIENCE)
+        if amb is not None and not (isinstance(amb, list) and all(isinstance(a, str) for a in amb)):
+            raise GameError(f"{self.id}: ambience must be a list of sound names")
+        self.ambience = amb
         self._module = None
         self._cls = None
         self._local_moves = None

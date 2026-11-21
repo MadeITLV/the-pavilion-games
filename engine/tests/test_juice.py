@@ -90,3 +90,13 @@ def test_stings_in_every_mood():
             s = sound.sting(mood, kind)
             assert 0.2 * sound.RATE < len(s) < 4 * sound.RATE, (mood, kind)
             assert max(abs(v) for v in s) <= 1.0
+
+
+def test_ambience_names_are_builtins_and_games_can_set_their_own():
+    from rbg.sound import AMBIENCE, BUILTIN, Sound
+    for game, (names, vol, _) in AMBIENCE.items():
+        assert names and all(n in BUILTIN for n in names), game
+        assert 0 < vol <= 0.3, game
+    s = Sound(enabled=False)
+    s.ambient(10.0, "baravika")          # a disabled sound does nothing and does not fail
+    s.ambient(10.0, "baravika", [])
