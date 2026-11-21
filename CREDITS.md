@@ -7,9 +7,14 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in `
 `tools/digitize_scenery.py` (the living backdrops: Baravika's far pines and squirrel, Kanāla pīles' gulls) and in
 `games/tirgus-cirtiens/make_assets.py`. The drifting clouds in Tirgus cirtiens, Jumta balodis, Uz kortočkām, Goda sardze and Mikriņš
 (`makoni.png`) are cut out of one photographed sky by `tools/digitize_games.py --scenery`.
+Kanāla pīles' canal scenery (`fons_foto.png`: the old town houses, willows, granite wall, setts and grass;
+`udens.png`: the drifting canal water) is made from photos by `tools/digitize_canal.py`.
 
 | Open Images id | Title | Author | Source |
 | --- | --- | --- | --- |
+| `06b255fa64d55ab5` | Hamilton Avenue Recreation Ground, SUTTON, Surrey, Greater London (4) | Tony Monblat | https://farm6.staticflickr.com/5623/20792642581_62d97cd2ce_o.jpg |
+| `08b3c320192522bd` | grass2 | Thanasis Anastasiou | https://c6.staticflickr.com/4/3405/3440241803_006b1fb521_o.jpg |
+| `10640e5a9704050e` | Dresden mit Frauenkirche | Dirk Vorderstraße | https://c7.staticflickr.com/8/7459/10566265365_752704c324_o.jpg |
 | `15af9b72490c2251` | Watermelon. | Henrique Yasuda | https://www.flickr.com/photos/henriquetyds/12854773935/ |
 | `1f9e442ffc11ccde` | Seagull | Tim McNamara | https://www.flickr.com/photos/33911344@N03/13946524642 |
 | `2263d178d6c14c60` | Senda en Pinares de Duruelo | Amio Cajander | https://www.flickr.com/photos/10209472@N03/3295448563 |
@@ -17,7 +22,9 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in `
 | `287909df1719f47e` | There was a random zucchini in the Litigation Support area... #7thfloorballin | amber {♚} | https://www.flickr.com/photos/atlantica/20523220695 |
 | `2a28a6dbfeeed164` | Squirrel turning | Richard North | https://www.flickr.com/photos/richardnorth/6884451876 |
 | `3a959dcaa12481df` | Pacific_cod_-_cropped | GrrlScientist | https://www.flickr.com/photos/30540563@N08/12835232793/ |
+| `473015509db3da2c` | Tallinn | Petr Magera | https://c5.staticflickr.com/9/8511/8374161944_e5e82d3e30_o.jpg |
 | `49503fe11acb5f7a` | Potato Mickey | KateMonkey | https://www.flickr.com/photos/katemonkey/4639647687 |
+| `50cc2a357615670e` | Grund | Boyko Blagoev | https://c7.staticflickr.com/4/3869/14881461343_8fe76faf85_o.jpg |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
 | `68e5366037a672d9` | Jew's Ear | OakleyOriginals | https://www.flickr.com/photos/oakleyoriginals/3569013292 |
 | `787157682055e26b` | Clouds | TannerWilliamTackett:) | https://www.flickr.com/photos/30439330@N07/4596870049 |
@@ -25,8 +32,10 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in `
 | `9afab31afacbba12` | wardrobe revamp | Sean MacEntee | https://www.flickr.com/photos/smemon/4951453299 |
 | `a79445d4edb4125d` | Minnemynt fra Kroningen 1906 - 2 kroner (Advers) | Municipal Archives of Trondheim | https://www.flickr.com/photos/trondheim_byarkiv/9208397006 |
 | `acbef071c62c9698` | mushroom | garycycles | https://www.flickr.com/photos/garycycles3/4985425227 |
+| `b95c3949ca123a55` | P1000291.JPG | Shinichi Haramizu | https://farm6.staticflickr.com/4136/4935174320_9ba3e23e42_o.jpg |
 | `c7d1b8d77ca90b86` | Fruits de Saison 2 | B. Carlson | https://www.flickr.com/photos/bcinfrance/403675289 |
 | `cc2cd347c10183c5` | Seagulls | Just some dust | https://www.flickr.com/photos/craigallen/11759147595 |
+| `cccb74cb779e583d` | The Wall | Tripp | https://c6.staticflickr.com/2/1332/1029750589_6ffd8fdc5b_o.jpg |
 | `cf7514ac8da0b6fd` | Split Oak Basket | Bob | https://www.flickr.com/photos/mullica/9599145637 |
 | `d5e88c84f58b9a82` | Water off a duck's back | Paul Albertella | https://www.flickr.com/photos/paulspace/86203474 |
 | `dc70d4ba179015ea` | Mallard - Male (Anas platyrhynchos) | Hafiz Issadeen | https://www.flickr.com/photos/yimhafiz/3672460350 |
@@ -35,3 +44,4 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in `
 | `e762e179faed5749` | 1000 Lire San Marino | Nicholas Frisardi | https://www.flickr.com/photos/123711915@N05/14126297652/ |
 | `ed38826632f2ef38` | Piaractus mesopotamicus | Dick Culbert | https://www.flickr.com/photos/92252798@N07/15694301351 |
 | `f2fb8071451b6e2d` | moose_1 | Bill | https://www.flickr.com/photos/brewrat/15157971 |
+| `fab7dcd2511a93d0` | IMG_1374 | Brian Gratwicke | https://farm1.staticflickr.com/643/21569088942_2fec64c62b_o.jpg |

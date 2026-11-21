@@ -2,6 +2,17 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 10k: Kanāla pīles' canal is photographed
+
+The canal's drawn blocks give way to digitized photos (`tools/digitize_canal.py`):
+a row of old town houses along the far bank, sliced from photos of Grund, Nyhavn
+and a Tallinn lane and dimmed to the dusk (the sky behind them is cut away, so the
+clouds still drift past, and some of their windows light up and go dark), willows
+cut out of a park photo, a granite embankment wall, setts and grass on our bank.
+The water is a river's ripples mapped to five palette blues, kept calm so the ducks
+and hands stand out, and it drifts slowly to the right with the flow (one cached
+strip, blitted at an offset). The railing stays drawn.
+
 ## Round 9: the scenes make their own noises
 
 Between the music and the hits, each game's scene now makes a quiet far-off sound
