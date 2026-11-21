@@ -4,11 +4,15 @@ only passes input in and turns the rules' draw list into engine calls.
 Game feel (ctx.fx) is worked out here from how the state changes between two
 ticks, so rules.py stays free of it: take-off, landing, squat, clean dodge,
 near miss, stumble, the stop, the boarding and the tram leaving for good."""
+import math
+import random
+
 import pygame
 from rbg import Game, Result
-from rbg.juice import squash
+from rbg.juice import squash, ease_out_cubic
 from . import rules
 from .ambient import StreetLife
+from .anim import Stretch, Blinker, Clocks, breathe, recoil, wobble, pop_in
 
 SOUNDS = {'lec': 'jump', 'klup': 'miss', 'punkts': 'blip',
           'zvans': 'zvans', 'zvans2': 'zvans2', 'durvis': 'durvis',
@@ -41,6 +45,16 @@ class PedejaisTramvajs(Game):
         self._squashed = {}
         self.jump_wait = 0.0             # seconds a jump made in the air is still remembered
         self.life = StreetLife(ctx)       # backdrop life, its own random stream
+        # character animation: draw-time only, its own random stream
+        self.arng = random.Random()
+        self.st = Stretch()
+        self.blink = Blinker(self.arng, every=(1.8, 4.2))
+        self.clk = Clocks()
+        self.at = 0.0
+        self.toks = []                    # the talons lists seen last tick, to see which were taken
+        self.tok_age = {}                 # id(talons) -> age, for the ones that appear on screen
+        self.ghosts = []                  # taken talons flying off
+        self.ob_hit = {}                  # id(obstacle) -> age since the hare hit it
 
     def _tell_flow(self, hits=0, misses=0):
         """Tell the engine's dial how the player is doing. Three misses in a row
@@ -69,6 +83,7 @@ class PedejaisTramvajs(Game):
         for name in s.sounds:
             self.ctx.sound(SOUNDS[name], 0.6 if name == 'punkts' else 1.0)
         self.feel(dt)
+        self.animate(dt)
         if s.over:
             return Result(s.score, detail=rules.details(s), title=rules.T[rules.rank(s)])
         return None
@@ -113,6 +128,7 @@ class PedejaisTramvajs(Game):
                     w[1] = self.squat_t
             if ob.hit and not w[3]:
                 w[3] = True
+                self.ob_hit[id(ob)] = [ob, 0.0]
                 self.stumble(ob)
             if ob.done and not w[4]:
                 w[4] = True
@@ -122,12 +138,14 @@ class PedejaisTramvajs(Game):
                 fx.pop('+10', x + 10, cy - 8, pal.amber)
                 fx.bump('score')
                 fx.combo(window=4.0)
+                self.clk.start('dodge')
                 ctx.combo_sound(s.streak, 0.5)
                 near = (typ == 'g' and 0 <= w[0] < NEAR_ALT) or \
                        (typ == 'h' and w[1] is not None and w[1] < NEAR_SQUAT)
                 if near and not w[2]:
                     w[2] = True
                     fx.pop('!', x + 2, FEET - 36, pal.carmine, scale=2, life=0.6, rise=10)
+                    self.clk.start('near')
                     fx.ring(x, FEET - 14, 4, 22, pal.plaster, 0.25)
                     ctx.sound('tick', 0.8)
                 if s.streak in (6, 12, 18):
@@ -141,6 +159,7 @@ class PedejaisTramvajs(Game):
             self.points = s.points
         # the tram
         if s.phase != self.phase:
+            self.clk.start('phase_' + s.phase)
             tram_x = x + s.tram_d + 30
             if s.phase == 'stop':
                 ctx.sound('bell', 0.6)
@@ -164,6 +183,7 @@ class PedejaisTramvajs(Game):
 
     def stumble(self, ob):
         fx, ctx, pal, x = self.ctx.fx, self.ctx, self.ctx.pal, rules.HARE_X
+        self.clk.start('stumble')
         fx.break_combo()
         fx.bad(x, FEET - 14)
         fx.hitstop(0.07)
@@ -175,30 +195,150 @@ class PedejaisTramvajs(Game):
             ctx.sound('quack', 0.7)
         ctx.sound('hurt', 0.8)
 
+    # ------------------------------------------------------------------ animation
+    def animate(self, dt):
+        """Clocks for draw-time animation. Reads the state, never changes it."""
+        s = self.s
+        self.at += dt
+        self.clk.tick(dt)
+        self.blink.tick(dt)
+        for tok in self.toks:
+            if tok[1]:                                   # taken this tick: it flies off
+                self.ghosts.append([tok[0], 0.0])
+        self.toks = list(s.tokens)
+        ages = {}
+        for tok in s.tokens:
+            ages[id(tok)] = self.tok_age.get(id(tok), -1.0 if tok[0] > rules.W else 0.0) + dt
+        self.tok_age = ages
+        for v in self.ob_hit.values():
+            v[1] += dt
+        self.ob_hit = {k: v for k, v in self.ob_hit.items() if v[1] < 1.0}
+        self.ghosts = [[x, a + dt] for x, a in self.ghosts if a + dt < 0.45]
+
     # ------------------------------------------------------------------ drawing
     def hare(self, g, name, x, y):
-        """The hare, stretched on take-off and squashed on landing."""
+        """The hare: stretched on take-off and on the way up, squashed on
+        landing and when it ducks, leaning into a sprint, reeling on a stumble."""
+        s, clk = self.s, self.clk
         img = self.ctx.image(name + '.png')
+        sx = sy = 1.0
+        ang = 0.0
         if self.land_t < LAND_SECS:
             sx, sy = squash(self.land_t / LAND_SECS, 0.25)
         elif self.jump_t < TAKEOFF_SECS:
             k = 1 - self.jump_t / TAKEOFF_SECS
             sx, sy = 1 - 0.12 * k, 1 + 0.15 * k
-        else:
+        elif s.alt > 0:                                  # stretched by the speed it moves at
+            v = max(-1.0, min(1.0, s.vy / rules.JUMP_V))
+            k = 0.1 * abs(v) if v > 0 else 0.05 * abs(v)
+            sx, sy = 1 - k * 0.7, 1 + k
+        elif name == 'zakis_tup' and self.squat_t < 0.25:
+            sx, sy = recoil(self.squat_t, 0.25, 0.16)
+        elif name.startswith('zakis_skrien'):
+            if s.sprint_t > 0:
+                ang = -6.0                               # leaning into the sprint
+            da = clk.age('dodge')
+            if da < 0.22:                                # cleared one: a proud little pump
+                k = math.sin(da / 0.22 * math.pi)
+                sx, sy = 1 - 0.05 * k, 1 + 0.07 * k
+            na = clk.age('near')
+            if na < 0.3:                                 # that was close: ears shoot up
+                k = math.sin(na / 0.3 * math.pi)
+                sx, sy = 1 - 0.07 * k, 1 + 0.12 * k
+        if name == 'zakis_klup':
+            ang = wobble(clk.age('stumble'), 0.7, 12, 20) if s.phase != 'gone' else -4 + math.sin(self.at * 3) * 3
+        if sx == 1.0 and sy == 1.0 and not ang:
             g.sprite(img, x, y, anchor='midbottom')
             return
-        sx, sy = round(sx * 50) / 50, round(sy * 50) / 50
-        key = (name, sx, sy)
-        out = self._squashed.get(key)
-        if out is None:
-            w, h = img.get_size()
-            out = pygame.transform.scale(img, (max(1, round(w * sx)), max(1, round(h * sy))))
-            self._squashed[key] = out
-        g.sprite(out, x, y, h=img.get_height() / 4 * sy, anchor='midbottom')
+        self.st.draw(g, img, x, y, img.get_height() / 4, sx, sy, angle=ang)
+
+    def tram(self, g, x, y):
+        """The tram rocks a little on the rail joints; the passengers sway on
+        their own, lurch when it brakes and bounce when the hare gets on; the
+        conductor blinks and grins whenever the hare comes to grief."""
+        s, clk, k = self.s, self.clk, g.scale
+        img = self.ctx.image('tramvajs.png')
+        moving = s.phase != 'depot'
+        bounce = 0.5 * abs(math.sin(s.scroll * 0.09)) ** 8 if moving else 0.0
+        top = y - img.get_height() / 4 - bounce
+        g.sprite(img, x, top, anchor='topleft')
+        brake = clk.age('phase_stop')
+        lurch = 2.5 * math.sin(min(1.0, brake / 0.8) * math.pi) * (1 - min(1.0, brake / 1.6)) if brake < 1.6 else 0.0
+        joy = clk.age('phase_board') < 1.5 or clk.age('phase_depot') < 2.5
+        for i in range(1, 6):
+            wx = 6 + 26 + i * 110
+            win = pygame.Rect(round((x + (wx + 5) / 4) * k), round((top + 181 / 4) * k),
+                              round(78 / 4 * k), round(82 / 4 * k))
+            if win.right < 0 or win.left > g.hd.get_width():
+                continue
+            sway = math.sin(self.at * 2.1 + i * 1.7) * 0.7
+            if joy:
+                sway -= abs(math.sin(self.at * 9 + i)) * 2
+            g.hd.set_clip(win)
+            g.sprite(self.ctx.image('pasazieris%d.png' % (1 + (i * 2) % 3)), x + (wx + 20) / 4 + lurch,
+                     top + 210 / 4 + sway, anchor='topleft')
+            g.hd.set_clip(None)
+        face = None
+        if (clk.within('stumble', 1.0) or s.phase == 'gone'
+                or (s.phase == 'board' and 2.2 < s.phase_t < 4.2)):
+            face = 'konduktors_smaids'                   # gloating
+        elif self.blink.shut:
+            face = 'konduktors_mirkst'
+        if face:
+            g.sprite(self.ctx.image(face + '.png'), x + 40 / 4, top + 216 / 4, anchor='topleft')
+
+    def obstacle(self, g, name, x, y, anchor):
+        """Hanging things sway from their top and swing hard when hit; things on
+        the ground shudder when hit; the bag waddles, the gull flaps, the moose plods."""
+        img = self.ctx.image(name + '.png')
+        hit = next((v[1] for v in self.ob_hit.values() if v[0].kind == name and abs(v[0].x - x) < 1), 99.0)
+        w = img.get_width() / 4
+        t = self.at
+        if anchor == 'tl':                               # hangs from the top edge
+            ang = math.sin(t * 2.2 + x * 0.05) * 1.5 + wobble(hit, 1.0, 12, 9)
+            dy = 0.0
+            if name == 'kaija':
+                dy = math.sin(t * 7 + x * 0.1) * 1.5
+            elif name == 'alnis':
+                dy = abs(math.sin(t * 5)) * 1.5
+                ang = math.sin(t * 5) * 1.5 + wobble(hit, 1.0, 8, 12)
+            self.st.draw(g, img, x + w / 2, y + dy, img.get_height() / 4, anchor='midtop', angle=ang)
+            return
+        h = img.get_height() / 4
+        ang, dy, sx, sy = wobble(hit, 0.5, 9, 30), 0.0, 1.0, 1.0
+        if name == 'soma':                               # the bag that walks on its own
+            ph = t * 10 + x * 0.1
+            dy = -abs(math.sin(ph)) * 1.2
+            ang += math.sin(ph) * 5
+        elif name == 'lidaka':
+            sy = 1 + math.sin(t * 4 + x) * 0.04
+        if not ang and sy == 1.0 and not dy:
+            g.sprite(img, x, y - h, anchor='topleft')
+            return
+        self.st.draw(g, img, x + w / 2, y + dy, h, sx, sy, angle=ang)
+
+    def decor(self, g, name, x, y):
+        img = self.ctx.image(name + '.png')
+        h = img.get_height() / 4
+        if name == 'vecmamina':                          # the overtaking granny trots
+            ph = self.at * 11
+            self.st.draw(g, img, x + img.get_width() / 8, y - abs(math.sin(ph)) * 1.5, h,
+                         angle=math.sin(ph) * 3 - 4)
+        else:
+            g.sprite(img, x, y - h, anchor='topleft')
+
+    def token(self, g, x, y, age):
+        img = self.ctx.image('talons.png')
+        if age < 0.3:                                    # thrown in by the crowd: pops in
+            p = pop_in(age, 0.3)
+            self.st.draw(g, img, x, y, img.get_height() / 4, p, p)
+        else:
+            g.sprite(img, x, y, anchor='midbottom')
 
     def draw(self, g):
         s, ctx = self.s, self.ctx
         score_label = rules.T['score'] + ' '
+        ghosts = True
         for cmd in rules.draw(s):
             kind = cmd[0]
             if kind == 'bg':
@@ -214,6 +354,19 @@ class PedejaisTramvajs(Game):
                 if name.startswith('zakis'):
                     self.hare(g, name, x, y)
                     continue
+                if name == 'tramvajs':
+                    self.tram(g, x, y)
+                    continue
+                if name in rules.KINDS:
+                    self.obstacle(g, name, x, y, anchor)
+                    continue
+                if name == 'vecmamina':
+                    self.decor(g, name, x, y)
+                    continue
+                if name == 'talons':
+                    tok = next((t for t in s.tokens if abs(t[0] - x) < 0.01), None)
+                    self.token(g, x, y, self.tok_age.get(id(tok), 9.0) if tok else 9.0)
+                    continue
                 img = ctx.image(name + '.png')
                 if anchor == 'bc':
                     g.sprite(img, x, y, anchor='midbottom')
@@ -222,6 +375,9 @@ class PedejaisTramvajs(Game):
                 else:
                     g.sprite(img, x, y, anchor='topleft')
             elif kind == 'text':
+                if ghosts:                               # above the world, under the HUD
+                    self.draw_ghosts(g)
+                    ghosts = False
                 _, text, x, y, size, colour, align = cmd
                 scale = TEXT_SCALE[size]
                 if text.startswith(score_label):
@@ -230,6 +386,8 @@ class PedejaisTramvajs(Game):
                        align={'l': 'left', 'c': 'center', 'r': 'right'}[align],
                        shadow=g.pal.balsam, layer='hd')
             elif kind == 'bubble':
+                self.draw_ghosts(g)
+                ghosts = False
                 self._bubble(g, cmd[1], cmd[2], cmd[3])
             elif kind == 'bar':                          # the sprint bar
                 _, x, y, w, h, fill = cmd
@@ -237,6 +395,14 @@ class PedejaisTramvajs(Game):
                 pygame.draw.rect(g.hd, g.pal.balsam, pygame.Rect((x - 1) * k, (y - 1) * k, (w + 2) * k, (h + 2) * k))
                 pygame.draw.rect(g.hd, g.pal.plaster if fill >= 1 else g.pal.amber,
                                  pygame.Rect(x * k, y * k, max(0, w * fill) * k, h * k))
+
+    def draw_ghosts(self, g):
+        img = self.ctx.image('talons.png')
+        for gx, ga in self.ghosts:                       # taken talons spin up and fade
+            f = ga / 0.45
+            self.st.draw(g, img, gx, rules.GROUND - rules.TOKEN_ALT - 14 * ease_out_cubic(f),
+                         img.get_height() / 4 * (1 + 0.6 * f), abs(math.cos(f * 9)) * 0.8 + 0.2, 1,
+                         alpha=255 * (1 - f))
 
     def _bubble(self, g, text, tx, ty):
         """Speech bubble on the hd layer, kept on screen, tail pointing at (tx, ty)."""

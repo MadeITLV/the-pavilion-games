@@ -192,7 +192,10 @@ def hare():
 
 
 # ---------------------------------------------------------------- the tram
-def tram():
+def tram(passengers=False, face='stern'):
+    """The last tram. The passengers in the windows are separate sprites
+    (pasazieris1..3) that the game sways on the rails; passengers=True bakes
+    them in as before. face: 'stern', 'blink' or 'grin' (the conductor)."""
     w, h = 640, 440
     t, d = tile(w, h)
     x0, y0, x1, y1 = 6, 150, w + 30, 392          # body runs off the right edge
@@ -210,7 +213,7 @@ def tram():
         d.rounded_rectangle([wx, 176, wx + 88, 268], radius=8, fill=INK)
         d.rounded_rectangle([wx + 5, 181, wx + 83, 263], radius=5, fill=P['amber'])
         d.polygon([(wx + 5, 263), (wx + 5, 232), (wx + 44, 181), (wx + 62, 181)], fill=lite('amber', 0.45))
-        if i > 0:                                                               # passengers
+        if i > 0 and passengers:                                                # passengers
             d.ellipse([wx + 30, 214, wx + 58, 242], fill=dark('amber', 0.55))
             d.rounded_rectangle([wx + 22, 238, wx + 66, 264], radius=8, fill=dark('amber', 0.55))
     # the conductor leans out of the back window
@@ -222,8 +225,16 @@ def tram():
     d.rectangle([cx - 30, cy - 8, cx + 14, cy - 2], fill=INK)                   # cap peak, facing back
     d.rectangle([cx - 8, cy - 24, cx + 8, cy - 14], fill=P['amber'], outline=INK)
     for ex in (-14, 2):
-        d.rectangle([cx + ex, cy + 2, cx + ex + 5, cy + 10], fill=INK)
-    d.arc([cx - 16, cy + 8, cx + 4, cy + 22], 200, 340, fill=INK, width=3)      # stern mouth
+        if face == 'stern':
+            d.rectangle([cx + ex, cy + 2, cx + ex + 5, cy + 10], fill=INK)
+        elif face == 'blink':
+            d.rectangle([cx + ex - 1, cy + 6, cx + ex + 6, cy + 8], fill=INK)
+        else:                                                                   # squeezed with glee
+            d.line([(cx + ex - 1, cy + 9), (cx + ex + 2, cy + 4), (cx + ex + 6, cy + 9)], fill=INK, width=2)
+    if face == 'grin':
+        d.chord([cx - 17, cy + 8, cx + 5, cy + 24], 0, 180, fill=dark('carmine', 0.3), outline=INK, width=2)
+    else:
+        d.arc([cx - 16, cy + 8, cx + 4, cy + 22], 200, 340, fill=INK, width=3)  # stern mouth
     oval(d, [cx - 44, cy + 16, cx - 26, cy + 34], lite('plaster', 0.1), ow=3)   # hand on the sill
     # destination board
     box(d, [330, 158, 520, 174], 'balsam', r=3, ow=2)
@@ -236,7 +247,39 @@ def tram():
         d.ellipse([wx - 23, y1 - 15, wx + 23, y1 + 31], fill=P['concrete'])
         d.ellipse([wx - 8, y1, wx + 8, y1 + 16], fill=INK)
         d.arc([wx - 23, y1 - 15, wx + 23, y1 + 31], 180, 280, fill=lite('concrete', 0.5), width=4)
-    save(t, 'tramvajs')
+    return t
+
+
+FACE_BOX = (40, 216, 96, 256)       # the conductor's face on tramvajs.png, on the 2 px grid
+
+
+def passenger(kind):
+    """A passenger's silhouette against a lit window, 48x60. kind 0 bare head,
+    1 a hat, 2 a headscarf with a knot."""
+    t, d = tile(48, 60)
+    c = dark('amber', 0.55)
+    d.ellipse([10, 4, 38, 32], fill=c)
+    d.rounded_rectangle([2, 28, 46, 60], radius=8, fill=c)
+    if kind == 1:
+        d.rectangle([6, 6, 42, 10], fill=c)
+        d.rounded_rectangle([12, -2, 36, 8], radius=4, fill=c)
+    elif kind == 2:
+        d.polygon([(10, 20), (4, 30), (16, 26)], fill=c)
+        d.ellipse([6, 0, 42, 26], fill=c)
+    return t
+
+
+def people_frames(digitize=None):
+    """The tram (without passengers), the three passengers and the conductor's
+    blink and grin faces (crops of the tram at FACE_BOX). digitize, if given,
+    turns a drawn sprite into the shipped pixel look."""
+    dz = digitize or (lambda im: im)
+    out = {'tramvajs': dz(tram())}
+    for face in ('blink', 'grin'):
+        out['konduktors_' + {'blink': 'mirkst', 'grin': 'smaids'}[face]] = dz(tram(face=face)).crop(FACE_BOX)
+    for k in range(3):
+        out['pasazieris%d' % (k + 1)] = dz(passenger(k))
+    return out
 
 
 # ---------------------------------------------------------------- things to jump
@@ -529,6 +572,30 @@ def sounds():
     tone('durvis', [(180, 0.08, 10), (120, 0.25, 12)], vol=0.6)                 # doors thump shut
 
 
+def frames():
+    """Only the tram and its people, already digitized onto the grid that
+    tools/digitize_games.py gives the drawn sprites (so no photos are needed).
+    Usage: python3 make_assets.py --frames   (needs pillow and numpy)"""
+    import sys
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    sys.path.insert(0, os.path.join(root, 'tools'))
+    import digitize_games as dg
+    import photosprite as ps
+
+    def dz(im):
+        cell = dg.cell_for(im.height, None)
+        return dg.fitted(ps.pixelate(dg.fitted(im, dg.canvas_for(im.size, cell)), cell), im.size)
+    for name, im in people_frames(dz).items():
+        im.save(os.path.join(OUT, name + '.png'), optimize=True)
+        print('pedejais-tramvajs/%s: drawn, digitized' % name)
+
+
 if __name__ == '__main__':
-    hare(); tram(); ground_things(); hanging_things(); decor(); token(); backdrops(); sounds()
-    print('assets written to', OUT)
+    import sys
+    if '--frames' in sys.argv:
+        frames()
+    else:
+        for name, im in people_frames().items():
+            save(im, name)
+        hare(); ground_things(); hanging_things(); decor(); token(); backdrops(); sounds()
+        print('assets written to', OUT)

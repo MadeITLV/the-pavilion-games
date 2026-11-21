@@ -9,7 +9,7 @@ Palette: 90s Riga, the same nine colours the covers use.
 import sys, os, math
 from PIL import Image, ImageDraw
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else 'assets'
+OUT = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith('--') else 'assets'
 os.makedirs(OUT, exist_ok=True)
 
 P = dict(
@@ -283,6 +283,11 @@ def make_props():
     d.arc([24, 124, 50, 152], 180, 360, fill=INK, width=4)
     save(t, 'vecmamina')
 
+    save(judge(), 'tiesnesis')
+    save(judge(blink=True), 'tiesnesis_mirkst')     # animation frame: the judge blinks
+
+
+def judge(blink=False):
     # the duck that reads the verdict: front view, glasses, paper. 220x240
     t, d = tile(220, 240)
     head, body = dark('verdigris', 0.45), P['concrete']
@@ -296,13 +301,17 @@ def make_props():
     d.line([(90, 78), (130, 78)], fill=lite('amber', 0.6), width=3)
     for x in (88, 132):
         d.ellipse([x - 16, 40, x + 16, 70], fill=WHITE, outline=INK, width=4)
-        d.ellipse([x - 5, 52, x + 5, 62], fill=INK)
+        if blink:
+            d.ellipse([x - 13, 43, x + 13, 67], fill=head)
+            d.line([(x - 11, 57), (x + 11, 57)], fill=INK, width=4)
+        else:
+            d.ellipse([x - 5, 52, x + 5, 62], fill=INK)
     d.line([(104, 54), (116, 54)], fill=INK, width=4)
     d.polygon([(120, 150), (206, 138), (214, 224), (128, 236)], fill=lite('plaster', 0.5), outline=INK, width=3)
     for i in range(4):
         d.line([(136, 168 + i * 15), (198, 160 + i * 15)], fill=P['concrete'], width=3)
     capsule(d, (60, 170), (124, 190), 22, dark(body, 0.3))
-    save(t, 'tiesnesis')
+    return t
 
 
 # ------------------------------------------------------------------ backdrop
@@ -354,9 +363,29 @@ def make_backdrop():
     im.save(os.path.join(OUT, 'backdrop.png'))
 
 
-make_ducks()
-make_swan()
-make_hands()
-make_props()
-make_backdrop()
-print('ok', sorted(os.listdir(OUT)))
+def frames():
+    """Only the extra animation frames, already digitized onto the grid that
+    tools/digitize_games.py gives the drawn sprites (so no photos are needed).
+    Usage: python3 tools/make_assets.py --frames   (needs pillow and numpy)"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    root = os.path.dirname(os.path.dirname(os.path.dirname(here)))
+    sys.path.insert(0, os.path.join(root, 'tools'))
+    import digitize_games as dg
+    import photosprite as ps
+    dst = os.path.join(os.path.dirname(here), 'assets')
+    for name, im, like in (('tiesnesis_mirkst', judge(blink=True), 'tiesnesis'),):
+        cell = dg.cell_for(im.height, dg.HEIGHT['kanala-piles'][like])
+        out = dg.fitted(ps.pixelate(dg.fitted(im, dg.canvas_for(im.size, cell)), cell), im.size)
+        out.save(os.path.join(dst, name + '.png'), optimize=True)
+        print(f'kanala-piles/{name}: drawn, pixel {cell}')
+
+
+if '--frames' in sys.argv:
+    frames()
+else:
+    make_ducks()
+    make_swan()
+    make_hands()
+    make_props()
+    make_backdrop()
+    print('ok', sorted(os.listdir(OUT)))

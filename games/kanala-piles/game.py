@@ -6,12 +6,15 @@ The rules work in 1280 x 720 units, four per engine lo unit, which is also
 the scale the sprites are drawn at.
 """
 import math
+import random
 
 import pygame
 from rbg import Game, Result
+from rbg.juice import ease_out_cubic
 
 from . import rules
 from .ambient import CanalLife
+from .anim import Stretch, Blinker, Clocks, breathe, land, recoil, wobble, pop_in
 from .rules import Round
 
 U = 4.0                                   # rules units per lo unit
@@ -41,6 +44,16 @@ class KanalaPiles(Game):
         self.hurry = False
         self.wake_t = 0.0
         self.life = CanalLife(ctx)                # backdrop life, its own random stream
+        # character animation: draw-time only, its own random stream
+        self.arng = random.Random()
+        self.st = Stretch()
+        self.blink = Blinker(self.arng, every=(2.0, 4.5))
+        self.clk = Clocks()
+        self.at = 0.0
+        self.ghosts = []                          # caught ducks on their way to the basket
+        self.duck_fx = {}                         # id(swimmer) -> {"hop": age, "hit": age}
+        self.granny_seen = None                   # (x, age since she left) for her fade-out
+        self.lines_seen = 0
 
     def format_score(self, n):
         one = n % 10 == 1 and n % 100 != 11
@@ -76,6 +89,7 @@ class KanalaPiles(Game):
         for key in r.sounds:
             self._sound(key)
         self._feel(dt, ready, phase)
+        self._animate(dt, ready)
         if r.done:
             return self._result()
         return None
@@ -233,6 +247,79 @@ class KanalaPiles(Game):
             fx.ring(72, 110, 4, 40, pal.amber, 0.4, 2)
             ctx.sound("quack", 0.7, -5)
 
+    # ------------------------------------------------------------ animation
+    def _animate(self, dt, lunged):
+        """Clocks for draw-time animation. Reads the round, never changes it."""
+        r = self.round
+        self.at += dt
+        self.clk.tick(dt)
+        self.blink.tick(dt)
+        for hand in lunged:
+            self.clk.start("lunge_" + hand)
+        alive = {}
+        for sw in r.swimmers:
+            d = self.duck_fx.get(id(sw)) or {"sw": sw, "hop": 99.0, "hit": 99.0, "was_frozen": False}
+            if d["sw"] is not sw:
+                d = {"sw": sw, "hop": 99.0, "hit": 99.0, "was_frozen": False}
+            d["hop"] += dt
+            d["hit"] += dt
+            if sw.frozen > 0 and not d["was_frozen"]:
+                d["hop"] = 0.0                       # a clap: a jump of surprise
+            d["was_frozen"] = sw.frozen > 0
+            alive[id(sw)] = d
+        self.duck_fx = alive
+        for key, x, y, age, extra in r.floaters:
+            if age != 0.0:
+                continue
+            if key in ("NOKERTA", "ATRA", "ZELTA"):
+                hand = self._hand_near(x, y + 40)
+                if hand:
+                    self.clk.start("catch_" + hand)
+                self.clk.start("basket_catch")
+                name = {"NOKERTA": "pile", "ATRA": "pile_atra", "ZELTA": "pile_zelta"}[key]
+                self.ghosts.append(dict(name=name, x0=x / U, y0=y / U + 14, x1=rules.BASKET[0] / U,
+                                        y1=178 - 30, age=0.0, life=0.4))
+            elif key in ("GUMIJA", "BATONS"):
+                hand = self._hand_near(x, y + 40)
+                if hand:
+                    self.clk.start("yuck_" + hand)
+            elif key == "SSS":
+                sw = min((s for s in r.swimmers if s.kind == "GULBIS"),
+                         key=lambda s: abs(s.x - x) + abs(s.y - y), default=None)
+                if sw is not None and id(sw) in self.duck_fx:
+                    self.duck_fx[id(sw)]["hit"] = 0.0
+            elif key == "AIZBEGA":
+                self.clk.start("basket_escape")
+        if r.granny_x is not None:
+            self.granny_seen = [r.granny_x, -1.0]
+        elif self.granny_seen is not None:
+            if self.granny_seen[1] < 0:
+                self.granny_seen[1] = 0.0
+            self.granny_seen[1] += dt
+            if self.granny_seen[1] > 0.3:
+                self.granny_seen = None
+        if r.phase == "BEIGAS":
+            n = (r.t >= 1.2) + (r.t >= 2.0) + (r.t >= 2.8)
+            if n > self.lines_seen:
+                self.lines_seen = n
+                self.clk.start("judge_line")
+        keep = []
+        for gh in self.ghosts:
+            gh["age"] += dt
+            if gh["age"] < gh["life"]:
+                keep.append(gh)
+        self.ghosts = keep
+
+    def _hand_near(self, x, y):
+        best, bd = None, None
+        for hand, pos in self.hands.items():
+            if pos is None:
+                continue
+            d = math.hypot(pos[0] - x, pos[1] - y)
+            if bd is None or d < bd:
+                best, bd = hand, d
+        return best
+
     def _sound(self, key):
         own, builtin = SOUND.get(key, (None, "blip"))
         try:
@@ -249,9 +336,24 @@ class KanalaPiles(Game):
         self.life.birds(g)
 
         # the granny and her bread
+        st = self.st
         if r.granny_x is not None and r.bread:
             bt = r.bread["t"]
-            g.sprite(img("vecmamina.png"), r.granny_x / U - 10, 27, h=30, anchor="midbottom")
+            # pops up behind the railing, winds up, throws, settles
+            p = pop_in(bt, 0.25)
+            if bt < 0.18:
+                ang = 9 * ease_out_cubic(bt / 0.18)                    # leans back
+            elif bt < 0.4:
+                ang = 9 - 21 * ease_out_cubic((bt - 0.18) / 0.22)      # and throws
+            else:
+                ang = -12 * max(0.0, 1 - (bt - 0.4) / 0.5) + math.sin(self.at * 2.2) * 1.5
+            bx_, by_ = breathe(self.at, 0.5, 1.5, 0.02)
+            st.draw(g, img("vecmamina.png"), r.granny_x / U - 10, 27, 30, bx_ * p, by_ * p, angle=ang)
+        elif self.granny_seen is not None and self.granny_seen[1] >= 0:
+            a = self.granny_seen[1] / 0.3                                # ducks back down
+            st.draw(g, img("vecmamina.png"), self.granny_seen[0] / U - 10, 27, 30, 1 + 0.1 * a, 1 - 0.6 * a,
+                    alpha=255 * (1 - a))
+        if r.granny_x is not None and r.bread:
             f = min(1.0, bt / 0.6)
             bx = r.granny_x / U + 4 * (1 - f)
             by = 8 + (r.bread["y"] / U - 8) * f - math.sin(f * math.pi) * 14
@@ -266,16 +368,37 @@ class KanalaPiles(Game):
                 pygame.draw.ellipse(g.lo, self._tint(hand) if self.n == 2 else pal.lite(pal.tram, 0.45), rect, 1)
 
         for s in sorted(r.swimmers, key=lambda s: s.y):
-            bob = math.sin(s.age * 5 + s.home_y) * 0.6
-            tilt = 0
+            ph = s.age * 5 + s.home_y                    # each duck on its own phase
+            bob = math.sin(ph) * 0.6
+            tilt = math.sin(ph - 0.9) * 2.5              # rocks fore and aft as it paddles
+            sx = 1 - math.sin(ph) * 0.025                # and sits a little deeper on the down beat
+            sy = 1 + math.sin(ph) * 0.04
+            d = self.duck_fx.get(id(s))
             if s.scared > 0:
                 tilt = -12 * s.facing
+                sx, sy = 1.1, 0.9                        # flat out and stretched
             elif s.frozen > 0:                           # startled by a clap: bolt upright, not paddling
                 bob, tilt = -1.5, 10 * s.facing
+                sx, sy = 0.94, 1.08
             elif s.kind == "GUMIJA":
                 tilt = math.sin(s.age * 3) * 8           # it only bobs, it cannot paddle
-            g.sprite(img(SPRITE[s.kind]), s.x / U, s.y / U + bob + 4, anchor="midbottom",
-                     flip=s.facing < 0, angle=tilt)
+                sx = sy = 1.0
+            if d:
+                if d["hop"] < 0.3:                       # the clap made it jump
+                    bob -= math.sin(d["hop"] / 0.3 * math.pi) * 5
+                elif d["hop"] < 0.6:
+                    lx, ly = land(d["hop"] - 0.3, 0.3, 0.2)
+                    sx, sy = sx * lx, sy * ly
+                if d["hit"] < 0.6:                       # touched swan: puffs up and shakes
+                    tilt += wobble(d["hit"], 0.6, 10, 30)
+                    k = 0.15 * (1 - d["hit"] / 0.6)
+                    sx, sy = sx * (1 + k), sy * (1 + k)
+            if s.age < 0.3:
+                p = pop_in(s.age, 0.3)
+                sx, sy = sx * p, sy * p
+            im = img(SPRITE[s.kind])
+            st.draw(g, im, s.x / U, s.y / U + bob + 4, im.get_height() / 4, sx, sy,
+                    flip=s.facing < 0, angle=tilt)
 
         for x, y, age in r.splashes:
             g.sprite(img("plunks.png"), x / U, y / U + 8, h=40 * (0.6 + age), anchor="midbottom",
@@ -283,12 +406,24 @@ class KanalaPiles(Game):
 
         # the basket, with a few heads looking out of it
         bx, by = rules.BASKET[0] / U, 178
+        clk = self.clk
+        bsx, bsy = recoil(clk.age("basket_catch"), 0.35, 0.16)
+        bang = wobble(clk.age("basket_escape"), 0.6, 9, 26)
+        lift = 44 * (1 - bsy)
         for i in range(min(r.score, 4)):
             wob = math.sin(r.t * 6 + i * 1.7) * 1.2
-            g.sprite(img("pile.png"), bx - 16 + i * 11, by - 30 + wob, h=18, anchor="midbottom", flip=i % 2 == 1)
+            g.sprite(img("pile.png"), bx - 16 + i * 11 + bang * 0.3, by - 30 + wob + lift, h=18,
+                     anchor="midbottom", flip=i % 2 == 1)
+        for gh in self.ghosts:                           # a caught duck drops into the basket
+            f = gh["age"] / gh["life"]
+            e = ease_out_cubic(f)
+            gx = gh["x0"] + (gh["x1"] - gh["x0"]) * e
+            gy = gh["y0"] + (gh["y1"] - gh["y0"]) * f * f - math.sin(f * math.pi) * 22
+            st.draw(g, img(gh["name"] + ".png"), gx, gy, 27 * (1 - 0.45 * f),
+                    1 + 0.15 * math.sin(f * math.pi), 1 - 0.1 * math.sin(f * math.pi),
+                    anchor="center", flip=gh["x1"] < gh["x0"], angle=math.sin(f * 9) * 14)
         fx = self.fx
-        g.sprite(img("grozs.png"), bx, by, h=44 * fx.bump_scale("basket", 1.0, 0.2, 0.3),
-                 anchor="midbottom")
+        st.draw(g, img("grozs.png"), bx, by, 44, bsx * fx.bump_scale("basket", 1.0, 0.08, 0.3), bsy, angle=bang)
         g.text(ctx.t("hud.groza", n=r.score), bx, by - 16, pal.plaster, align="center",
                shadow=pal.balsam, layer="hd", scale=fx.bump_scale("score"))
 
@@ -299,11 +434,25 @@ class KanalaPiles(Game):
             grabbing = r.grab[hand] > 0
             name = "roka_tver.png" if grabbing else "roka.png"
             h = 62 if grabbing else 75
-            g.sprite(img(name), pos[0] / U, pos[1] / U - h * 0.18, h=h, flip=hand.startswith("R"))
+            x, y = pos[0] / U, pos[1] / U - h * 0.18
+            sx, sy, ang = 1.0, 1.0, 0.0
+            la = clk.age("lunge_" + hand)
+            if la < 0.25:                                # the fist shoots in and snaps shut
+                k = math.sin(la / 0.25 * math.pi)
+                sx, sy = 1 - 0.1 * k, 1 - 0.1 * k
+            ca = clk.age("catch_" + hand)
+            if ca < 0.35:                                # got one: the hand jerks back up with it
+                y -= math.sin(min(1.0, ca / 0.12) * math.pi / 2) * 5 * (1 - ca / 0.35)
+                lx, ly = recoil(ca, 0.35, 0.14)
+                sx, sy = sx * lx, sy * ly
+            ya = clk.age("yuck_" + hand)
+            if ya < 0.5:                                 # a rubber duck or a loaf: shake it off
+                ang = wobble(ya, 0.5, 14, 34)
+            st.draw(g, img(name), x, y, h, sx, sy, anchor="center", flip=hand.startswith("R"), angle=ang)
             if self.n == 2:                              # a cuff in the player's colour
                 k = g.scale
                 pygame.draw.rect(g.hd, self._tint(hand),
-                                 pygame.Rect((pos[0] / U - 7) * k, (pos[1] / U + h * 0.30) * k, 14 * k, 3 * k))
+                                 pygame.Rect((x - 7) * k, (pos[1] / U + h * 0.30) * k, 14 * k, 3 * k))
 
         for key, x, y, age, extra in r.floaters:
             text = ctx.t("float." + key, **extra)
@@ -317,8 +466,11 @@ class KanalaPiles(Game):
             tx = min(max(x / U, 50), 270)
             g.text(text, tx, max(4, y / U - age * 12), color, align="center", shadow=pal.balsam, layer="hd")
         for key, x, y, age, extra in r.floaters:
-            if key == "SODS" and age < 0.9:
-                g.sprite(img("sods.png"), x / U + 26, y / U - 6 - age * 10, h=30, angle=-12)
+            if key == "SODS" and age < 0.9:              # the fine slaps in, then fades
+                p = pop_in(age, 0.18)
+                a = 255 if age < 0.7 else 255 * (0.9 - age) / 0.2
+                self.st.draw(g, img("sods.png"), x / U + 26, y / U - 6 - age * 10, 30, p, p,
+                             anchor="center", angle=-12 + wobble(age, 0.4, 8, 30), alpha=a)
 
         self._hud(g)
         self._crowd_hint(g, r.cheer_ready, r.t)
@@ -369,7 +521,7 @@ class KanalaPiles(Game):
         panel = pygame.Rect(38 * k, 44 * k, 244 * k, 92 * k)
         pygame.draw.rect(g.hd, pal.balsam, panel.inflate(2 * k, 2 * k))
         pygame.draw.rect(g.hd, pal.daugava, panel)
-        g.sprite(ctx.image("tiesnesis.png"), 72, 134, h=64, anchor="midbottom")
+        self._judge(g, r.t - 1.2, key=r.verdict_key())
         key = r.verdict_key()
         x = 108
         g.text(ctx.t("verdict." + key, n=r.score), x, 54, pal.amber, layer="hd")
@@ -381,3 +533,19 @@ class KanalaPiles(Game):
                 if n:
                     g.text(ctx.t("verdict." + name, k=n), x, y, pal.concrete, layer="hd")
                     y += 13
+
+    def _judge(self, g, t, key):
+        """The judge duck: settles in, breathes, blinks, and gives each line a nod.
+        A zero gets a slow shake of the head instead."""
+        sx, sy = breathe(self.at, 0.0, 1.2, 0.02)
+        p = pop_in(t, 0.35)
+        sx, sy = sx * p, sy * p
+        ang, y = 0.0, 134
+        la = self.clk.age("judge_line")
+        if key == "SPRIEDUMS_0" and 0.8 <= t < 2.0:
+            ang = math.sin((t - 0.8) * 9) * 5 * (1 - (t - 0.8) / 1.2)
+        elif la < 0.35:
+            k = math.sin(la / 0.35 * math.pi)
+            sx, sy = sx * (1 + 0.04 * k), sy * (1 - 0.06 * k)      # a curt nod
+        name = "tiesnesis_mirkst.png" if self.blink.shut and t > 0.4 else "tiesnesis.png"
+        self.st.draw(g, self.ctx.image(name), 72, y, 64, sx, sy, angle=ang)

@@ -30,8 +30,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # It sets the size of one digitized pixel: two screen pixels on a 1280x720 window.
 HEIGHT = {
     "baravika": dict(alnis=92, baravika=52, tarpaina=52, musmire=52, seja=52, gailenes=36, grozs=46,
-                     omite=84, santims=30, kasete=30, zabaks=30),
-    "kanala-piles": dict(vecmamina=30, plunks=40, grozs=44, roka=60, roka_tver=60, sods=30, tiesnesis=64),
+                     omite=84, omite_mirkst=84, omite_prieks=84, santims=30, kasete=30, zabaks=30),
+    "kanala-piles": dict(vecmamina=30, plunks=40, grozs=44, roka=60, roka_tver=60, sods=30, tiesnesis=64,
+                         tiesnesis_mirkst=64),
     "jumta-balodis": dict(gailis=20, vela0=18, vela1=18, vela2=18, vela3=18, knagis=4, kakis=15, kakis_kepa=15,
                           kakis_mirkt=15, slaukis_mirkt=22, slaukis_sveic=22, vecmamina_dusmas=28,
                           slaukis=22, vecmamina1=28, vecmamina2=28, putekli=30, seklina=7, kaija1=13, kaija2=13,
