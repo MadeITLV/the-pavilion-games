@@ -251,26 +251,46 @@ class KeyboardSource(Source):
     def __init__(self, scale=1.0):
         self.puppet = Puppet(scale)
         self.fan = None                  # O: a bystander beside the play area
+        self.drive_fan = False           # F4: the keys and the mouse move the second puppet
         self.last = None
         self.acc = 0.0
 
     def handle_event(self, e):
-        if e.type in (pygame.KEYDOWN, pygame.KEYUP) and e.key in (pygame.K_o, pygame.K_l, pygame.K_j):
+        if e.type in (pygame.KEYDOWN, pygame.KEYUP) and e.key in (
+                pygame.K_o, pygame.K_l, pygame.K_j, pygame.K_i, pygame.K_F4):
             self.fan_key(e.key, e.type == pygame.KEYDOWN)
-        elif e.type == pygame.KEYDOWN:
-            self.puppet.key(e.key, True)
+            return
+        p = self.fan if self.drive_fan and self.fan is not None else self.puppet
+        if e.type == pygame.KEYDOWN:
+            p.key(e.key, True)
         elif e.type == pygame.KEYUP:
-            self.puppet.key(e.key, False)
-        elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
-            self.puppet.lunge[self.puppet.mouse_hand] = 0.0
+            p.key(e.key, False)
+        elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1 and p.mouse_hand:
+            p.lunge[p.mouse_hand] = 0.0
 
     def fan_key(self, key, down):
-        """O: a bystander walks in or leaves. L (hold): they cheer, hands up. J: they jump."""
+        """O: a second person walks in beside the play area, or leaves. L (hold): they
+        hold both hands up (a cheer, or the join pose). J: they jump. I: they step onto
+        the play area to become player two, or back out. F4: the keys and the mouse
+        move them instead of player one."""
         if key == pygame.K_o:
             if down:
-                self.fan = None if self.fan else Puppet(0.9 * self.puppet.k, x=1.25, z=3.1, track_id=2)
+                self.fan = None if self.fan else Puppet(0.9 * self.puppet.k, x=1.6, z=3.1, track_id=2)
                 if self.fan:
                     self.fan.mouse_hand = None
+                    self.fan.x = self.fan.home_x
+                self.drive_fan = False
+        elif key == pygame.K_F4:
+            if down and self.fan is not None:
+                self.drive_fan = not self.drive_fan
+                live, idle = (self.fan, self.puppet) if self.drive_fan else (self.puppet, self.fan)
+                for k in list(idle.keys):
+                    idle.key(k, False)
+                live.mouse_hand, idle.mouse_hand = "right", None
+        elif key == pygame.K_i:
+            if down and self.fan is not None:
+                inside = self.fan.home_x < 1.3
+                self.fan.home_x, self.fan.z = (1.6, 3.1) if inside else (0.85, 2.6)
         elif self.fan is not None:
             if key == pygame.K_l:
                 self.fan.key(pygame.K_u, down)
@@ -278,12 +298,14 @@ class KeyboardSource(Source):
                 self.fan.key(pygame.K_SPACE, True)
 
     def set_mouse(self, x, y):
-        self.puppet.mouse = (x, y)
+        (self.fan if self.drive_fan and self.fan is not None else self.puppet).mouse = (x, y)
 
     def hint(self, lock_state):
         # A real arm cannot stretch; the mouse arm can. Keep it out of the
         # body measurement taken while the player is being registered.
         self.puppet.mouse_live = lock_state in ("active", "lost")
+        if self.fan is not None:
+            self.fan.mouse_live = self.drive_fan
 
     def poll(self, now):
         if self.last is None:

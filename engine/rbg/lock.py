@@ -1,13 +1,15 @@
 """Player lock: turns 'every body in view' into 'the registered player'.
 
 A person registers by standing in the floor zone with both hands above the
-head. The lock then follows that one body and ignores everyone else.
+head. The lock then follows that one body and ignores everyone else. There is
+one lock per player slot; each is told which bodies the other has taken.
 """
 from .frames import Baseline, PlayerFrame, measures, MEASURE_KEYS, mid
 
 IDLE, ENROLLING, ACTIVE, LOST = "idle", "enrolling", "active", "lost"
 
 ZONE = dict(half_width=0.9, z_min=1.4, z_max=3.8)
+ZONE2_HALF_WIDTH = 1.3   # the second player may stand further out to the side
 HOLD = 1.5              # seconds of join pose
 BRIDGE = 0.5            # a gap this short is not shown as lost
 RELEASE = 10.0          # seconds away before the slot is freed
@@ -74,12 +76,16 @@ class PlayerLock:
         """Seconds the player has been missing (0 while seen)."""
         return self._gone
 
-    def update(self, bf):
-        """Feed one BodiesFrame. Returns a PlayerFrame while the player is seen."""
+    def update(self, bf, taken=(), open=True):
+        """Feed one BodiesFrame. Returns a PlayerFrame while the player is seen.
+        taken: track ids that belong to other players and are never ours.
+        open=False: do not start registering anybody new (the slot is closed)."""
         dt = 0.0 if self._last_t is None else max(0.0, min(0.5, bf.t - self._last_t))
         self._last_t = bf.t
-        bodies = [b for b in bf.bodies if b.complete]
+        bodies = [b for b in bf.bodies if b.complete and b.track_id not in taken]
         if self.state == IDLE:
+            if not open:
+                return None
             for b in bodies:
                 if in_zone(b, x_min=self.x_min, x_max=self.x_max) and (self.auto or join_pose(b)):
                     self.state, self.track_id = ENROLLING, b.track_id
