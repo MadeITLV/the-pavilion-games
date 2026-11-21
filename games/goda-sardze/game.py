@@ -234,14 +234,23 @@ class GodaSardze(Game):
         for side in self.sides:
             if self.n == 2:                                             # a mat in the player's colour
                 pygame.draw.rect(lo, side.colour, (side.cx - 14, FLOOR + 3, 28, 3))
-            self._guard(lo, side.pts, pal)
+            self._guard(lo, side.pts, pal, blink=(self.clock + side.i * 1.7) % 4.1 < 0.12)
             self._pigeon(g, side)
         self._watchers(g)
         self._hud(g)
 
     def _scene(self, g):
         lo, pal = g.lo, g.pal
-        lo.fill(pal.lite(pal.tram, 0.45))
+        sky = pal.lite(pal.tram, 0.45)
+        lo.fill(sky)
+        pygame.draw.rect(lo, pal.lite(sky, 0.12), (0, 70, W, 40))       # the sky pales toward the roofs
+        pygame.draw.rect(lo, pal.lite(sky, 0.24), (0, 110, W, 42))
+        clouds = self.ctx.image("makoni.png")                           # photographed clouds, drifting slowly
+        clouds.set_alpha(80)
+        cw = clouds.get_width()
+        off = -int(self.clock * 2.0) % cw
+        lo.blit(clouds, (off - cw, 4))
+        lo.blit(clouds, (off, 4))
         for i, x in enumerate(range(-10, W, 38)):                       # lindens along the boulevard
             h = 46 + (i * 17) % 14
             pygame.draw.rect(lo, pal.dark(pal.brick, 0.5), (x + 14, 150 - h, 4, h))
@@ -255,6 +264,13 @@ class GodaSardze(Game):
         g.text(self.ctx.t("inscription"), CX, 38, pal.dark(pal.concrete, 0.3), align="center")
         for i, (x, w) in enumerate(((88, 144), (76, 168))):             # two granite steps
             pygame.draw.rect(lo, pal.dark(pal.brick, 0.25 + 0.1 * i), (x, 140 + i * 6, w, 6))
+        for i, x in enumerate((92, 106, 121, 196, 210, 224)):             # flowers laid at the foot
+            stem = pal.dark(pal.verdigris, 0.2)
+            pygame.draw.line(lo, stem, (x, 145), (x + 5, 141), 1)
+            pygame.draw.line(lo, stem, (x + 2, 145), (x + 3, 140), 1)
+            for j, (dx, dy) in enumerate(((5, 140), (3, 139), (7, 141), (1, 141))):
+                col = pal.carmine if (i + j) % 3 else pal.white
+                lo.fill(col, (x + dx - 1, dy - 1, 2, 2))
         pygame.draw.rect(lo, pal.concrete, (0, 152, W, H - 152))
         for y in range(154, H, 6):                                      # cobbles
             for x in range((y // 6 % 2) * 6 - 6, W, 12):
@@ -262,8 +278,19 @@ class GodaSardze(Game):
                 pygame.draw.rect(lo, pal.dark(pal.concrete, 0.18), (x, y, 1, 6))
 
     @staticmethod
-    def _guard(surf, p, pal, flat=None):
+    def _guard(surf, p, pal, flat=None, blink=False):
         """A body drawn joint by joint as a guard in a greatcoat. flat = one colour, for the ghost."""
+        if not flat:                                                    # an ink outline first, as the other drawn people have
+            ink = pal.balsam
+            for a, b in BONES:
+                pygame.draw.line(surf, ink, p[a], p[b], 8)
+            sh, hp = (p["l_shoulder"], p["r_shoulder"]), (p["r_hip"], p["l_hip"])
+            pygame.draw.polygon(surf, ink, [(sh[0][0] - 4, sh[0][1] - 3), (sh[1][0] + 4, sh[1][1] - 3),
+                                            (hp[0][0] + 5, hp[0][1] + 7), (hp[1][0] - 5, hp[1][1] + 7)])
+            for n in ("l_wrist", "r_wrist"):
+                pygame.draw.circle(surf, ink, p[n], 4)
+            pygame.draw.circle(surf, ink, p["nose"], 7)
+            pygame.draw.rect(surf, ink, (p["nose"][0] - 8, p["nose"][1] - 10, 17, 8))
         coat = flat or pal.dark(pal.verdigris, 0.55)
         dark = flat or pal.balsam
         glove = flat or pal.plaster
@@ -285,6 +312,18 @@ class GodaSardze(Game):
         pygame.draw.rect(surf, flat or pal.carmine, (hx - 7, hy - 5, 15, 2))
         if flat:
             return
+        pygame.draw.rect(surf, pal.lite(coat, 0.18), (hx - 6, hy - 9, 5, 1))   # light on the cap's crown
+        pygame.draw.rect(surf, pal.balsam, (hx - 5, hy - 3, 11, 1))     # the peak's shadow
+        ey = hy - 1                                                     # a stern face that still blinks
+        if blink:
+            surf.fill(pal.balsam, (hx - 3, ey + 1, 2, 1))
+            surf.fill(pal.balsam, (hx + 2, ey + 1, 2, 1))
+        else:
+            surf.fill(pal.balsam, (hx - 3, ey, 2, 2))
+            surf.fill(pal.balsam, (hx + 2, ey, 2, 2))
+        surf.fill(pal.dark(SKIN, 0.25), (hx - 1, ey + 4, 3, 1))
+        for n in ("l_ankle", "r_ankle"):                                # polished boots catch the light
+            surf.fill(pal.lite(pal.balsam, 0.35), (p[n][0] - 2, p[n][1] - 2, 3, 1))
         mx = (body[2][0] + body[3][0]) / 2                              # belt and buttons
         my = (body[2][1] + body[3][1]) / 2
         pygame.draw.line(surf, pal.plaster, (wide[3][0] + 1, my + 1), (wide[2][0] - 1, my + 1), 2)
@@ -317,6 +356,11 @@ class GodaSardze(Game):
         w = max(6, int(11 * k))
         body_h, leg_h, head = int(13 * k), int(12 * k), max(5, int(8 * k))
         top = floor - leg_h - body_h
+        ink = (24, 28, 30)
+        pygame.draw.rect(lo, ink, (x - w // 2 - 1, top - 1, w + 2, body_h + leg_h + 1))   # outline
+        pygame.draw.rect(lo, ink, (x - head // 2 - 1, top - head - 1, head + 2, head + 2))
+        if hat:
+            pygame.draw.rect(lo, ink, (x - head // 2 - 2, top - head - 3, head + 4, 5))
         pygame.draw.rect(lo, legs, (x - w // 2, floor - leg_h, w // 2 - 1, leg_h))
         pygame.draw.rect(lo, legs, (x + 1, floor - leg_h, w // 2 - 1, leg_h))
         pygame.draw.rect(lo, shirt, (x - w // 2, top, w, body_h))
@@ -326,6 +370,10 @@ class GodaSardze(Game):
         else:
             pygame.draw.rect(lo, shirt, (x + d * (w // 2) - (0 if d > 0 else 2), top + 1, 3, int(10 * k)))
         pygame.draw.rect(lo, SKIN, (x - head // 2, top - head, head, head))
+        if head >= 7:                                        # two dot eyes, looking the way they face
+            ey = top - head + head // 2
+            lo.set_at((x - 1 - (1 if flip else 0), ey), ink)
+            lo.set_at((x + 2 - (1 if flip else 0), ey), ink)
         if hat:
             pygame.draw.rect(lo, hat, (x - head // 2 - 1, top - head - 2, head + 2, 3))
         return top - head                                    # y of the top of the head
