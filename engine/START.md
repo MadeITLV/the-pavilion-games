@@ -10,7 +10,13 @@ uv run engine/run.py
 This needs [uv](https://docs.astral.sh/uv/) (`brew install uv`, or
 `curl -LsSf https://astral.sh/uv/install.sh | sh`). `uv sync` makes the project's `.venv` with the
 right Python and pygame-ce. It also removes plain `pygame` if it was installed there, which clashes
-with pygame-ce.
+with pygame-ce. Both live in the same `pygame` folder, so that removal can break pygame-ce
+(`module 'pygame' has no attribute 'init'`). The engine then tells you this fix:
+
+```
+uv pip uninstall pygame pygame-ce
+uv sync --reinstall-package pygame-ce
+```
 
 ## Without the camera
 
