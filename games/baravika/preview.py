@@ -39,6 +39,14 @@ def main():
     screen = pygame.display.set_mode((W * K, H * K))
     pygame.display.set_caption("Baravika (priekšskatījums)")
 
+    # the shared effects module, if the engine is next door
+    FX = None
+    try:
+        sys.path.insert(0, os.path.join(HERE, "..", "..", "engine"))
+        from rbg.juice import FX
+    except Exception:
+        pass
+
     # ---- a very small stand-in for the engine package ----
     rbg = types.ModuleType("rbg")
 
@@ -68,6 +76,7 @@ def main():
 
         def __init__(self, seed):
             self.seed, self.rng = seed, random.Random(seed)
+            self.fx = FX(random.Random(f"fx:{seed}")) if FX else NoFX()
 
         def t(self, key, **kw):
             node = strings
@@ -80,8 +89,22 @@ def main():
                 images[name] = pygame.image.load(os.path.join(HERE, "assets", name)).convert_alpha()
             return images[name]
 
-        def sound(self, name, volume=1.0):
+        def sound(self, name, volume=1.0, pitch=None):
             pass
+
+        def combo_sound(self, n, volume=0.8):
+            pass
+
+    class NoFX:
+        """Swallows every effect call when the engine is not around."""
+        def bump_scale(self, name="score", base=1.0, *a, **kw):
+            return base
+
+        def combo(self, *a, **kw):
+            return 1
+
+        def __getattr__(self, name):
+            return lambda *a, **kw: None
 
     fonts, scaled = {}, {}
 
@@ -91,6 +114,10 @@ def main():
         def __init__(self):
             self.lo = pygame.Surface((W, H))
             self.hd = pygame.Surface((W * K, H * K), pygame.SRCALPHA)
+            self.off = (0, 0)
+
+        def nudge(self, dx, dy):
+            self.off = (self.off[0] + dx, self.off[1] + dy)
 
         def sprite(self, img, x, y, h=None, anchor="center", flip=False, angle=0, alpha=255):
             hpx = max(1, round((h if h else img.get_height() / 4) * K))
@@ -167,12 +194,19 @@ def main():
             down, hands = keys[pygame.K_DOWN], keys[pygame.K_b]
         inp.squat = max(0.0, min(1.0, inp.squat + (dt / 0.25 if down else -dt / 0.25)))
         inp.hands = 1.0 if hands else 0.0
+        fx = game.ctx.fx
         if result is None:
-            result = game.update(dt, inp)
+            fx.update(dt)
+            if not getattr(fx, "frozen", False):
+                result = game.update(dt, inp)
         g.hd.fill((0, 0, 0, 0))
+        g.off = (0, 0)
         game.draw(g)
-        screen.blit(pygame.transform.scale(g.lo, (W * K, H * K)), (0, 0))
-        screen.blit(g.hd, (0, 0))
+        fx.draw(g)
+        ox, oy = round(g.off[0] * K), round(g.off[1] * K)
+        screen.fill((0, 0, 0))
+        screen.blit(pygame.transform.scale(g.lo, (W * K, H * K)), (ox, oy))
+        screen.blit(g.hd, (ox, oy))
         pygame.display.flip()
         frame += 1
         if a.shots and (frame % a.every == 0 or result):
