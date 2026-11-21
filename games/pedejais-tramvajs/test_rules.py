@@ -58,13 +58,14 @@ def test_perfect_player_reaches_the_depot():
 
 def test_warm_up_is_free_and_a_stop_gives_a_carrot_back():
     s = rules.start(4)
-    t = 0.0
+    t, hits = 0.0, set()
     while s.spawned < rules.WARM_UP or any(not o.hit and not o.done for o in s.obstacles):
         rules.update(s, DT)
         t += DT
+        hits |= {id(o) for o in s.obstacles if o.hit}
         if s.spawned > rules.WARM_UP:
             break
-    assert s.stumbles == 0 and sum(o.hit for o in s.obstacles) >= 1, (s.stumbles, t)
+    assert s.stumbles == 0 and len(hits) >= 1, (s.stumbles, t)
     s = rules.start(4)
     s.stumbles = 2
     rules._arrive_at_stop(s)
@@ -146,6 +147,34 @@ def test_running_on_the_spot_before_a_stop_catches_the_tram():
     half = to_sprint(5, 0.4)
     assert lazy.score < half.score < keen.score
 
+def test_a_jump_or_a_squat_seen_a_moment_late_still_clears():
+    """A camera sees a move a moment after the body starts it. The hare may be in an
+    obstacle for rules.LATE seconds before it trips."""
+    def one(kind, late):
+        s = rules.start(1)
+        s.spawned = 99                       # past the warm-up
+        while s.phase != 'run':
+            rules.update(s, DT)
+        s.obstacles.clear()
+        s.next_spawn = 99.0
+        typ, width = rules.KINDS[kind][0], rules.KINDS[kind][1]
+        ob = rules.Obstacle(kind, rules.HARE_X + 60.0)
+        s.obstacles.append(ob)
+        t_in = None
+        for i in range(240):
+            left = ob.x + 3
+            if t_in is None and left < rules.HARE_X + rules.HARE_HALF:
+                t_in = s.t
+            go = t_in is not None and s.t - t_in >= late
+            rules.update(s, DT, jump=go and typ == 'g', squat=go and typ == 'h')
+            if ob.hit or ob.done:
+                break
+        return ob.hit
+    for kind in ('kaste', 'izkartne'):
+        assert not one(kind, rules.LATE - 0.04), kind
+        assert one(kind, rules.LATE + 0.08), kind
+
+
 if __name__ == '__main__':
     test_talons_reward_jumps_and_give_a_carrot_back()
     test_a_cheering_crowd_gets_talons_thrown()
@@ -155,4 +184,6 @@ if __name__ == '__main__':
     test_warm_up_is_free_and_a_stop_gives_a_carrot_back()
     test_gaps_are_humane()
     test_all_kinds_appear()
+    test_a_jump_or_a_squat_seen_a_moment_late_still_clears()
+    print('late moves: forgiven up to %.2f s' % rules.LATE)
     print('OK')
