@@ -269,6 +269,7 @@ class TirgusCirtiens(Game):
         self.rules = Rules(ctx.t, rng=ctx.rng, record=ctx.record, players=self.n)
         self.prev = {}          # last position of each hand
         self.hands = {}         # what to draw as cursors
+        self.trails = {}        # hand -> [[x, y, age], ...]: every hand leaves its own streak
         self.clock = 0.0
         self.shown_score = 0
         self.banner_seen = ""
@@ -286,6 +287,10 @@ class TirgusCirtiens(Game):
     def update(self, dt, inp):
         r = self.rules
         self.clock += dt
+        for hand in list(self.trails):
+            for pt in self.trails[hand]:
+                pt[2] += dt
+            self.trails[hand] = [pt for pt in self.trails[hand] if pt[2] < 0.18]
         for i, pl in enumerate(inp.players[:self.n]):
             for side in ("left", "right"):
                 hand = (i, side)
@@ -293,12 +298,17 @@ class TirgusCirtiens(Game):
                 if not p.tracked:
                     self.prev.pop(hand, None)
                     self.hands.pop(hand, None)
+                    self.trails.pop(hand, None)
                     continue
                 was = self.prev.get(hand)
                 if was and p.speed >= r.k["cut_speed"]:
                     if r.swing(was[0], was[1], p.x, p.y):    # cut along the hand's real path, tick by tick
                         self.ctx.sound("swish", 0.5)
                 r.hand(p.x, p.y, p.speed, dt)
+                if p.speed >= r.k["cut_speed"] and r.state == "play":
+                    self.trails.setdefault(hand, []).append([p.x, p.y, 0.0])
+                else:
+                    self.trails.pop(hand, None)              # a streak ends when the hand slows down
                 self.prev[hand] = (p.x, p.y)
                 self.hands[hand] = (p.x, p.y, p.speed >= r.k["cut_speed"])
             for ev in pl.events:
@@ -538,10 +548,11 @@ class TirgusCirtiens(Game):
 
         # ---- the hands
         s = g.scale
-        if len(r.trail) >= 2:
-            pts = [(x * s, y * s) for x, y, _ in r.trail]
-            pygame.draw.lines(g.hd, pal.amber, False, pts, 4 * s)
-            pygame.draw.lines(g.hd, pal.white, False, pts, 2 * s)
+        for trail in self.trails.values():                    # one streak per hand, never hand to hand
+            if len(trail) >= 2:
+                pts = [(x * s, y * s) for x, y, _ in trail]
+                pygame.draw.lines(g.hd, pal.amber, False, pts, 4 * s)
+                pygame.draw.lines(g.hd, pal.white, False, pts, 2 * s)
         for (i, side), (x, y, fast) in self.hands.items():
             g.sprite(img("hd/cimds.png"), x, y, h=20 if fast else 24, flip=(side == "left"))
             if self.n == 2:                              # a cuff in the player's colour
