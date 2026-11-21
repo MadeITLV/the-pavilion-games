@@ -210,6 +210,7 @@ def test_text_really_draws():
     from rbg.render import G
     pygame.display.init(); pygame.display.set_mode((1280, 720))
     g = G(4)
+    g.crt = "off"                  # exact colours are checked below
     assert g.font_mode == "alpha", g.font_mode
     back, ink = (36, 54, 79), (239, 230, 207)
     for mode in ("alpha", "key"):
@@ -734,19 +735,42 @@ def test_full_shell_flow():
     app.close()
 
 
-if __name__ == "__main__":
-    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
-    failed = 0
-    for t in tests:
-        try:
-            t()
-            print("ok  ", t.__name__)
-        except Exception:
-            failed += 1
-            import traceback
-            print("FAIL", t.__name__)
-            traceback.print_exc()
-    sys.exit(1 if failed else 0)
+def test_move_demos_and_join_hints():
+    """Every library move has a looping demonstration that really moves, the
+    practice screen shows it next to the player, and people in view are told
+    how to join."""
+    from rbg import ui
+    from rbg.app import T as T_
+    missing = [k for k in LIBRARY if k not in ui.SCRIPTS]
+    assert not missing, f"no demo for {missing}"
+    for kind in ui.SCRIPTS:
+        d = ui.Demo(kind)
+        first = dict(d.body().joints)
+        moved = 0.0
+        for _ in range(round(d.period * 30)):
+            d.step(1 / 30)
+            j = d.body().joints
+            moved = max(moved, max(abs(j[n][1] - first[n][1]) + abs(j[n][0] - first[n][0])
+                                   + abs(j[n][2] - first[n][2]) for n in first))
+        assert moved > 0.1, (kind, moved)
+    pygame.mouse.get_focused = lambda: False
+    app = make_app()
+    app.source.puppet.mouse_hand = None
+    app.source.puppet.z = 4.5                       # too far back to join
+    run_app(app, 0.5)
+    said = []
+    real = ui.callout
+    ui.callout = lambda g, x, y, text, *a, **k: said.append(text)
+    try:
+        run_app(app, 0.5)
+        assert app.state == "attract" and T_["closer"] in said, said
+        said.clear()
+        app.source.puppet.z = 2.5
+        run_app(app, 0.5)
+        assert T_["raise"] in said, said
+    finally:
+        ui.callout = real
+    app.close()
 
 
 def test_see_through_people():
@@ -802,3 +826,19 @@ def test_see_through_people():
     assert app.state == "play", app.state
     assert tinted(app, pal.amber) == 0
     app.close()
+
+
+if __name__ == "__main__":
+    tests = [v for k, v in sorted(globals().items()) if k.startswith("test_")]
+    failed = 0
+    for t in tests:
+        try:
+            t()
+            print("ok  ", t.__name__)
+        except Exception:
+            failed += 1
+            import traceback
+            print("FAIL", t.__name__)
+            traceback.print_exc()
+    sys.exit(1 if failed else 0)
+
