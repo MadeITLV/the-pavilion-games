@@ -3,6 +3,14 @@
 What changed on the shell screens (everything between games) and why. Newest first.
 Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
 
+## Round 9: each move twice
+
+- **Practice asks for each move twice.** Once can be luck; twice means the
+  player has found the move. The first success gives a soft blip, a small ring
+  and "VĒLREIZ!" (once more); two boxes beside "TU" tick green; the second
+  success gives the full "LABI!". A short gap stops one jump counting twice.
+  Enter still skips, and the 12 s auto-skip stays.
+
 ## Round 8: frame cost check
 
 R saw a lower frame rate with the webcam, so the shell screens were profiled at
