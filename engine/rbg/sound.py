@@ -133,6 +133,10 @@ BUILTIN = {
     "quack": lambda p: voice(600 * p, 0.13, "saw", 0.3, f1=380 * p, vib=0.06, decay=0.08),
     "boing": lambda p: voice(180 * p, 0.3, "tri", 0.5, f1=420 * p, vib=0.08, decay=0.15),
     # a small crowd: a swell of hiss with a few voices sliding up in it
+    # ice: two glassy partials with a click in front
+    "tink": lambda p: mix(voice(2637 * p, 0.25, "sine", 0.25, decay=0.08),
+                          voice(3951 * p, 0.18, "sine", 0.12, decay=0.05),
+                          voice(5000 * p, 0.01, noise=1.0, vol=0.2)),
     "cheer": lambda p: mix(voice(900 * p, 1.1, noise=1.0, vol=0.22, attack=0.25, decay=0.6),
                            *(voice(f * p, 0.9, "saw", 0.04, f1=f * 1.25 * p, attack=0.2, vib=0.05,
                                    decay=0.5) for f in (330, 392, 466, 523))),
@@ -172,6 +176,7 @@ MOODS = {
     "chase":  (MINOR, 9, 160, (0, 5, 6, 4, 0, 5, 3, 4), "drive", "fast", ("square", 0.5)),
     "polka":  (MIXO, 7, 150, (0, 0, 4, 4, 3, 3, 4, 0), "oompah", "polka", ("square", 0.25)),
     "groove": (DORIAN, 4, 118, (0, 3, 0, 3, 5, 4, 0, 4), "walk", "swing", ("square", 0.125)),
+    "frost":  (MIXO, 1, 128, (0, 6, 5, 6, 0, 6, 3, 4), "octave", "beat", ("square", 0.125)),
     "march":  (MAJOR, 3, 104, (0, 3, 4, 0, 5, 3, 4, 0), "oompah", "march", ("square", 0.5)),
     "menu":   (MAJOR, 0, 96, (0, 5, 3, 4, 0, 5, 3, 4), "root5", "none", ("tri", 0.5)),
 }

@@ -213,3 +213,11 @@ random stream, so a given seed plays differently than before.
   in a row climb the combo scale, KĀ AKMENS knocks grey chips and dust off
   the guard with a low thud, breaking a hold ends the chain with a hurt sound.
   No hit-stop added: this is the game about standing still.
+
+## Round 4c: Lāstekas
+
+- New music mood `frost` (mixolydian, 128 bpm, thin 12.5% pulse lead): bright
+  and a little nervous. New built-in `tink`, a glassy ice sound.
+- Snapped icicles tink and climb the combo scale with the clean streak, so a
+  run of five you hear building before the X2 lands. The thaw flashes amber,
+  shakes and speeds the music up for the last ten seconds.
