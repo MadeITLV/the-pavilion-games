@@ -30,6 +30,9 @@ With no depth (R: the webcam is the main input):
   is not a thrust). 1.6% lost on the webcam profile. The event's `x, y` is now where the
   hand aimed when the thrust began, because a hand thrust at the camera drifts toward
   the shoulder in the picture. The keyboard puppet's arm now does the same.
+  The games thread added a second webcam grab at the same time (a hand brought down
+  fast that stops); both are in, and one grab rests the hand for a moment so the arm
+  coming back is not counted as another.
 - `kick` lost 27%: a kick at the camera shows only its rise. It asks for 0.6 of
   `min_speed` when there is no depth. 5% lost now.
 - The lock dropped the player whenever a wrist or ankle was missing for a quarter of a
@@ -55,7 +58,7 @@ frame has (attract, menu and three games at 1280x720), less than before the draw
 work of the last round, so the engine is not what slows the camera; the meter shows
 which side is slow on the real machine.
 
-Tests: `uv run pytest engine/tests` (53 tests).
+Tests: `uv run pytest engine/tests` (55 tests).
 
 ## 2026-11-21: research, and three small things it asked for
 

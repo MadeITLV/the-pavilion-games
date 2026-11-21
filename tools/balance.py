@@ -127,9 +127,9 @@ def balodis(level, seed):
         ahead = [q for q in g.gates if q.x + q.w > core.PIGEON_X - 8]
         target = (ahead[0].top + ahead[0].wires) / 2 if ahead and ahead[0].x < core.PIGEON_X + 110 else 80.0
         for gl in g.gulls:                                 # a seen gull is flown around
-            if 0 < gl.x - core.PIGEON_X < 110 and abs(gl.y - target) < 20 and rng.random() < ok:
-                room_up = target - (ahead[0].wires if ahead else 10)
-                target += -22 if room_up > 30 and gl.y >= target - 4 else 22
+            if 0 < gl.x - core.PIGEON_X < 130 and decide(gl, ok, rng):
+                up = gl.y - 26 > 20 and (g.y <= gl.y or gl.y > 100)    # go over it, unless the sky is close
+                target = gl.y - 26 if up else gl.y + 26
                 break
         if wait <= 0:
             wobble = rng.uniform(-1, 1) * (1 - ok) * 60
@@ -229,7 +229,7 @@ def sardze(level, seed):
     rng = random.Random(seed * 7 + 7)
     body = {"MIERA": {}, "ROKAS_AUGSA": {"hands_up": 1.0}, "ROKAS_SANOS": {"arms_out": 1.0},
             "TUPIENS": {"squat": 0.8}, "SVERIES_L": {"lean": -0.7}, "SVERIES_R": {"lean": 0.7},
-            "SALUTS": {"salute": 0.9}}
+            "SALUTS": {"salute": 0.9}, "STARKIS": {"one_leg": 1.0}}
     r = rules.Round(seed)
     t, post, will, flinch = 0.0, -1, True, 0.0
     while not r.done and t < LIMIT:
@@ -286,9 +286,43 @@ def lastekas(level, seed):
     return play, r.score, dict(snapped=r.snaps, hits=r.hits, spring=r.won)
 
 
+def rosme(level, seed):
+    rules = load("rita-rosme", "rules")
+    ok, late, _ = SKILL[level]
+    rng = random.Random(seed * 7 + 9)
+    r = rules.Round(seed)
+    pace = {"iesacejs": 0.6, "videjais": 1.0, "meistars": 1.5}[level]     # of the base norm
+    t, due, side = 0.0, 0.0, 1
+
+    while not r.done and t < LIMIT:
+        p = {"fired": set(), "lean": 0.0, "one_leg": 0.0, "still": 0.0}
+        if r.phase == "WORK" and r.t >= late * 3:
+            kind, norm = rules.EXERCISES[r.key]
+            if kind == "hold":
+                level_ = 1.0 if rng.random() < ok ** 0.05 else 0.0        # wobbles now and then
+                p["one_leg"] = p["still"] = level_
+            else:
+                due -= DT
+                if due <= 0:
+                    due = rules.WORK / (norm * pace) * rng.uniform(0.8, 1.2)
+                    if kind == "sway":
+                        side = -side
+                    else:
+                        p["fired"].add(r.key)
+                p["lean"] = 0.6 * side if kind == "sway" else 0.0
+        elif r.phase == "FREE":
+            due -= DT
+            if due <= 0:
+                due = 0.5 / pace
+                p["fired"].add(rng.choice(rules.HARD + rules.WARM[:2]))
+        r.update(DT, [p], 0.0)
+        t += DT
+    return t - rules.END_CARD, r.score, dict(norms=r.norms[0], reps=r.total_reps[0])
+
+
 BOTS = {"tirgus-cirtiens": tirgus, "pedejais-tramvajs": tramvajs, "jumta-balodis": balodis,
         "kanala-piles": piles, "baravika": baravika, "uz-kortockam": kortockas,
-        "goda-sardze": sardze, "lastekas": lastekas}
+        "goda-sardze": sardze, "lastekas": lastekas, "rita-rosme": rosme}
 
 
 # ---------------------------------------------------------------- the report

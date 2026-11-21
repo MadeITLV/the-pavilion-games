@@ -29,7 +29,9 @@ SCRIPTS = {
     "arms_out": (2.6, [(0.3, K.K_g, True), (2.1, K.K_g, False)], None),
     "swing": (1.5, [], [(0.0, 236, 40), (0.55, 236, 40), (0.72, 110, 150), (1.5, 236, 40)]),
     "kick": (1.8, [(0.3, K.K_d, True), (1.2, K.K_a, True)], None),
-    "lunge": (1.5, [(0.5, K.K_x, True)], [(0.0, 196, 96), (1.5, 196, 96)]),
+    # shown as the grab any webcam sees: a hand up, then down fast
+    "lunge": (1.8, [], [(0.0, 214, 112), (0.4, 214, 112), (0.9, 216, 52), (1.15, 216, 52), (1.3, 214, 112),
+                        (1.8, 214, 112)]),
     "hand_to_mouth": (1.4, [(0.35, K.K_m, True)], None),
     "wave": (2.6, [(0.2, K.K_v, True), (2.2, K.K_v, False)], None),
     "hands_up": (2.6, [(0.3, K.K_u, True), (2.1, K.K_u, False)], None),

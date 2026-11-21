@@ -3,6 +3,27 @@
 What changed on the shell screens (everything between games) and why. Newest first.
 Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
 
+## Round 9: each move twice
+
+- **Practice asks for each move twice.** Once can be luck; twice means the
+  player has found the move. The first success gives a soft blip, a small ring
+  and "VĒLREIZ!" (once more); two boxes beside "TU" tick green; the second
+  success gives the full "LABI!". A short gap stops one jump counting twice.
+  Enter still skips, and the 12 s auto-skip stays.
+- The bubble over a person whose feet the camera cannot see now says
+  "ATKĀP, LAI KAMERA REDZ TAVAS KĀJAS!" instead of "PACEL ROKAS!", matching
+  the tracking thread's new framing hint.
+
+## Round 8: frame cost check
+
+R saw a lower frame rate with the webcam, so the shell screens were profiled at
+1920x1080 (scale 6) with the keyboard puppet. The shell's own drawing (demo
+figures, cursor, callouts, text) costs about 0.5 ms a frame. Most of the frame
+is `G.present` (scaling the 8-bit layer and blitting the full-screen hd layer):
+about 5 ms here, plus about 2.6 ms for the CRT overlay (`--crt off` removes it).
+- Score and profile lookups on shell screens now run once per screen visit
+  instead of every frame (`App.cached`).
+
 ## Round 7: a reminder when it isn't working
 
 Following the engine thread's research notes (docs/engine-research.md): re-show

@@ -167,6 +167,35 @@ def test_moves():
         assert r.inp.level("HANDS_LOW") < 0.1 and r.inp.level("HANDS_UP") < 0.1
 
 
+def test_a_grab_needs_no_depth():
+    """A hand brought down fast and stopped fires the lunge with no movement toward the
+    camera at all, so a plain webcam can play. Sweeps, slow hands and tracker jumps do not."""
+    r = Rig(); r.join()
+    p = r.p
+    p.mouse_hand, p.mouse_live = "right", True
+
+    def glide(a, b, seconds):
+        for i in range(1, round(seconds / DT) + 1):
+            k = i * DT / seconds
+            p.mouse = (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k)
+            r.step(DT)
+        r.step(0.3)
+
+    p.mouse = (214, 50); r.step(0.5); r.log.clear()
+    glide((214, 50), (216, 112), 0.15)                      # the dive
+    l = r.fired("LUNGE"); assert len(l) == 1 and l[0][1] == "right", r.log
+    at = r.inp.pointer("right"); assert abs(at.y - 112) < 10, at.y
+    r.log.clear()
+    glide((216, 112), (214, 50), 0.15)                      # back up, fast
+    glide((214, 50), (90, 70), 0.15)                        # a sweep sideways
+    glide((90, 70), (90, 130), 1.2)                         # slowly down
+    glide((90, 130), (90, 60), 0.4)
+    p.mouse = (90, 150); r.step(0.3)                        # the tracker jumps
+    assert not r.fired("LUNGE"), r.log
+    from rbg import ui                                      # and the demonstration shows that grab
+    assert not ui.SCRIPTS["lunge"][1] and ui.SCRIPTS["lunge"][2]
+
+
 def test_standing_and_squatting_is_not_leaving():
     r = Rig(); r.join()
     r.p.key(pygame.K_DOWN, True); r.step(3.0)
@@ -486,6 +515,38 @@ def run_app(app, seconds, events=()):
         app.step(1 / 60, events if i == 0 else ())
 
 
+def test_framing_hint_when_the_feet_are_out_of_the_picture():
+    """A laptop camera at arm's length sees no feet, so nobody can join. The attract
+    screen says what to do instead of just waiting."""
+    import run
+    from rbg.app import App, T
+    from rbg.frames import Body, BodiesFrame
+
+    class FakeCam(KeyboardSource):
+        name = "camera"
+
+        def poll(self, now):
+            return []
+
+    pygame.mouse.get_focused = lambda: False
+    args = run.parse(["--mute", "--data", tempfile.mkdtemp(), "--games", os.path.join(ROOT, "games")])
+    app = App(args, FakeCam())
+    full = Puppet(1.0, x=0.0, z=2.5); full.mouse_hand = None
+    b = full.body()
+    top = Body(1, {k: v for k, v in b.joints.items() if "ankle" not in k and "knee" not in k})
+    app.last_bodies = BodiesFrame(0.0, [top])
+    run_app(app, 1.0)
+    assert app.framing_hint() == T["see_feet"], app.framing_hint()
+    near = Body(1, {k: (x, y, 0.9) for k, (x, y, z) in b.joints.items()})
+    app.last_bodies = BodiesFrame(0.0, [near])
+    run_app(app, 1.0)
+    assert app.framing_hint() == T["too_near"], app.framing_hint()
+    app.last_bodies = BodiesFrame(0.0, [b])
+    run_app(app, 1.0)
+    assert app.framing_hint() is None
+    app.close()
+
+
 def test_camera_debugging_view():
     """F2 shows what the camera sees. It opens by itself when the camera failed,
     and the window still comes up to say why."""
@@ -695,8 +756,11 @@ def test_full_shell_flow():
     pup.mouse_hand = "right"; pup.mouse = tile.rect.center
     run_app(app, 2.5)
     assert app.state == "practice", app.state
+    run_app(app, 0.2, [key(pygame.K_SPACE)]); run_app(app, 0.8, [key(pygame.K_SPACE, False)])
+    assert app.sv["i"] == 0 and app.sv["reps"] == 1, app.sv          # each move twice
     run_app(app, 0.2, [key(pygame.K_SPACE)]); run_app(app, 1.5, [key(pygame.K_SPACE, False)])
     assert app.sv["i"] == 1, app.sv
+    run_app(app, 0.6, [key(pygame.K_DOWN)]); run_app(app, 0.6, [key(pygame.K_DOWN, False)])
     run_app(app, 0.6, [key(pygame.K_DOWN)]); run_app(app, 1.5, [key(pygame.K_DOWN, False)])
     assert app.state == "play", app.state
     # leave mid-round: pause, then come back

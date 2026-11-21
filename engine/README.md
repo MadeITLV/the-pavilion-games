@@ -111,7 +111,7 @@ Defaults are starting values to be tuned on the real camera.
 | `arms_out` | 1 when both arms are held out flat and still | same | no | `on` (0.6) |
 | `swing` | current speed of the fastest hand, 0 to 1 | same | once when a hand passes `min_speed`: `side`, `strength`, and the path so far `x0,y0` to `x,y`. To cut along the rest of the swing, follow `inp.pointer(side)` while its `.speed` stays high | `min_speed` (3.0 arm lengths per second) |
 | `kick` | 0 | 0 | once per kick, `side`, `strength` | `min_speed` (2.5 leg lengths per second), `flat_speed` (0.6: the share of `min_speed` asked for when the camera has no depth, where a kick at the camera shows only its rise) |
-| `lunge` | reach of the furthest hand toward the camera | same | once per lunge, `side`, `strength`, and `x,y` where the hand was aiming when the thrust began | `min_reach` (0.55 arm length), `min_speed` (1.5), `flat_rise` (0.3). Works with no depth too: a webcam sees the arm get shorter as it points at the camera |
+| `lunge` | reach of the furthest hand toward the camera | same | once per grab, `side`, `strength`, `x,y`. A grab is a hand thrust toward the camera (with depth the wrist's distance is read, on a webcam the arm is seen getting shorter; `x,y` is where the hand aimed when the thrust began) or a hand brought down fast that then stops (`x,y` where it landed) | `min_reach` (0.55 arm length), `min_speed` (1.5), `flat_rise` (0.3), `down_speed` (2.0 arm lengths per second), `down_drop` (0.25 arm length) |
 | `hand_to_mouth` | closeness of the nearer hand to the mouth | same | once each time a hand arrives, `side` | `on` (0.7) |
 | `wave` | 1 while a hand is waving | same | once per wave started, `side` | `on` (0.5), `min_swing` (0.12 arm lengths the hand must come back to count a turn), `turns` (2), `window` (0.9 s) |
 | `hands_up` | 1 when both wrists are above the head | same | no | `on` (0.6) |
@@ -178,7 +178,7 @@ round. Return a `Result` to save the score so far, or None (the default) to drop
 | `ctx.rng`, `ctx.seed` | a seeded `random.Random` and its seed; use it for all randomness |
 | `ctx.t(key, **fields)` | string from `strings.toml`, formatted with `str.format` |
 | `ctx.image(name)` | `pygame.Surface` loaded from `assets/name`, cached, with alpha |
-| `ctx.sound(name, volume=1.0, pitch=None)` | plays `assets/name.wav` or `.ogg`, or a built-in: `blip`, `hit`, `miss`, `coin`, `jump`, `lose`, `fanfare`, `pop`, `tick`, `whoosh`, `swish`, `thud`, `chop`, `splash`, `crunch`, `chime`, `step`, `hurt`, `power`, `count`, `go`, `quack`, `boing`, `bell`, `cheer`, `clap`. Built-ins shift a semitone at random so repeats don't grate; `pitch` (semitones) fixes it |
+| `ctx.sound(name, volume=1.0, pitch=None)` | plays `assets/name.wav` or `.ogg`, or a built-in: `blip`, `hit`, `miss`, `coin`, `jump`, `lose`, `fanfare`, `pop`, `tick`, `whoosh`, `swish`, `thud`, `chop`, `splash`, `crunch`, `chime`, `step`, `hurt`, `power`, `count`, `go`, `quack`, `boing`, `bell`, `tink`, `cheer`, `clap`. Built-ins shift a semitone at random so repeats don't grate; `pitch` (semitones) fixes it |
 | `ctx.combo_sound(n)` | a note that climbs a pentatonic scale with the nth hit of a chain |
 | `ctx.music(mood=None, hurry=False)` | the round's loop starts by itself; call this to switch mood or, with `hurry=True`, speed it up for the last seconds. `ctx.music_stop()` stops it |
 | `ctx.fx` | the round's effects, see "Game feel" below |
@@ -379,7 +379,7 @@ Palette (`g.pal.NAME`, RGB tuples, same as the covers): `balsam` (30,26,28),
 
 Each round gets a short chiptune loop written by the engine from the game's
 mood: `music = "folk"` in `game.toml` (one of `bouncy`, `folk`, `lilt`, `chase`,
-`polka`, `groove`, `march`, or `off`). Each game id gets its own melody. `--no-music` turns
+`polka`, `groove`, `march`, `frost`, or `off`). Each game id gets its own melody. `--no-music` turns
 it off; the pause screen ducks it.
 
 ## 6. Text table: `strings.toml`
@@ -538,7 +538,7 @@ sudo .venv/bin/python engine/run.py --input realsense   # RealSense colour + dep
 - `realsense` needs `pyrealsense2`. On macOS use the community build `pyrealsense2-macosx` and start with `sudo .venv/bin/python engine/run.py --input realsense`: macOS only gives the library USB access as administrator. The engine opens the RealSense once in a child process first, so a crash in the library becomes a message.
 - The camera is opened on the main thread before the window, which is what lets macOS show its camera permission prompt.
 - `--debug` or F2 shows the camera debugging view. A camera that failed to open does not stop the program: the view comes up and says why.
-- `webcam` needs no RealSense software and can read the D435's colour camera like any webcam. Every library move works with it. `lunge` reads the arm getting shorter instead of the hand's distance, and `kick` asks for less speed. Only `step` (a step toward the camera or back) is a guess, since distance comes from the size of the torso in the picture: leaning forward reads as stepping back.
+- `webcam` needs no RealSense software and can read the D435's colour camera like any webcam. Every library move works with it. `lunge` reads the arm getting shorter instead of the hand's distance and also fires on a hand brought down fast, and `kick` asks for less speed. Only `step` (a step toward the camera or back) is a guess, since distance comes from the size of the torso in the picture: leaning forward reads as stepping back.
 - A hand or foot the camera cannot find for a moment (behind the body, out of the picture) no longer loses the player: the joint keeps its last place against the hips, with confidence 0, and `pointer.tracked` goes False.
 - Mount the camera level at about chest height. The player stands 1.4 to 3.8 m away, within 0.9 m of the centre line.
 - `--record session.jsonl` saves what the camera saw (skeleton numbers only, no pictures); `--replay session.jsonl` plays it back.

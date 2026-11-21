@@ -2,12 +2,17 @@
 translates between the engine (rbg) and the rules, and adds the game feel:
 core.Rules notes what happened where in `events`, and react() turns each one
 into particles, pops and sounds through ctx.fx."""
+import math
+import random
+
 import pygame
 from rbg import Game, Result
+from rbg.juice import ease_out_back, ease_out_cubic
 
 from . import core
 from .ambient import ForestLife
-from .core import Rules, format_score, LANE_W, W, H, FOOT, SQUAT_PICK, ROUND_S
+from .anim import Stretch, Blinker, Clocks, breathe, land, recoil, wobble, pop_in
+from .core import Rules, format_score, LANE_W, W, H, HOR, FOOT, SQUAT_PICK, ROUND_S
 
 SOUNDS = {"plink": "coin", "plink3": "coin", "bzzt": "lose", "plop": "miss",
           "klik": "blip", "fanfara": "fanfare", "grab": "hit", "alnis": "blip", "ai": "miss"}
@@ -35,6 +40,16 @@ class Baravika(Game):
         self.last_sec = None
         self.hurry = False
         self.life = ForestLife(ctx.image)          # backdrop life, its own random stream
+        # character animation: draw-time only, its own random stream
+        self.arng = random.Random()
+        self.st = Stretch()
+        self.blink = Blinker(self.arng)
+        self.clk = Clocks()
+        self.at = 0.0                              # animation clock
+        self.bx = W / 2                            # the basket's drawn x, eased after the lane
+        self.ghosts = []                           # picked things on their way out
+        self.om_state = None
+        self.end_said = False
 
     def format_score(self, n):
         return format_score(n).upper()
@@ -59,6 +74,7 @@ class Baravika(Game):
         self.life.tick(dt)
         r.update(dt, {"lane": inp.value("JOSLA"), "squat": inp.level("TUPIES"),
                       "hands_low": inp.level("ABAS_ROKAS")})
+        self.animate(dt)
         for s in r.sounds:
             self.ctx.sound(SOUNDS.get(s, "blip"))
         self.feel(dt)
@@ -127,6 +143,7 @@ class Baravika(Game):
     def react(self, e, bx, by):
         fx, pal, k = self.fx, self.ctx.pal, e["kind"]
         x, y = e["x"], e["y"]
+        self.anim_react(e, bx, by)
         if k == "pick":
             col = pal.amber if e["item"] == "gailenes" else pal.brick
             n = fx.combo(window=5.0)
@@ -224,13 +241,230 @@ class Baravika(Game):
             elif r.score > 0 and r.score > (r.best or 0) and r.best:
                 fx.confetti(n=40)
 
+    # ---- character animation ------------------------------------------------
+    def animate(self, dt):
+        """Clocks for the draw-time animation. Reads the rules, never changes them."""
+        r = self.rules
+        self.at += dt
+        self.clk.tick(dt)
+        self.blink.tick(dt)
+        target = W / 2 + r.eff_lane * LANE_W
+        self.bx += (target - self.bx) * min(1.0, dt * 16)
+        if abs(target - self.bx) < 0.3:
+            self.bx = target
+        o = r.omite
+        st = o["state"] if o else None
+        if st != self.om_state:
+            if st == "come":
+                self.clk.start("om_come")
+            self.om_state = st
+        if r.phase in ("end", "done") and r.end_t > 1.2 and not self.end_said:
+            self.end_said = True
+            self.clk.start("om_end")                # her line on the end card: a little hop
+        keep = []
+        for gh in self.ghosts:
+            gh["age"] += dt
+            if gh["age"] < gh["life"]:
+                keep.append(gh)
+        self.ghosts = keep
+
+    def anim_react(self, e, bx, by):
+        k, x, y = e["kind"], e["x"], e["y"]
+        s = max(0.2, (y - HOR) / (FOOT - HOR))              # inverse of core.project
+        hgt = {"gailenes": 36}.get(e.get("item"), 30 if e.get("item") in core.JUNK else 52)
+        top = (bx, by - 26)
+        if k == "pick":
+            self.clk.start("catch")
+            self.ghosts.append(dict(name=e["item"], x0=x, y0=y + 2 * s, x1=top[0], y1=top[1] + 8,
+                                    h=hgt * s, age=0.0, life=0.26, how="fly"))
+            o = self.rules.omite
+            if o and o["state"] == "beaten":
+                self.clk.start("om_huff")
+        elif k == "musmire":
+            self.clk.start("hit")
+            self.ghosts.append(dict(name="musmire", x0=x, y0=y + 2 * s, h=52 * s, age=0.0,
+                                    life=0.22, how="burst"))
+        elif k == "tarpaina":
+            self.clk.start("yuck")
+            self.ghosts.append(dict(name="tarpaina", x0=x, y0=y + 2 * s, h=52 * s, age=0.0,
+                                    life=0.45, how="toss", side=1 if x < W / 2 else -1))
+        elif k == "junk":
+            self.ghosts.append(dict(name=e["item"], x0=x, y0=y + 2 * s, h=30 * s, age=0.0,
+                                    life=0.5, how="lift"))
+        elif k == "omite_took":
+            o = self.rules.omite
+            self.clk.start("om_glee")
+            if o:
+                item = o["item"]
+                going_flip = o["side"] <= 0
+                tx = o["x"] + (17 if going_flip else -17)
+                self.ghosts.append(dict(name=item["kind"], x0=x, y0=y + 2 * s, x1=tx, y1=FOOT - 20,
+                                        h=(36 if item["kind"] == "gailenes" else 52) * s,
+                                        age=0.0, life=0.3, how="fly"))
+        elif k in ("giant_grab", "giant_loose", "giant", "giant_drop"):
+            self.clk.start(k)
+            if k == "giant":
+                self.clk.start("catch_big")
+        elif k == "moose":
+            self.clk.start("moose")
+
+    def draw_ghost(self, g, gh):
+        img = self.ctx.image(gh["name"] + ".png")
+        f = gh["age"] / gh["life"]
+        if gh["how"] == "fly":                       # into the basket on an arc, shrinking
+            e = ease_out_cubic(f)
+            x = gh["x0"] + (gh["x1"] - gh["x0"]) * e
+            y = gh["y0"] + (gh["y1"] - gh["y0"]) * f * f - math.sin(f * math.pi) * 16
+            sc = 1 - 0.55 * f
+            self.st.draw(g, img, x, y, gh["h"] * sc, sx=1 - 0.15 * math.sin(f * math.pi),
+                         sy=1 + 0.2 * math.sin(f * math.pi), angle=f * 140)
+        elif gh["how"] == "burst":                   # the fly agaric puffs up and is gone
+            sc = 1 + 0.35 * ease_out_cubic(f)
+            self.st.draw(g, img, gh["x0"], gh["y0"], gh["h"] * sc, alpha=255 * (1 - f))
+        elif gh["how"] == "toss":                    # the wormy one is flung aside
+            x = gh["x0"] + gh["side"] * 50 * f
+            y = gh["y0"] - math.sin(f * math.pi) * 22 + 20 * f * f
+            self.st.draw(g, img, x, y, gh["h"] * (1 - 0.3 * f), angle=-gh["side"] * 260 * f,
+                         alpha=255 * min(1.0, 2.2 * (1 - f)))
+        else:                                        # a find held up to look at
+            y = gh["y0"] - 18 * ease_out_back(min(1.0, f * 2))
+            self.st.draw(g, img, gh["x0"], y, gh["h"] * (1 + 0.25 * f),
+                         alpha=255 * min(1.0, 3 * (1 - f)))
+
+    def draw_omite(self, g, c, end_card):
+        r, clk, t = self.rules, self.clk, self.at
+        face = "omite"
+        x, y, h, flip = c["x"], c["y"], c["h"], c["flip"]
+        sx, sy = breathe(t, 0.0, 1.4, 0.018)
+        ang = 0.0
+        if end_card:
+            a = r.end_t
+            p = pop_in(a, 0.4)
+            sx, sy = sx * p, sy * p
+            ea = clk.age("om_end")
+            if ea < 0.9:                             # her line: a pleased little hop
+                face = "omite_prieks"
+                if ea < 0.32:
+                    y -= math.sin(ea / 0.32 * math.pi) * 6
+                else:
+                    lx, ly = land(ea - 0.32, 0.35, 0.18)
+                    sx, sy = sx * lx, sy * ly
+        else:
+            o = r.omite
+            st, ot = o["state"], o["t"]
+            if st == "come":
+                step = ot * 5.5 * math.pi            # a quick determined waddle
+                y -= abs(math.sin(step)) * 2.2
+                travel = -o["side"]                  # she walks in from her side
+                ang = math.sin(step) * 3 - travel * 3
+            elif st == "took":
+                face = "omite_prieks"
+                if ot < 0.3:                         # got it: hop of glee
+                    y -= math.sin(ot / 0.3 * math.pi) * 6
+                    sx, sy = sx * 0.94, sy * 1.07
+                elif ot < 0.6:
+                    lx, ly = land(ot - 0.3, 0.3, 0.2)
+                    sx, sy = sx * lx, sy * ly
+                else:
+                    step = (ot - 0.6) * 7 * math.pi
+                    y -= abs(math.sin(step)) * 2.5
+                    ang = math.sin(step) * 4
+            else:                                    # beaten: a huff and a head shake, then off
+                ang = wobble(ot, 0.7, 6, 26)
+                if ot < 0.25:
+                    lx, ly = recoil(ot, 0.25, 0.12)
+                    sx, sy = sx * lx, sy * ly
+                if ot > 0.5:
+                    step = (ot - 0.5) * 6 * math.pi
+                    y -= abs(math.sin(step)) * 2
+                    ang += math.sin(step) * 3
+        if face == "omite" and self.blink.shut:
+            face = "omite_mirkst"
+        self.st.draw(g, self.ctx.image(face + ".png"), x, y, h, sx, sy, flip=flip, angle=ang)
+
+    def draw_item(self, g, c, it):
+        """A mushroom (or a find) on the path: sprouts with an overshoot, the one
+        in reach leans toward you a little, the giant strains as it is pulled."""
+        r = self.rules
+        age = it["age"]
+        grow = min(1.0, age / 0.5)
+        if grow <= 0:
+            return
+        full = c["h"] / grow
+        sx = sy = 1.0
+        ang = 0.0
+        if age < 0.5:
+            f = age / 0.5
+            p = ease_out_back(f)
+            sx, sy = p * (1 - 0.12 * math.sin(f * math.pi)), p * (1 + 0.12 * math.sin(f * math.pi))
+        h = full
+        if h * sy < 1:
+            return
+        if it["kind"] == "milzis":
+            if r.haul and r.haul["item"] is it:
+                pr = r.haul["progress"]
+                sx, sy = sx * (1 - 0.06 * pr), sy * (1 + 0.1 * pr)
+            ga = self.clk.age("giant_loose")
+            if ga < 0.4:
+                lx, ly = land(ga, 0.4, 0.2)
+                sx, sy = sx * lx, sy * ly
+        elif (r.phase == "play" and it["lane"] == r.eff_lane
+              and core.PICK_NEAR <= it["z"] <= core.PICK_FAR and not r._blocked(it["lane"])):
+            k = math.sin(self.at * 9 + id(it) % 7) * 0.035     # in reach: a small eager bob
+            sx, sy = sx * (1 - k * 0.5), sy * (1 + k)
+        self.st.draw(g, self.ctx.image(c["name"] + ".png"), c["x"], c["y"], h, sx, sy,
+                     flip=c["flip"], angle=ang, alpha=c["alpha"])
+
+    def draw_moose(self, g, c):
+        m = self.rules.moose
+        if m is None:
+            g.sprite(self.ctx.image("alnis.png"), c["x"], c["y"], h=c["h"], anchor="midbottom", flip=c["flip"])
+            return
+        x, y = c["x"], c["y"]
+        sx, sy = breathe(self.at, 1.0, 0.9, 0.012)
+        ang = 0.0
+        walking = m["state"] == "leave" or m["t"] < 0.8
+        if walking:
+            step = m["t"] * 4.5 * math.pi
+            y -= abs(math.sin(step)) * 2.5
+            ang = math.sin(step) * 2
+        else:
+            lx, ly = land(m["t"] - 0.8, 0.4, 0.12)     # pulls up and plants its feet
+            sx, sy = sx * lx, sy * ly
+        self.st.draw(g, self.ctx.image("alnis.png"), x, y, c["h"], sx, sy, flip=c["flip"], angle=ang)
+
+    def basket_pose(self):
+        """(dx, sx, sy, angle) for the basket and what is in it."""
+        r, clk = self.rules, self.clk
+        px = W / 2 + r.eff_lane * LANE_W
+        dx = self.bx - px
+        ang = max(-7.0, min(7.0, dx * 0.12))          # swings behind the step
+        sx, sy = recoil(clk.age("catch"), 0.3, 0.12)
+        if clk.within("catch_big", 0.45):
+            sx, sy = recoil(clk.age("catch_big"), 0.45, 0.25)
+        ang += wobble(clk.age("hit"), 0.6, 10, 24)    # the fly agaric empties it
+        ang += wobble(clk.age("yuck"), 0.35, 4, 30)
+        return dx, sx, sy, ang
+
     # ---- draw --------------------------------------------------------------
     def draw(self, g):
         k = g.scale
         fx = self.fx
         life = self.life
+        r = self.rules
         back = True                      # still drawing the forest itself (lo rects)
-        for i, c in enumerate(self.rules.draw()):
+        # the mushrooms in the order core.draw lists them, to know which sprite is which
+        trip = r.trip > 0
+        queue = []
+        for it in sorted(r.items, key=lambda i: -i["z"]):
+            if it["state"] == "grow":
+                queue.append(it)
+                if trip and it["kind"] not in core.JUNK:
+                    queue.append(None)   # the trip face over it
+        qi = 0
+        bdx, bsx, bsy, bang = self.basket_pose()
+        lift = 46 * (1 - bsy)            # the basket rim dips with the squash
+        for i, c in enumerate(r.draw()):
             op = c["op"]
             if i == 2:
                 life.far_wall(g)         # after the sky, under the drawn far trunks
@@ -254,11 +488,29 @@ class Baravika(Game):
                     else:
                         g.hd.fill(c["color"], box)
             elif op == "sprite":
-                if c["h"] >= 1:
-                    h = c["h"]
-                    if c["name"] == "grozs":
-                        h *= fx.bump_scale("basket", 1.0, 0.25, 0.3)
-                    g.sprite(self.ctx.image(c["name"] + ".png"), c["x"], c["y"], h=h,
+                name = c["name"]
+                if qi < len(queue):      # still on the path's things
+                    it = queue[qi]
+                    qi += 1
+                    if it is not None:
+                        self.draw_item(g, c, it)
+                        continue
+                if c["h"] < 1:
+                    continue
+                if name == "omite":
+                    self.draw_omite(g, c, end_card=c["h"] > 100)
+                elif name == "alnis":
+                    self.draw_moose(g, c)
+                elif name == "grozs":
+                    for gh in self.ghosts:   # picked things land in the basket, behind its front
+                        self.draw_ghost(g, gh)
+                    self.st.draw(g, self.ctx.image("grozs.png"), c["x"] + bdx, c["y"], c["h"],
+                                 bsx * fx.bump_scale("basket", 1.0, 0.12, 0.3), bsy, angle=bang)
+                elif name in ("baravika", "gailenes"):             # what is in the basket
+                    g.sprite(self.ctx.image(name + ".png"), c["x"] + bdx - bang * 0.4, c["y"] + lift,
+                             h=c["h"], anchor="midbottom", flip=c["flip"])
+                else:
+                    g.sprite(self.ctx.image(name + ".png"), c["x"], c["y"], h=c["h"],
                              anchor="midbottom", flip=c["flip"], alpha=c["alpha"])
             elif op == "text":
                 scale = 2 if c["size"] >= 12 else 1

@@ -32,6 +32,8 @@ FAT_FLAP = 0.03           # flap lift lost per seed eaten
 SPEED_START, SPEED_MAX = 58.0, 112.0
 SPEED_PER_M = 0.045
 GATE_GAP_START, GATE_GAP_MIN = 88.0, 54.0
+GULL_TAKES = 3              # seeds a gull steals from a pigeon that has some
+GULL_ROOM = 34.0            # a gull meets the pigeon at least this far from any gate
 GATE_SPACING = 150.0
 GRACE_M = 12.0            # clear run before the first obstacle
 ZONE_M = 180.0            # length of one district
@@ -126,6 +128,7 @@ class Balodis:
     crash_by: str = ""
     cheer_cd: float = 4.0         # seconds until the crowd can earn the next gift
     cheers: int = 0
+    stolen: int = 0             # seeds taken by gulls
     roomy: float = 0.0          # extra pixels of gap in every gate: the adapter sets it from the dial
 
     gates: list = field(default_factory=list)
@@ -342,10 +345,16 @@ class Balodis:
         if self._gull_t <= 0 and self.metres > 70:
             hard = min(1.0, self.metres / 400.0)
             on_bridge = self.zone == "tilts"
-            self._gull_t = self.rng.uniform(4.5, 8.5) * (0.55 if on_bridge else 1.0) * (1.2 - 0.5 * hard)
-            self.gulls.append(Gull(W + 20, max(16.0, min(130.0, self.y + self.rng.uniform(-10, 10))),
-                                   -self.rng.uniform(35, 60)))
-            self.events.append("kaija")
+            vx = -self.rng.uniform(35, 60)
+            meet = (W + 20 - PIGEON_X) / (self.speed - vx)           # seconds until it reaches the pigeon
+            crowded = any(g.x - self.speed * meet - GULL_ROOM < PIGEON_X < g.x + g.w - self.speed * meet + GULL_ROOM
+                          for g in self.gates)
+            if crowded:                                              # never a gull inside a gate: wait for open sky
+                self._gull_t = 0.4
+            else:
+                self._gull_t = self.rng.uniform(4.5, 8.5) * (0.55 if on_bridge else 1.0) * (1.2 - 0.5 * hard)
+                self.gulls.append(Gull(W + 20, max(16.0, min(130.0, self.y + self.rng.uniform(-10, 10))), vx))
+                self.events.append("kaija")
 
         # --- presents fall ---
         for p in self.presents:
@@ -434,6 +443,21 @@ class Balodis:
         return ""
 
     def _on_hit(self, what: str) -> None:
+        if what == "kaija" and self.fat > 0:
+            # Gulls want the bread, not the pigeon. One that reaches a pigeon with
+            # seeds in it takes up to three of them and leaves. Only an empty
+            # pigeon gets the beak.
+            took = min(GULL_TAKES, self.fat)
+            self.fat -= took
+            self.seeds = max(0, self.seeds - took)
+            self.stolen += took
+            gl = min(self.gulls, key=lambda q: abs(q.x - PIGEON_X) + abs(q.y - self.y))
+            self.gulls.remove(gl)
+            self.safe = 0.8
+            self.vy += 50.0
+            self.popups.append([PIGEON_X, self.y - 14, "ZAGLE", 0.0])
+            self.events.append("zagle")
+            return
         if self.luck or self.ushanka:
             # The first knock only costs the hat, so nobody is out in the first
             # seconds. A chimney sweep's luck is spent before the hat is.

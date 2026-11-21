@@ -92,6 +92,19 @@ class Rules(unittest.TestCase):
         self.assertTrue(g.cheer())
         self.assertTrue(g.ushanka)
 
+    def test_a_gull_steals_seeds_from_a_fed_pigeon_and_only_pecks_an_empty_one(self):
+        g = Balodis(seed=1)
+        g.update(DT, flap=0.6)
+        g.fat, g.seeds, g.safe = 5, 5, 0.0
+        g.gulls.append(core.Gull(core.PIGEON_X, g.y, -40.0))
+        g._on_hit("kaija")
+        self.assertEqual((g.fat, g.seeds, g.stolen), (2, 2, 3))
+        self.assertTrue(g.ushanka)
+        self.assertEqual(g.gulls, [])
+        g.fat = 0
+        g._on_hit("kaija")
+        self.assertFalse(g.ushanka)                   # nothing to steal: the hat goes
+
 
 if __name__ == "__main__":
     unittest.main()

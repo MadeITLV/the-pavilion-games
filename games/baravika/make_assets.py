@@ -226,7 +226,9 @@ def basket():
     return s
 
 
-def granny():
+def granny(face="open"):
+    """Omīte. face: "open" (stern, watching), "blink" (eyes shut a moment),
+    "glee" (got your mushroom: brows up, eyes squeezed, a smile)."""
     s = Sp(300, 440)
     coat, scarf, skin = P["tram"], P["carmine"], (232, 190, 160)
     # boots and legs
@@ -256,12 +258,23 @@ def granny():
         s.ell((106 + q * 26, 50 + (q % 2) * 10, 116 + q * 26, 60 + (q % 2) * 10), P["plaster"], 0)
     for x in (128, 166):
         s.ell((x - 15, 96, x + 15, 126), (240, 244, 240), 4)
-        s.ell((x - 5, 108, x + 3, 116), INK, 0)
+        if face == "open":
+            s.ell((x - 5, 108, x + 3, 116), INK, 0)
+        elif face == "blink":
+            s.line([(x - 9, 113), (x + 8, 113)], INK, 4)
+        else:                                        # squeezed shut with glee: ^ ^
+            s.line([(x - 9, 116), (x - 1, 107), (x + 8, 116)], INK, 4)
     s.line([(143, 110), (151, 110)], INK, 4)
-    s.line([(108, 92), (140, 86)], INK, 4)          # stern brows
-    s.line([(154, 86), (186, 92)], INK, 4)
-    s.line([(134, 140), (160, 138)], dark(skin, 0.5), 4)
-    s.ell((138, 120, 154, 134), dark(skin, 0.12), 3)
+    if face == "glee":
+        s.line([(108, 84), (140, 80)], INK, 4)      # brows up
+        s.line([(154, 80), (186, 84)], INK, 4)
+        s.ell((138, 120, 154, 134), dark(skin, 0.12), 3)
+        s.chord((132, 124, 162, 146), 0, 180, dark(skin, 0.55), 3)    # a grin
+    else:
+        s.line([(108, 92), (140, 86)], INK, 4)      # stern brows
+        s.line([(154, 86), (186, 92)], INK, 4)
+        s.line([(134, 140), (160, 138)], dark(skin, 0.5), 4)
+        s.ell((138, 120, 154, 134), dark(skin, 0.12), 3)
     return s
 
 
@@ -294,7 +307,29 @@ def moose():
     return s
 
 
-if __name__ == "__main__":
+FRAMES = {"omite_mirkst": lambda: granny("blink"), "omite_prieks": lambda: granny("glee")}
+
+
+def frames():
+    """Only the extra animation frames of omīte, already digitized onto the grid
+    tools/digitize_games.py gives the drawn people (so no photos are needed).
+    Usage: python3 make_assets.py --frames   (needs pillow and numpy)"""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    sys.path.insert(0, os.path.join(root, "tools"))
+    import digitize_games as dg
+    import photosprite as ps
+    dst = os.path.join(root, "games", "baravika", "assets")
+    for name, draw in FRAMES.items():
+        im = draw().im.resize((300, 440), Image.LANCZOS)
+        cell = dg.cell_for(im.height, dg.HEIGHT["baravika"]["omite"])
+        out = dg.fitted(ps.pixelate(dg.fitted(im, dg.canvas_for(im.size, cell)), cell), im.size)
+        out.save(os.path.join(dst, name + ".png"), optimize=True)
+        print(f"baravika/{name}: drawn, pixel {cell}")
+
+
+if __name__ == "__main__" and "--frames" in sys.argv:
+    frames()
+elif __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     bolete().save("baravika")
     bolete(worm=True).save("tarpaina")
@@ -306,5 +341,7 @@ if __name__ == "__main__":
     coin().save("santims")
     basket().save("grozs")
     granny().save("omite")
+    for name, draw in FRAMES.items():               # animation frames (omīte blinks, gloats)
+        draw().save(name)
     moose().save("alnis")
     print("sprites written to", OUT)
