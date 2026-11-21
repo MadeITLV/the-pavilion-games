@@ -2,6 +2,20 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 10x: Lāstekas in front of a photographed house
+
+The flat drawn wall is now a real house front: a palace photographed square on
+under a grey sky, digitized to 320 x 148 lo pixels and graded to plaster greys
+(and to warm amber when the sun comes out), with a few windows lit by lamplight.
+The icicles are cut from photos of real icicles, each straightened into the
+cone the game always drew; the game shows the bottom `len` of a 34-unit sprite,
+so the tip pixel sits exactly where the rules put the tip. They shine gold in
+the sun from their own sprites. The snow heap is a lump of photographed snow and
+the hats stacked on the player's head are a photographed knitted beanie in two
+colours. The roof edge, gutter, tape, caretaker and the player stay drawn.
+All scaled layers are made once and kept. `tools/digitize_lastekas.py` remakes
+the assets.
+
 ## Round 9: the scenes make their own noises
 
 Between the music and the hits, each game's scene now makes a quiet far-off sound
