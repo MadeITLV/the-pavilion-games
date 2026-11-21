@@ -154,6 +154,20 @@ BUILTIN = {
                           rest(0.05),
                           mix(voice(392 * p, 0.2, "square", 0.14, duty=0.4, decay=0.15),
                               voice(494 * p, 0.2, "square", 0.12, duty=0.4, decay=0.15))),
+    # ambience: small far-off sounds a scene makes by itself (see AMBIENCE)
+    "chirp": lambda p: seq(*(voice(f * p, 0.04, "sine", 0.22, f1=f * 1.25 * p, decay=0.03)
+                             for f in (3200, 3600, 3300))),
+    "cuckoo": lambda p: seq(voice(660 * p, 0.16, "sine", 0.3, decay=0.12), rest(0.06),
+                            voice(524 * p, 0.26, "sine", 0.3, decay=0.16)),
+    "woodpecker": lambda p: seq(*(seq(voice(1100 * p, 0.014, noise=0.6, vol=0.6, decay=0.008), rest(0.035))
+                                  for _ in range(9))),
+    "gull": lambda p: seq(voice(1300 * p, 0.14, "saw", 0.12, f1=1700 * p, vib=0.08, decay=0.1),
+                          voice(1500 * p, 0.2, "saw", 0.12, f1=1100 * p, vib=0.1, decay=0.12)),
+    "plip": lambda p: voice(900 * p, 0.08, "sine", 0.3, f1=1800 * p, decay=0.03),
+    "drip": lambda p: seq(voice(1400 * p, 0.04, "sine", 0.3, f1=2400 * p, decay=0.015), rest(0.05),
+                          voice(700 * p, 0.05, "sine", 0.12, decay=0.02)),
+    "dog": lambda p: seq(voice(260 * p, 0.09, "saw", 0.22, f1=180 * p, noise=0.3, decay=0.06), rest(0.12),
+                         voice(280 * p, 0.1, "saw", 0.22, f1=190 * p, noise=0.3, decay=0.06)),
     "cheer": lambda p: mix(voice(900 * p, 1.1, noise=1.0, vol=0.22, attack=0.25, decay=0.6),
                            *(voice(f * p, 0.9, "saw", 0.04, f1=f * 1.25 * p, attack=0.2, vib=0.05,
                                    decay=0.5) for f in (330, 392, 466, 523))),
@@ -197,6 +211,21 @@ MOODS = {
     "march":  (MAJOR, 3, 104, (0, 3, 4, 0, 5, 3, 4, 0), "oompah", "march", ("square", 0.5)),
     "menu":   (MAJOR, 0, 96, (0, 5, 3, 4, 0, 5, 3, 4), "root5", "none", ("tri", 0.5)),
 }
+# far-off one-shots a game's scene makes on its own, quietly, every few seconds:
+# (sounds, volume, pitch semitones). A game's manifest can set its own list with
+# ambience = ["name", ...] or switch it off with ambience = [].
+AMBIENCE = {
+    "baravika": (("cuckoo", "woodpecker", "chirp", "chirp"), 0.22, -2),
+    "goda-sardze": (("coo", "chirp", "chatter", "bell"), 0.16, -7),
+    "jumta-balodis": (("coo", "chirp", "chirp", "dog"), 0.16, 0),
+    "kanala-piles": (("gull", "quack", "plip", "plip"), 0.18, 0),
+    "lastekas": (("drip", "drip", "chirp", "plip"), 0.2, 0),
+    "pedejais-tramvajs": (("dog", "bell", "dog"), 0.12, -9),
+    "tirgus-cirtiens": (("chatter", "chatter", "coo", "bell"), 0.14, -3),
+    "uz-kortockam": (("dog", "chirp", "meow", "coo"), 0.14, -2),
+}
+AMBIENT_GAP = (4.0, 9.0)        # seconds between two of them
+
 MOOD_FOR_GAME = {
     "baravika": "folk",
     "jumta-balodis": "bouncy",
@@ -655,6 +684,26 @@ class Sound:
         self._music_key = None
         if self.ok and self._music_chan is not None:
             self._music_chan.fadeout(fade_ms)
+
+    def ambient(self, dt, game_id, sounds=None):
+        """Call every frame of play: now and then plays one of the scene's far-off
+        sounds. sounds overrides AMBIENCE for this game; an empty list is silence.
+        Uses its own random numbers, so a seeded round stays the same."""
+        if not self.ok:
+            return
+        rng = self.__dict__.setdefault("_amb_rng", random.Random())
+        if self.__dict__.get("_amb_game") != game_id:
+            self._amb_game = game_id
+            self._amb_left = rng.uniform(*AMBIENT_GAP) * 0.6
+        self._amb_left -= dt
+        if self._amb_left > 0:
+            return
+        self._amb_left = rng.uniform(*AMBIENT_GAP)
+        names, vol, pitch = AMBIENCE.get(game_id, ((), 0.0, 0))
+        if sounds is not None:
+            names, vol = tuple(sounds), vol or 0.16
+        if names:
+            self.play(rng.choice(names), vol, pitch=pitch + rng.choice((-1, 0, 0, 1)))
 
     def music_volume(self, v):
         """0..1 of the normal music level, e.g. 0.3 while paused."""

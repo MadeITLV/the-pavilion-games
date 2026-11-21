@@ -5,11 +5,11 @@ Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headles
 
 ## Round 12: no feet needed
 
-R's room is too small for the camera to see feet. The "why can't I join" hint
-now checks head to knees (`framed()` in app.py: nose, shoulders, elbows,
-wrists, hips, knees) and says "ATKĀP, LAI KAMERA REDZ TEVI LĪDZ CEĻIEM!"
-instead of asking to see the legs. The player lock itself (which still wanted
-ankles) belongs to the engine thread and is being relaxed there.
+R's room is too small for the camera to see feet. The engine thread now fills
+in ankles below the knees, so the shell's "why can't I join" hint only fires
+when the knees are missing and says "ATKĀP, LAI KAMERA REDZ TAVUS CEĻUS!".
+A test (`test_join_never_asks_for_feet`) keeps any hint from asking for legs
+or feet again.
 
 ## Round 11: single player only
 

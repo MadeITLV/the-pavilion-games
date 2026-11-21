@@ -96,21 +96,12 @@ T["make_room"] = "CITI GAIDA RINDĀ!"
 T["once_more"] = "VĒLREIZ!"
 T["hit"] = "HITS!"
 T["new"] = "JAUNA!"
-T["see_feet"] = "ATKĀP, LAI KAMERA REDZ TEVI LĪDZ CEĻIEM!"
+T["see_feet"] = "ATKĀP, LAI KAMERA REDZ TAVUS CEĻUS!"
 T["too_near"] = "ATKĀP TĀLĀK NO KAMERAS!"
 T["too_far"] = "NĀC TUVĀK KAMERAI!"
 T["to_middle"] = "NOSTĀJIES PA VIDU!"
 for _k, _v in T.items():
     assert not font.unsupported(_v.replace("{name}", "").replace("{s}", "").replace("{n}", "")), _k
-
-# What the camera must see before someone can join: head to knees. R's room is too small
-# to show feet, so the shell never asks for them.
-FRAMED = ("nose", "l_shoulder", "r_shoulder", "l_elbow", "r_elbow", "l_wrist", "r_wrist",
-          "l_hip", "r_hip", "l_knee", "r_knee")
-
-
-def framed(b):
-    return with_hands(b).has(*FRAMED)
 
 
 class Tile:
@@ -832,7 +823,7 @@ class App:
             if not b.has("l_hip", "r_hip"):
                 continue
             x, z = place(b)          # real metres: a webcam puts a child too far away
-            if not framed(b) and z >= ZONE["z_min"]:     # knees out of view: can't join
+            if not with_hands(b).complete and z >= ZONE["z_min"]:     # knees out of view: can't join
                 word = T["see_feet"]
             elif z > ZONE["z_max"]:
                 word = T["closer"]
@@ -854,9 +845,8 @@ class App:
             self.g.text(self.framing_hint(), LO_W / 2, 100, pal.carmine, align="center")
 
     def framing_hint(self):
-        """Why someone the camera sees cannot join: the knees are out of the picture (the
-        usual case with a laptop camera at arm's length), too near, too far, or off to the
-        side. None while nobody is seen or the person stands right."""
+        """Why someone the camera sees cannot join: the knees are out of the picture (feet
+        may be; the camera fills them in), too near, too far, or off to the side. None while nobody is seen or the person stands right."""
         if self.lock.state not in (IDLE, ENROLLING) or self.source.name in ("keyboard", "replay"):
             return None
         bodies = self.last_bodies.bodies if self.last_bodies else []
@@ -867,7 +857,7 @@ class App:
             x, z = place(b)
             if z < ZONE["z_min"]:
                 hint = T["too_near"]
-            elif not framed(b):
+            elif not with_hands(b).complete:
                 hint = T["see_feet"]
             elif z > ZONE["z_max"]:
                 hint = T["too_far"]
@@ -1259,6 +1249,8 @@ class App:
             self.fail(f"{type(e).__name__}: {e}")
             return
         self.sound.music_volume(0.3 if paused else 1.0)
+        if not paused:                      # the scene's own far-off sounds: birds, dogs, gulls
+            self.sound.ambient(dt, self.spec.id, getattr(self.spec, "ambience", None))
         if paused:
             self.draw_pause()
         if res is not None:
