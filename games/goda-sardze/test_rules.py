@@ -13,7 +13,7 @@ DT = 1 / 60
 BODY = {  # what the detectors read in each pose
     "MIERA": {}, "ROKAS_AUGSA": {"hands_up": 1.0}, "ROKAS_SANOS": {"arms_out": 1.0},
     "TUPIENS": {"squat": 0.8}, "SVERIES_L": {"lean": -0.7}, "SVERIES_R": {"lean": 0.7},
-    "SALUTS": {"salute": 0.9},
+    "SALUTS": {"salute": 0.9}, "STARKIS": {"one_leg": 1.0},
 }
 
 
@@ -39,6 +39,7 @@ def test_the_order_starts_easy_never_repeats_and_squats_once_late():
         assert len(o) == rules.POSTS and o[0] == "MIERA" and o[1] in ("ROKAS_AUGSA", "ROKAS_SANOS")
         assert all(a != b for a, b in zip(o, o[1:]))
         assert o.count("TUPIENS") == 1 and o.index("TUPIENS") >= rules.POSTS // 2
+        assert o.count("STARKIS") == 1 and o.index("STARKIS") >= rules.POSTS // 2
 
 
 def test_a_guard_like_stone_changes_the_guard_with_all_stars():
@@ -137,3 +138,16 @@ def test_every_string_the_game_can_ask_for_exists():
         assert s["tourist"][k]
     for _, k in rules.RANKS:
         assert s["rank"][k]
+
+
+def test_the_stork_forgives_a_wobble_that_other_poses_do_not():
+    for pose, survives in (("STARKIS", True), ("ROKAS_AUGSA", False)):
+        r = Round(1)
+        r.order = ["MIERA", pose] + r.order[2:]
+        run(r, 60, until="HOLD")
+        run(r, 60, pose=BODY["MIERA"], until="CALL")
+        run(r, 60, until="HOLD")
+        assert r.pose == pose
+        stars = r.stars
+        run(r, 1.5, pose=BODY[pose], motion=rules.MOVE_LIMIT * 1.3)
+        assert (r.stars == stars) == survives, pose

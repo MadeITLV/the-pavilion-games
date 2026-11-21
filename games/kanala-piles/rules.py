@@ -37,6 +37,9 @@ PAIR_T = 0.30                      # both hands catch a duck within this: one mo
 STREAK_N = 3                       # every this many catches in a row without a slip: one more duck
 RUSH = 8.0                         # the last seconds: the canal fills up and the basket holds
 RUSH_GAP = (0.30, 0.50)            # seconds between arrivals in the rush
+CLAP_GAP = 8.0                     # seconds between two claps that count
+FREEZE = 1.5                       # a clap startles the ducks: they sit still this long
+CLAP_TIP = 9.0                     # a player who has not clapped by now is told about it
 CHEER_GAP = 18.0                   # seconds between two loaves thrown for a cheering crowd
 
 # kind: (points, speed range in units per second, grab message key)
@@ -61,6 +64,7 @@ class Swimmer:
         self.x, self.y, self.vx = x, y, vx
         self.home_y = y
         self.scared = 0.0          # seconds left of fleeing
+        self.frozen = 0.0          # seconds left of sitting still after a clap
         self.age = 0.0
         self.gone = False
 
@@ -90,6 +94,9 @@ class Round:
         self._last_catch = {"L": -9.0, "R": -9.0}   # phase time of each hand's last real catch
         self.cheer_cd = 5.0        # seconds until the crowd can earn the next loaf
         self.cheers = 0
+        self.clap_cd = 0.0         # seconds until a clap counts again
+        self.claps = 0
+        self._tipped = False
 
         self.swimmers = []
         self.splashes = []         # [x, y, age]
@@ -240,6 +247,24 @@ class Round:
         return True
 
     # ------------------------------------------------------------ per frame
+    def clap(self, x=W / 2, y=LANES[1]):
+        """The player clapped: every real duck in sight freezes for a moment,
+        and the swan takes offence and leaves."""
+        if self.phase != "SPELE" or self.clap_cd > 0:
+            return False
+        self.clap_cd = CLAP_GAP
+        self.claps += 1
+        self._say("PLAUKS", x, y - 60)
+        self.sounds.append("plauks")
+        for s in self.swimmers:
+            if not -60 < s.x < W + 60:
+                continue
+            if s.kind in REAL and s.scared <= 0:
+                s.frozen = FREEZE
+            elif s.kind == "GULBIS":
+                s.scared = 1.5
+        return True
+
     def update(self, dt, hands=None, lunges=()):
         hands = hands or {}
         self.sounds = []
@@ -297,6 +322,11 @@ class Round:
             self.sounds.append("zelta_nak")
 
         self.cheer_cd = max(0.0, self.cheer_cd - dt)
+        self.clap_cd = max(0.0, self.clap_cd - dt)
+        if not self._tipped and self.t >= CLAP_TIP and not self.banner:
+            self._tipped = True
+            if not self.claps:
+                self._banner("SASIT", 2.5)
         if self._bread_at is not None and self.t >= self._bread_at and not self.bread:
             self._bread_at = None
             self._throw_bread("MAIZE", 5)
@@ -348,7 +378,9 @@ class Round:
         for s in self.swimmers:
             s.age += dt
             target_y = s.home_y
-            if s.scared > 0:
+            if s.frozen > 0 and s.scared <= 0:
+                s.frozen -= dt
+            elif s.scared > 0:
                 s.scared -= dt
                 s.x += s.vx * 1.6 * dt
                 if s.scared <= 0:
@@ -383,4 +415,5 @@ class Round:
         return {"score": self.score,
                 "details": {"caught": self.caught, "fines": self.fines,
                             "fooled": self.fooled, "escaped": self.escaped,
-                            "pairs": self.pairs, "streak": self.best_streak, "cheers": self.cheers}}
+                            "pairs": self.pairs, "streak": self.best_streak, "cheers": self.cheers,
+                            "claps": self.claps}}

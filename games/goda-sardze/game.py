@@ -49,7 +49,8 @@ def _shapes():
              "l_hip": (-0.08, 0.30), "r_hip": (0.08, 0.30), "l_knee": (-0.17, 0.24), "r_knee": (0.17, 0.24),
              "l_ankle": (-0.10, 0.0), "r_ankle": (0.10, 0.0)}
     salute = dict(base, r_elbow=(0.25, 0.83), r_wrist=(0.07, 0.94))
-    return {"MIERA": base, "ROKAS_AUGSA": up, "ROKAS_SANOS": out, "TUPIENS": squat,
+    stork = dict(base, r_knee=(0.16, 0.36), r_ankle=(0.08, 0.20))
+    return {"STARKIS": stork, "MIERA": base, "ROKAS_AUGSA": up, "ROKAS_SANOS": out, "TUPIENS": squat,
             "SVERIES_L": _lean(base, -24), "SVERIES_R": _lean(base, 24), "SALUTS": salute}
 
 
@@ -92,7 +93,8 @@ class GodaSardze(Game):
         self.people = list(crowd.people) if crowd else []
         cheer = bool(crowd and (crowd.cheered or crowd.jumps))
         pose = {"hands_up": inp.level("ROKAS_AUGSA"), "arms_out": inp.level("ROKAS_SANOS"),
-                "squat": inp.level("TUPIENS"), "lean": inp.value("SVERIES"), "salute": inp.level("SALUTS")}
+                "squat": inp.level("TUPIENS"), "lean": inp.value("SVERIES"), "salute": inp.level("SALUTS"),
+                "one_leg": inp.level("VIENA_KAJA")}
         stars = r.stars
         r.update(dt, pose, motion, cheer)
         hx, hy = self.pts["nose"][0], self.pts["nose"][1] - 16
