@@ -728,6 +728,9 @@ def test_mouse_hand_in_a_direct_game():
             app.step(1 / 60, ev)
             inp.tick(1 / 60, app.frames)
             n += len(inp.events)
+        for _ in range(12):             # the arm comes back out after a lunge
+            app.step(1 / 60)
+            inp.tick(1 / 60, app.frames)
         p = inp.pointer("right")
         assert abs(p.x - mouse[0]) < 2 and abs(p.y - mouse[1]) < 2, (mouse, p.x, p.y)
     assert n == 12, n

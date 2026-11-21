@@ -63,6 +63,7 @@ class PlayerLock:
         self._acc = []
         self._drop = 0.0
         self._last_pos = None
+        self._last_body = None
         self._last_t = None
         self._gone = 0.0
 
@@ -82,7 +83,8 @@ class PlayerLock:
         open=False: do not start registering anybody new (the slot is closed)."""
         dt = 0.0 if self._last_t is None else max(0.0, min(0.5, bf.t - self._last_t))
         self._last_t = bf.t
-        bodies = [b for b in bf.bodies if b.complete and b.track_id not in taken]
+        bodies = [b for b in (self._mend(b) for b in bf.bodies)
+                  if b.complete and b.track_id not in taken]
         if self.state == IDLE:
             if not open:
                 return None
@@ -116,6 +118,7 @@ class PlayerLock:
             self.state, self._gone = ACTIVE, 0.0
             self.track_id = b.track_id
             self._last_pos = b.hip
+            self._last_body = b
             if b.color:
                 self.color = b.color
             return PlayerFrame(bf.t, self.slot, b, self.base)
@@ -126,6 +129,23 @@ class PlayerLock:
         if self._gone > RELEASE:
             self.release()
         return None
+
+    def _mend(self, b):
+        """Our own player with a hand or a foot the camera cannot find just now (behind
+        the body, out of the picture) is still our player. The missing joints keep
+        their last place against the hips, marked with confidence 0, so the game goes
+        on reading the rest of the body instead of losing the player."""
+        last = self._last_body
+        if (self.state != ACTIVE or last is None or b.track_id != self.track_id or b.complete
+                or not b.has("l_shoulder", "r_shoulder", "l_hip", "r_hip")):
+            return b
+        h0, h1 = last.hip, b.hip
+        joints, conf = dict(b.joints), dict(b.conf)
+        for n, p in last.joints.items():
+            if n not in joints:
+                joints[n] = (p[0] + h1[0] - h0[0], p[1] + h1[1] - h0[1], p[2] + h1[2] - h0[2])
+                conf[n] = 0.0
+        return type(b)(b.track_id, joints, conf, b.color, b.raw)
 
     def _finish_enrol(self):
         n = len(self._acc)
@@ -142,6 +162,7 @@ class PlayerLock:
         last = self._acc[-1]
         self.color = last.color
         self._last_pos = last.hip
+        self._last_body = last
         self._acc = []
         self.state, self.progress, self._gone = ACTIVE, 1.0, 0.0
         self.events.append("registered")

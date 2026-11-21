@@ -3,6 +3,63 @@
 Newest first. Each entry says what changed and why. The contract itself is in
 `engine/README.md`.
 
+## 2026-11-21: moves measured against a rough camera, and every move without depth
+
+Until now detectors were only ever run against the keyboard puppet, which is perfect.
+`rbg.sources.noisy` spoils any source the way a pose model does (frame rate, dropped
+frames, jitter, a wrist that jumps for one frame or goes missing, delay; profile
+`webcam` also has no depth) and `engine/tools/movecheck.py` counts what each move then
+loses or invents. `uv run engine/run.py --noise webcam` plays through the same picture.
+
+What the first measurement showed, and what was changed for it (usual picture, 30 a second):
+
+| move | before | after | change |
+| --- | --- | --- | --- |
+| swing | 21 false fires a minute standing still | 0 | fires only when the frame before moved the same way; a misplaced wrist jumps out and back |
+| wave | 33% lost, 12 extra a minute | 0% lost, 0 extra | turns counted by distance travelled back, not by speed; stays on while the waving goes on |
+| steer | 52 switch-ons a minute while fidgeting | 0.2 | hands must be clearly above the hips (hanging arms end at hip height) |
+| still | flickered 12 times a minute standing still | 0.7 | each joint is the middle of its last three places, speed over 0.15 s |
+| run | 10% of steps lost | 3% | the lifted foot is compared with the other foot, not with a fixed height |
+| arms out | dropped out 1 to 4 times a minute | under 1 | holds more loosely once held |
+| kick | 1.3 false fires a minute on a webcam | 0 | same two-frame rule as swing |
+
+With no depth (R: the webcam is the main input):
+
+- `lunge` lost every fire, because it read only the hand's distance. It now also reads
+  the arm getting shorter in the picture (both halves of the arm, so a hand at the face
+  is not a thrust). 1.6% lost on the webcam profile. The event's `x, y` is now where the
+  hand aimed when the thrust began, because a hand thrust at the camera drifts toward
+  the shoulder in the picture. The keyboard puppet's arm now does the same.
+  The games thread added a second webcam grab at the same time (a hand brought down
+  fast that stops); both are in, and one grab rests the hand for a moment so the arm
+  coming back is not counted as another.
+- `kick` lost 27%: a kick at the camera shows only its rise. It asks for 0.6 of
+  `min_speed` when there is no depth. 5% lost now.
+- The lock dropped the player whenever a wrist or ankle was missing for a quarter of a
+  second (21 times in the rough runs). It now keeps the player and fills the joint from
+  its last place, confidence 0. Why: hands leave the picture and hide behind bodies all
+  the time, and a game should not pause for that.
+
+Still true after tuning, and not fixable in a detector: **frame rate matters far more
+than jitter.** Lost fires by camera frames a second (flap / kick / lunge / clap): 30: 0 /
+1 / 0 / 2 percent; 20: 5 / 10 / 5 / 6; 15: 13 / 14 / 8 / 10; 10: 21 / 12 / 29 / 16.
+Tripling the jitter at 30 a second costs almost nothing. So for quick moves a smaller
+pose model at 25 to 30 a second beats a steadier one at 15. Slow poses (squat, lean,
+hands up, lane, reach, step) lose nothing even at 15.
+
+Delay: a fire arrives 110 to 190 ms after the clean reading on the usual picture (90 ms
+of that is the camera), wave and flap near 300 ms. Games should keep using
+`inp.recent()` for anything timed.
+
+**Frame meter.** F1 now shows screen and camera frames a second and the engine's own
+milliseconds a frame; the journal gets a `perf` line once a minute. Why: R saw the
+webcam's frame rate fall. Measured here the engine costs 3 to 5 ms of the 16.7 ms a
+frame has (attract, menu and three games at 1280x720), less than before the drawing
+work of the last round, so the engine is not what slows the camera; the meter shows
+which side is slow on the real machine.
+
+Tests: `uv run pytest engine/tests` (55 tests).
+
 ## 2026-11-21: research, and three small things it asked for
 
 `docs/engine-research.md` lists what Kinect designers and public-display studies found,

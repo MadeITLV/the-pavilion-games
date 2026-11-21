@@ -110,20 +110,20 @@ Defaults are starting values to be tuned on the real camera.
 | `flap` | 0 | 0 | once per downstroke of both arms, `strength` 0 to 1 | `min_speed` (2.0 arm lengths per second) |
 | `arms_out` | 1 when both arms are held out flat and still | same | no | `on` (0.6) |
 | `swing` | current speed of the fastest hand, 0 to 1 | same | once when a hand passes `min_speed`: `side`, `strength`, and the path so far `x0,y0` to `x,y`. To cut along the rest of the swing, follow `inp.pointer(side)` while its `.speed` stays high | `min_speed` (3.0 arm lengths per second) |
-| `kick` | 0 | 0 | once per kick, `side`, `strength` | `min_speed` (2.5 leg lengths per second) |
-| `lunge` | reach of the furthest hand toward the camera | same | once per grab, `side`, `strength`, `x,y`. A grab is a hand thrust toward the camera (depth camera only) or a hand brought down fast that then stops (any webcam) | `min_reach` (0.55 arm length), `min_speed` (1.5), `down_speed` (2.0 arm lengths per second), `down_drop` (0.25 arm length) |
+| `kick` | 0 | 0 | once per kick, `side`, `strength` | `min_speed` (2.5 leg lengths per second), `flat_speed` (0.6: the share of `min_speed` asked for when the camera has no depth, where a kick at the camera shows only its rise) |
+| `lunge` | reach of the furthest hand toward the camera | same | once per grab, `side`, `strength`, `x,y`. A grab is a hand thrust toward the camera (with depth the wrist's distance is read, on a webcam the arm is seen getting shorter; `x,y` is where the hand aimed when the thrust began) or a hand brought down fast that then stops (`x,y` where it landed) | `min_reach` (0.55 arm length), `min_speed` (1.5), `flat_rise` (0.3), `down_speed` (2.0 arm lengths per second), `down_drop` (0.25 arm length) |
 | `hand_to_mouth` | closeness of the nearer hand to the mouth | same | once each time a hand arrives, `side` | `on` (0.7) |
-| `wave` | 1 while a hand is waving | same | once per wave started, `side` | `on` (0.5) |
+| `wave` | 1 while a hand is waving | same | once per wave started, `side` | `on` (0.5), `min_swing` (0.12 arm lengths the hand must come back to count a turn), `turns` (2), `window` (0.9 s) |
 | `hands_up` | 1 when both wrists are above the head | same | no | `on` (0.6) |
 | `hands_low` | 1 when both wrists are down near the ankles | same | no | `on` (0.6) |
-| `run` | pace of running on the spot, 1 at `full` steps a second | same | once per step from the second step on, `side`, `strength` = pace | `min_lift` (0.10 of leg length), `full` (4.0 steps a second), `gap` (0.8 s between steps ends the run) |
+| `run` | pace of running on the spot, 1 at `full` steps a second | same | once per step from the second step on, `side`, `strength` = pace | `min_lift` (0.08 of leg length), `full` (4.0 steps a second), `gap` (0.8 s between steps ends the run) |
 | `clap` | closeness of the two hands | same | once per clap, `strength` = how hard, `x,y` where | `near` (0.45 shoulder widths), `far` (0.95), `min_speed` (1.2) |
 | `one_leg` | 1 while one foot is off the floor and the other on it | -1 left foot up, 1 right foot up | on `hold` only | `min_lift` (0.12 of leg length) |
 | `reach` | how high the higher hand is above the head | -1 left hand, 1 right hand | once each time a hand gets up there, `side`, `x,y` | `full` (0.45 arm length above the nose = level 1) |
 | `step` | 1 when off the home spot | 1 a step toward the camera, 0 home, -1 a step back | on every change | `step` (0.18 of body height). Wants the depth camera; a webcam only guesses distance |
-| `still` | 1 while the whole body holds still | same | on `hold` only | `quiet` (0.10 body heights a second), `limit` (0.45) |
+| `still` | 1 while the whole body holds still | same | on `hold` only | `quiet` (0.10 body heights a second), `limit` (0.45), `over` (0.15 s over which speed is taken) |
 | `energy` | how much the hands and feet are moving, averaged over about a second | same | no | `full` (0.5 body heights a second = level 1), `smooth` (0.7 s) |
-| `steer` | how far the wheel is turned, 0 with the hands down | -1 hard left to 1 hard right; hold both hands up like a wheel, right hand down turns right | no | `full` (40 degrees = 1), `min_width` (0.6 shoulder widths between the hands) |
+| `steer` | how far the wheel is turned, 0 with the hands down | -1 hard left to 1 hard right; hold both hands up like a wheel, right hand down turns right | no | `full` (40 degrees = 1), `min_width` (0.6 shoulder widths between the hands), `min_up` (0.25 of the torso: how far above the hips the hands must be) |
 
 `down` and `up` work for every move (they are derived from level against `on`).
 `hold = seconds` works for every move and adds one fire per continuous hold.
@@ -422,8 +422,26 @@ uv run engine/tools/session.py moves s.jsonl        # every library move, when i
 uv run engine/tools/session.py moves s.jsonl --game uz-kortockam   # as that game binds them
 uv run engine/tools/session.py peaks s.jsonl        # how high, deep and fast the body really moved
 uv run engine/tools/session.py play  s.jsonl --game uz-kortockam   # play a round with the recording
+uv run engine/tools/movecheck.py                    # every move against a rough camera picture
+uv run engine/tools/movecheck.py --profile webcam   # the same with no depth
+uv run engine/run.py --noise webcam                 # play with the keyboard through that picture
 ```
 
+- `movecheck` has a puppet perform every move as a child, an adult and a tall adult, near
+  and far, and reads each performance twice: clean, and through `rbg.sources.noisy`
+  (jitter, dropped frames, a wrist that jumps or goes missing, delay; the `webcam`
+  profile also takes the depth away). It prints, per move, how many fires were lost, how
+  many were invented, how late they came, and how many fire while the player only stands
+  or fidgets. Run it after changing a detector. `--max-missed 0.1 --max-extra 2` makes it
+  exit 1 over those limits. What it found so far is in `engine/CHANGES.md`: the frame
+  rate matters far more than jitter, and quick moves (flap, kick, clap, lunge) start to
+  go missing under 20 camera frames a second.
+- `--noise good|normal|bad|webcam` wraps the keyboard puppet or a replay in the same
+  faults, to feel a game through a rough picture with no camera on the desk.
+- F1 in the running program shows frames a second on the screen and from the camera, and
+  the engine's own milliseconds a frame (drawing + showing). The journal gets the same
+  numbers once a minute as a `perf` line. Screen fine but camera low: the pose model is
+  the slow part (`--model`), not the games.
 - The bot presses, at random, the keys for the moves a game binds. It prints the score,
   how long the round took, the cost of a frame and what fired, and exits 1 on a crash.
   The same seed gives the same round, so a crash can be run again.
@@ -520,7 +538,8 @@ sudo .venv/bin/python engine/run.py --input realsense   # RealSense colour + dep
 - `realsense` needs `pyrealsense2`. On macOS use the community build `pyrealsense2-macosx` and start with `sudo .venv/bin/python engine/run.py --input realsense`: macOS only gives the library USB access as administrator. The engine opens the RealSense once in a child process first, so a crash in the library becomes a message.
 - The camera is opened on the main thread before the window, which is what lets macOS show its camera permission prompt.
 - `--debug` or F2 shows the camera debugging view. A camera that failed to open does not stop the program: the view comes up and says why.
-- `webcam` needs no RealSense software and can read the D435's colour camera like any webcam. Everything works. The one move toward the camera (lunge) also fires on a hand brought down fast, which needs no depth.
+- `webcam` needs no RealSense software and can read the D435's colour camera like any webcam. Every library move works with it. `lunge` reads the arm getting shorter instead of the hand's distance and also fires on a hand brought down fast, and `kick` asks for less speed. Only `step` (a step toward the camera or back) is a guess, since distance comes from the size of the torso in the picture: leaning forward reads as stepping back.
+- A hand or foot the camera cannot find for a moment (behind the body, out of the picture) no longer loses the player: the joint keeps its last place against the hips, with confidence 0, and `pointer.tracked` goes False.
 - Mount the camera level at about chest height. The player stands 1.4 to 3.8 m away, within 0.9 m of the centre line.
 - `--record session.jsonl` saves what the camera saw (skeleton numbers only, no pictures); `--replay session.jsonl` plays it back.
 

@@ -15,6 +15,9 @@ def parse(argv=None):
     p.add_argument("--input", default="keyboard", choices=["keyboard", "replay", "realsense", "webcam"])
     p.add_argument("--replay", help="recorded session to play back (implies --input replay)")
     p.add_argument("--record", help="write every camera frame to this file")
+    p.add_argument("--noise", choices=["good", "normal", "bad", "webcam"],
+                   help="spoil the keyboard puppet or a replay the way a camera would (jitter, "
+                        "dropped frames, delay), to try a game against a rough picture")
     p.add_argument("--games", default=os.path.join(ROOT, "games"), help="folder that holds the games")
     p.add_argument("--data", default=os.path.join(ROOT, "data"), help="folder for scores and profiles")
     p.add_argument("--window", default="1280x720", help="window size, e.g. 1280x720")
@@ -165,6 +168,9 @@ def main(argv=None):
         return check(args)
     from rbg.app import App
     source = make_source(args)
+    if args.noise and args.input in ("keyboard", "replay"):
+        from rbg.sources.noisy import NoisySource
+        source = NoisySource(source, args.noise)
     if not args.kiosk:
         App(args, source).run()
     else:

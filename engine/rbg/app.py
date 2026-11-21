@@ -235,6 +235,7 @@ class App:
         self.now = 0.0
         self.running = True
         self.overlay = False
+        self.perf = dict(n=0, t=0.0, step=0.0, flip=0.0, worst=0.0, cam=0, show=None, mins=[])
         self.last_bodies = None
         self._cam_surfaces = {}
         self.ghosts = getattr(args, "ghosts", "menu")       # see-through people: menu / always / off
@@ -274,9 +275,36 @@ class App:
             dt = min(0.05, now - last)
             last = now
             self.step(dt, pygame.event.get())
+            t1 = time.perf_counter()
             pygame.display.flip()
+            t2 = time.perf_counter()
+            self.meter(dt, t1 - now, t2 - t1)
             clock.tick(60)
         self.close()
+
+    def meter(self, dt, step_s, flip_s):
+        """Where the time goes, for the F1 overlay and the journal: frames a second on
+        the screen and from the camera, and the engine's own share of a frame."""
+        m = self.perf
+        m["n"] += 1
+        m["t"] += dt
+        m["step"] += step_s
+        m["flip"] += flip_s
+        m["worst"] = max(m["worst"], step_s + flip_s)
+        if m["t"] >= 1.0:
+            n, t = m["n"], m["t"]
+            m["show"] = dict(fps=n / t, cam=m["cam"] / t, step=1000 * m["step"] / n,
+                             flip=1000 * m["flip"] / n, worst=1000 * m["worst"])
+            m["mins"].append(m["show"])
+            m.update(n=0, t=0.0, step=0.0, flip=0.0, worst=0.0, cam=0)
+            if len(m["mins"]) >= 60:            # once a minute, one line in the journal
+                rows, m["mins"] = m["mins"], []
+                self.journal.write("perf", state=self.state,
+                                   fps=round(sum(r["fps"] for r in rows) / len(rows), 1),
+                                   cam=round(sum(r["cam"] for r in rows) / len(rows), 1),
+                                   step_ms=round(sum(r["step"] for r in rows) / len(rows), 2),
+                                   flip_ms=round(sum(r["flip"] for r in rows) / len(rows), 2),
+                                   worst_ms=round(max(r["worst"] for r in rows), 1))
 
     def close(self):
         if self.recorder:
@@ -325,6 +353,7 @@ class App:
         self.source.hint(self.lock.state)
         for bf in self.source.poll(self.now):
             self.last_bodies = bf
+            self.perf["cam"] += 1
             if self.recorder:
                 self.recorder.write(bf)
             l1, l2 = self.lock, self.lock2
@@ -1569,6 +1598,12 @@ class App:
         pygame.draw.rect(g.hd, (20, 14, 22, 170), (0, 0, 104 * g.scale, LO_H * g.scale))
         g.text(self.lock.state, 3, 2, pal.amber, layer="hd")
         self.draw_puppet(52, 172, 0.7)
+        m = self.perf["show"]
+        if m:                       # screen and camera frames a second, engine ms a frame
+            slow = m["fps"] < 50 or m["cam"] < 20
+            g.text(f"{m['fps']:.0f} FPS  CAM {m['cam']:.0f}", 3, 104, pal.carmine if slow else pal.plaster,
+                   layer="hd")
+            g.text(f"{m['step']:.1f}+{m['flip']:.1f} MS  MAX {m['worst']:.0f}", 3, 114, pal.plaster, layer="hd")
         inp = self.inp if self.state in ("play", "practice") and self.inp else None
         if inp:
             for i, (name, a) in enumerate(inp.actions.items()):
