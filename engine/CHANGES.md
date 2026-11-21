@@ -3,6 +3,21 @@
 Newest first. Each entry says what changed and why. The contract itself is in
 `engine/README.md`.
 
+## 2026-11-21: research, and three small things it asked for
+
+`docs/engine-research.md` lists what Kinect designers and public-display studies found,
+with sources, and what the engine does about each point.
+
+- `inp.recent(name, seconds)`: a move made a moment before its instant still counts.
+  Why: delay between a body and the screen is about a tenth of a second and cannot be
+  removed, only forgiven.
+- `inp.listen(*names)`: only the named actions fire. Why: look-alike moves cannot be
+  told apart, so a game should ask only for what matters now.
+- `inp.exertion`: how hard the last quarter minute was. Why: nothing in the research
+  says how long a body lasts, so games get the signal and the journal will show it.
+
+Tests: `uv run pytest engine/tests` (45 tests).
+
 ## 2026-11-21: the player in the picture, and cheaper frames
 
 **The player's own figure** (`inp.stage`, `inp.mirror`, `inp.touch`, `inp.body`, `g.figure`):
