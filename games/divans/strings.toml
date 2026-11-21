@@ -8,6 +8,7 @@ ready = "DĪVĀNS JĀUZNES 5. STĀVĀ"
 how1 = "TAVAS ROKAS TUR DĪVĀNA GALUS"
 how2 = "CEL UN LAID LEJĀ, NEAIZĶER NEKO"
 how1_two = "KATRS TUR SAVU DĪVĀNA GALU"
+house = "{n}. MĀJA"
 
 [say]
 go = "NESAM!"
@@ -17,7 +18,9 @@ free = "UZMANĪGI!"
 cat_off = "ŅAU!"
 floor = "{n}. STĀVS! +{points}"
 cat = "KAĶIS BRAUC LĪDZI"
-home = "IENESTS! +{points}"
+home = "IENESTS!"
+next = "{n}. MĀJA: ĀTRĀK!"
+last = "PĒDĒJĀ IESPĒJA!"
 stuck = "DĪVĀNS IESPRŪDA {n}. STĀVĀ"
 cheer = "KAIMIŅI PALĪDZ!"
 
