@@ -486,11 +486,11 @@ class KanalaPiles(Game):
         if r.phase == "SPELE":
             low = r.left <= 10
             g.text(ctx.t("hud.laiks", s=int(math.ceil(r.left))), 4, 3,
-                   pal.lite(pal.carmine, 0.45) if low else pal.plaster, shadow=pal.balsam, layer="hd",
+                   pal.lite(pal.carmine, 0.45) if low else pal.plaster, shadow=pal.balsam, layer="hd", plate=pal.balsam,
                    scale=self.fx.bump_scale("time"))
             if ctx.record is not None:
                 g.text(ctx.t("hud.rekords", n=ctx.record), 316, 3, pal.amber, align="right",
-                       shadow=pal.balsam, layer="hd")
+                       shadow=pal.balsam, layer="hd", plate=pal.balsam)
             best = ctx.players[0].best if ctx.players else None
             if best is not None:
                 g.text(ctx.t("hud.tavs", n=best), 316, 165, pal.plaster, align="right",

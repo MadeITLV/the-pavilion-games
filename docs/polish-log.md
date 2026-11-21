@@ -2,6 +2,13 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 6b: HUD lines that read over any backdrop
+
+`g.text(..., plate=colour)` fills a small plate behind a line of text on the
+lo layer. Kanāla pīles (time and record over the house row) and Rīta rosme
+(score and record over the panel house) use it, matching the dark top bars
+Baravika and Uz kortočkām already have.
+
 ## Round 6: the player gets dressed
 
 The games that show the player's own body (Lāstekas, Rīta rosme, Paraugs)
