@@ -74,6 +74,43 @@ class Rules(unittest.TestCase):
         self.assertEqual(g.crash_by, "jumts")
         self.assertEqual(g.score, g.metres + g.seeds * core.SEED_PTS + g.bonus)
 
+    def test_the_wires_never_end_a_flight_they_shake_seeds_out(self):
+        g = core.Balodis(seed=3)
+        g.update(DT, flap=0.5)
+        g.ushanka = False                                  # not even without the hat
+        g.fat = g.seeds = 5
+        gate = g.gates[0]
+        gate.x, g.y = core.PIGEON_X - 4, gate.wires - 2
+        g.update(DT)
+        self.assertEqual(g.state, "play")
+        self.assertIn("vadi", g.events)
+        self.assertEqual((g.seeds, g.fat, g.tangles), (5 - core.WIRE_DROPS, 5 - core.WIRE_DROPS, 1))
+        self.assertGreater(g.vy, 0)                        # thrown back down
+        g.y = gate.wires - 2
+        g.update(DT)                                       # and not caught again straight away
+        self.assertEqual(g.tangles, 1)
+
+    def test_the_rooster_is_reached_after_three_districts(self):
+        g = core.Balodis(seed=5)
+        g.update(DT, flap=0.5)
+        g.dist = (core.GOAL_M - core.CLEAR_M) * core.PX_PER_M + 1
+        g.gates.clear(); g.gulls.clear(); g._next_gate = 0.0
+        score, t = None, 0.0
+        while not g.finished and t < 30:
+            if g.state == "play" and g.y > 70:
+                g.update(DT, flap=0.4)
+            else:
+                g.update(DT)
+            if "majas" in g.events:
+                score = g.score
+            t += DT
+            self.assertEqual(g.gates, [])                  # open sky in front of it
+        self.assertTrue(g.won and g.finished)
+        self.assertEqual(g.metres, core.GOAL_M)
+        self.assertEqual(g.bonus, core.HOME_PTS + core.HAT_PTS)
+        self.assertEqual(g.score, score)
+        self.assertTrue(g.details()["gailis"])
+
     def test_same_seed_same_city(self):
         a, b = Balodis(seed=7), Balodis(seed=7)
         self.assertEqual([(q.x, q.top) for q in a.gates], [(q.x, q.top) for q in b.gates])

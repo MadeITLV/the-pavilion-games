@@ -80,15 +80,16 @@ class Mikrins(Game):
 
         for kind, x, info in r.events:
             if kind == "pickup":
-                fx.good(bus_x + 22, BASE - 34, t("say.pickup", points=info["points"]), pal.amber)
+                door = 22 if x > 0 else -22
+                fx.good(bus_x + door, BASE - 34, t("say.pickup", points=info["points"]), pal.amber)
                 self.ctx.sound("coin", 0.8)
                 self.ctx.combo_sound(info["streak"], 0.5)
                 self.ctx.sound("bell", 0.35, pitch=5)          # the door chime
                 self.door = 0.6
-                fx.ring(bus_x + 22, BASE - 20, 3, 18, pal.amber, 0.3)
+                fx.ring(bus_x + door, BASE - 20, 3, 18, pal.amber, 0.3)
                 fx.bump("score")
             elif kind == "left_behind":
-                fx.pop(t("say.left"), W - 40, BASE - 30, pal.plaster, 1.0, rise=10)
+                fx.pop(t("say.left"), W - 40 if x > 0 else 40, BASE - 30, pal.plaster, 1.0, rise=10)
                 self.ctx.sound("miss", 0.4)
             elif kind == "bump":
                 fx.bad(bus_x, BASE - 30, t("say.bump"))
@@ -131,6 +132,9 @@ class Mikrins(Game):
             if key == "go":
                 self.note = (t("say.go"), 1.2, pal.amber)
                 self.ctx.sound("go", 0.6)
+            elif key == "far":
+                fx.banner(t("say.far"), pal.amber, 2.0, 1.4, y=40)
+                self.ctx.sound("bell", 0.5, pitch=3)
             elif key == "green":
                 fx.banner(t("say.green"), pal.verdigris, 2.0, 1.6, y=40)
                 self.ctx.sound("power", 0.8)
@@ -284,12 +288,12 @@ class Mikrins(Game):
             for side in (-1, 1):
                 pygame.draw.rect(lo, pal.carmine, (x + side * w * 0.38 - 2 * s, y - h * 0.2, 4 * s, 4 * s))
         elif th.kind == "LAUDIS":
-            px = self.sx(1.04, th.z)                                 # the stop sign they stand at
+            px = self.sx(1.04 * th.side, th.z)                       # the stop sign they stand at
             pygame.draw.rect(lo, pal.balsam, (px, y - 40 * s, max(1, 2 * s), 40 * s))
             pygame.draw.rect(lo, pal.tram, (px - 5 * s, y - 50 * s, 12 * s, 10 * s))
             pygame.draw.rect(lo, pal.plaster, (px - 3 * s, y - 48 * s, 8 * s, 6 * s))
             for i in range(th.n):
-                px = self.sx(1.1 + i * 0.09, th.z)
+                px = self.sx((1.1 + i * 0.09) * th.side, th.z)
                 self._person(lo, pal, px, y, s, wave=int(self.clock * 6 + i) % 2 == 0,
                              shirt=(pal.carmine, pal.verdigris, pal.amber)[(i + int(th.x * 10 + th.n)) % 3])
 

@@ -103,10 +103,18 @@ class GodaSardze(Game):
     def _read_body(self, side, inp):
         """The player's joints as lo points."""
         f = inp.frame
-        if f is not None and all(n in f.joints for n in NEED):
+        if f is None:
+            return
+        j = dict(f.joints)
+        for s_ in ("l_", "r_"):               # the camera may see no lower than the knees:
+            hip, knee = j.get(s_ + "hip"), j.get(s_ + "knee")
+            if s_ + "ankle" not in j and hip and knee:          # a shin as long as the thigh, straight down
+                shin = ((knee[0] - hip[0]) ** 2 + (knee[1] - hip[1]) ** 2) ** 0.5
+                j[s_ + "ankle"] = (knee[0], knee[1] - shin) + tuple(knee[2:])      # y is up
+        if all(n in j for n in NEED):
             b = f.base
-            side.pts = {n: (side.cx + (f.joints[n][0] - b.spot_x) / b.height * S,
-                            FLOOR - (f.joints[n][1] - b.ankle_y) / b.height * S) for n in NEED}
+            side.pts = {n: (side.cx + (j[n][0] - b.spot_x) / b.height * S,
+                            FLOOR - (j[n][1] - b.ankle_y) / b.height * S) for n in NEED}
             side.hip_x = (side.pts["l_hip"][0] + side.pts["r_hip"][0]) / 2
 
     def _stand_as_they_stand(self, players):

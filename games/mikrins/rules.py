@@ -8,7 +8,9 @@ It stops for nobody: people at the kerb jump in if you pass close enough.
     straight is the middle of the street, wheel right is the right kerb. (Steering by
     position, not by rate, so the delay of a camera cannot make it weave.)
   * People wave at the right kerb. Pass along the kerb and they are in: a fare each,
-    and a run of pickups without a miss pays more.
+    and a run of pickups without a miss pays more. A driver who is doing well (two
+    pickups in a row) starts seeing people at the far kerb too, across the rails: they
+    pay more, and the whole street is in between.
   * Potholes shake a passenger out. Cars and trams cost a hubcap. There are three;
     with none left the next crash ends the shift.
   * Squeezing past a car by a hair pays a little.
@@ -35,6 +37,7 @@ KERB = 0.55                        # this far right (or further) and people at t
 WARM_UP = 7.0                      # seconds with nothing but people and one pothole
 HUBCAPS = 3
 FARE, FARE_STEP, FARE_MAX = 20, 5, 40      # a pickup; each one in a row pays more, up to this
+FAR_FROM, FAR_FARE = 14.0, 20      # after this many seconds some wait across the street and pay this much more
 NEAR, NEAR_GAP = 5, 0.09           # passing a car this close pays a little
 DELIVER, HUBCAP_POINTS = 10, 50    # at the last stop: per passenger, per hubcap
 CHEER_GAP, GREEN_S = 14.0, 4.0     # the people watching call a green wave: this long with no traffic
@@ -66,6 +69,7 @@ class Thing:
         self.kind, self.x, self.z = kind, x, z
         self.half, self.len, self.away = THINGS[kind]
         self.n = n                 # how many people wait here
+        self.side = -1 if x < 0 else 1     # which kerb, for people
         self.hit = False
         self.done = False
         self.gap = 9.0             # the closest we passed, edge to edge
@@ -93,11 +97,14 @@ class Round:
         self.things = []
         self.next_in = 1.0         # seconds to the next thing
         self.next_stop = 2.0       # seconds to the next people
+        self.last_side = 1         # the kerb the last people stood at: never the far one twice running
         self.potholes = 0
         self.score = 0
         self.aboard = 0
         self.carried = 0           # everybody who ever got in
         self.missed = 0
+        self.far_seen = False
+        self.far = 0               # of those, how many from across the street
         self.streak = 0
         self.best_streak = 0
         self.hubcaps = HUBCAPS
@@ -126,9 +133,9 @@ class Round:
         return (0.82 + 0.45 * self._level()) * (1.0 + 0.3 * min(1.0, self.drive / SHIFT))
 
     # ---- what comes down the street ----------------------------------------------
-    def _in_the_way(self, people_z, th, th_z):
-        """Would th (now at th_z) be at the kerb just when the people at people_z go by?"""
-        if th.x < 0.42:
+    def _in_the_way(self, people_z, th, th_z, side=1):
+        """Would th (now at th_z) be at that kerb just when the people at people_z go by?"""
+        if th.x * side < 0.42:
             return False
         v = 1.0 - th.away                                        # its speed toward us, in ours
         when = people_z                                          # in street lengths of our driving
@@ -149,15 +156,18 @@ class Round:
         waiting = [t for t in self.things if t.kind == "LAUDIS" and not t.done]
         if roll < 0.45 or len(near) >= 2:
             th = Thing("BEDRE", self.rng.uniform(-0.8, 0.85), SPAWN_Z)
-            if any(self._in_the_way(p.z, th, SPAWN_Z) for p in waiting):
-                th.x -= 0.5                                      # not right where people get in
+            for p in waiting:
+                if self._in_the_way(p.z, th, SPAWN_Z, p.side):
+                    th.x -= 0.5 * p.side                         # not right where people get in
+                    break
             self.things.append(th)
-        elif roll < 0.85 or RAILS not in free:
+        elif (roll < 0.85 or RAILS not in free
+              or any(p.side < 0 and self._in_the_way(p.z, Thing("TRAMVAJS", RAILS, 0), SPAWN_Z, -1) for p in waiting)):
             lanes = [x for x in free if x != RAILS]
             x = self.rng.choice(lanes + [LANES[3]] * (LANES[3] in lanes))     # the kerb lane is where they dawdle
             th = Thing("ZIGULIS", x, SPAWN_Z)
             th.paint = int(self.drive * 3)
-            if any(self._in_the_way(p.z, th, SPAWN_Z) for p in waiting):
+            if any(self._in_the_way(p.z, th, SPAWN_Z, p.side) for p in waiting):
                 th.x = self.rng.choice([l for l in lanes if l != LANES[3]] or [LANES[1]])
             self.things.append(th)
         else:
@@ -165,11 +175,17 @@ class Round:
         self.next_in = self.rng.uniform(1.0, 1.7) * (1.25 - 0.55 * lv)
 
     def _people(self):
-        if any(self._in_the_way(SPAWN_Z, t, t.z) for t in self.things if t.kind != "LAUDIS" and not t.done):
+        far = self.drive >= FAR_FROM and self.last_side > 0 and self.streak >= 2 and self.rng.random() < 0.4 + 0.25 * self._level()
+        side = -1 if far else 1
+        if any(self._in_the_way(SPAWN_Z, t, t.z, side) for t in self.things if t.kind != "LAUDIS" and not t.done):
             self.next_stop = 0.35                                # something will be at the kerb then: a bit later
             return
         n = self.rng.choice((1, 1, 2, 3))
-        self.things.append(Thing("LAUDIS", 1.0, SPAWN_Z, n))
+        if far and self.last_side == 1 and not self.far_seen:
+            self.far_seen = True
+            self.messages.append(("far", {}))                    # the first time, the screen says what it is
+        self.last_side = side
+        self.things.append(Thing("LAUDIS", 1.0 * side, SPAWN_Z, n))
         self.next_stop = self.rng.uniform(3.2, 5.0) * (1.15 - 0.3 * self._level())
 
     def _crash(self, th):
@@ -200,21 +216,22 @@ class Round:
         """th has gone by behind us."""
         th.done = True
         if th.kind == "LAUDIS":
-            if self.x >= KERB and self.stun <= 0:
+            if self.x * th.side >= KERB and self.stun <= 0:
                 self.streak += 1
                 self.best_streak = max(self.best_streak, self.streak)
-                fare = min(FARE_MAX, FARE + FARE_STEP * (self.streak - 1)) * th.n
+                fare = (min(FARE_MAX, FARE + FARE_STEP * (self.streak - 1)) + FAR_FARE * (th.side < 0)) * th.n
+                self.far += th.n * (th.side < 0)
                 self.aboard += th.n
                 self.carried += th.n
                 self.score += fare
                 if self.flow:
                     self.flow.hit()
-                self.events.append(("pickup", 1.0, {"n": th.n, "points": fare, "streak": self.streak,
+                self.events.append(("pickup", th.x, {"n": th.n, "points": fare, "streak": self.streak,
                                                     "aboard": self.aboard}))
             else:
                 self.streak = 0
                 self.missed += th.n
-                self.events.append(("left_behind", 1.0, {"n": th.n}))
+                self.events.append(("left_behind", th.x, {"n": th.n}))
         elif th.kind != "BEDRE" and not th.hit and th.gap <= NEAR_GAP:
             self.score += NEAR
             self.events.append(("near", th.x, {"points": NEAR}))
@@ -304,6 +321,7 @@ class Round:
     def result(self):
         return {"score": self.score, "rank": rank_for(self.score),
                 "details": {"carried": self.carried, "delivered": self.aboard if self.won else 0,
+                            "far": self.far,
                             "missed": self.missed, "crashes": self.crashes, "potholes": self.bumps,
                             "hubcaps": self.hubcaps, "best_streak": self.best_streak, "last_stop": self.won,
                             "helped": self.helped}}
@@ -317,14 +335,25 @@ def driver(r, care=1.0):
 
     def clear(x, things):
         return all(abs(x - t.x) >= BUS_HALF + t.half + 0.04 for t in things)
-    spots = sorted(LANES + (r.x,), key=lambda x: abs(x - LANES[3]))
+    people = min((t for t in r.things if t.kind == "LAUDIS" and not t.done), key=lambda t: t.z, default=None)
+    home = -0.8 if people is not None and people.side < 0 and people.z < 1.1 + 0.5 * care else LANES[3]
+    spots = sorted(LANES + (r.x, home), key=lambda x: abs(x - home))
+    v = r.speed()
+
+    def crossing(x, things):
+        """Can the minibus get from where it is to x without meeting one of these on the way over?"""
+        for t in things:
+            if not min(r.x, x) < t.x < max(r.x, x):
+                continue
+            closing = v * (1.0 - t.away)
+            reach = (abs(t.x - r.x) - t.half - BUS_HALF) / TURN       # when we get to its lane, and when we are past it
+            past = (abs(t.x - r.x) + t.half + BUS_HALF) / TURN
+            if (t.z - 0.14) / closing < past + 0.12 and (t.tail + 0.14) / closing > reach - 0.12:
+                return False
+        return True
+    every = [t for t in r.things if not t.done and t.kind != "LAUDIS" and t.tail > -0.2]
     cars = [t for t in ahead if t.kind != "BEDRE"]
-    want = next((x for x in spots if clear(x, ahead)), None)
+    want = next((x for x in spots if clear(x, ahead) and crossing(x, every)), None)
     if want is None:                                              # potholes everywhere: at least miss the cars
-        want = next((x for x in spots if clear(x, cars)), r.x)
-    now = [t for t in cars if t.z < 0.3]                          # never turn through something alongside
-    lo, hi = min(r.x, want), max(r.x, want)
-    for t in now:
-        if lo < t.x < hi:
-            want = r.x
+        want = next((x for x in spots if clear(x, cars) and crossing(x, [t for t in every if t.kind != "BEDRE"])), r.x)
     return max(-1.0, min(1.0, want / (EDGE * REACH)))
