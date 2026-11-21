@@ -16,7 +16,7 @@ with sources, and what the engine does about each point.
 - `inp.exertion`: how hard the last quarter minute was. Why: nothing in the research
   says how long a body lasts, so games get the signal and the journal will show it.
 
-Tests: `uv run pytest engine/tests` (45 tests).
+Tests: `uv run pytest engine/tests` (46 tests).
 
 ## 2026-11-21: the player in the picture, and cheaper frames
 
