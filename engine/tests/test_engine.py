@@ -515,6 +515,38 @@ def run_app(app, seconds, events=()):
         app.step(1 / 60, events if i == 0 else ())
 
 
+def test_framing_hint_when_the_feet_are_out_of_the_picture():
+    """A laptop camera at arm's length sees no feet, so nobody can join. The attract
+    screen says what to do instead of just waiting."""
+    import run
+    from rbg.app import App, T
+    from rbg.frames import Body, BodiesFrame
+
+    class FakeCam(KeyboardSource):
+        name = "camera"
+
+        def poll(self, now):
+            return []
+
+    pygame.mouse.get_focused = lambda: False
+    args = run.parse(["--mute", "--data", tempfile.mkdtemp(), "--games", os.path.join(ROOT, "games")])
+    app = App(args, FakeCam())
+    full = Puppet(1.0, x=0.0, z=2.5); full.mouse_hand = None
+    b = full.body()
+    top = Body(1, {k: v for k, v in b.joints.items() if "ankle" not in k and "knee" not in k})
+    app.last_bodies = BodiesFrame(0.0, [top])
+    run_app(app, 1.0)
+    assert app.framing_hint() == T["see_feet"], app.framing_hint()
+    near = Body(1, {k: (x, y, 0.9) for k, (x, y, z) in b.joints.items()})
+    app.last_bodies = BodiesFrame(0.0, [near])
+    run_app(app, 1.0)
+    assert app.framing_hint() == T["too_near"], app.framing_hint()
+    app.last_bodies = BodiesFrame(0.0, [b])
+    run_app(app, 1.0)
+    assert app.framing_hint() is None
+    app.close()
+
+
 def test_camera_debugging_view():
     """F2 shows what the camera sees. It opens by itself when the camera failed,
     and the window still comes up to say why."""
@@ -721,8 +753,11 @@ def test_full_shell_flow():
     pup.mouse_hand = "right"; pup.mouse = tile.rect.center
     run_app(app, 2.5)
     assert app.state == "practice", app.state
+    run_app(app, 0.2, [key(pygame.K_SPACE)]); run_app(app, 0.8, [key(pygame.K_SPACE, False)])
+    assert app.sv["i"] == 0 and app.sv["reps"] == 1, app.sv          # each move twice
     run_app(app, 0.2, [key(pygame.K_SPACE)]); run_app(app, 1.5, [key(pygame.K_SPACE, False)])
     assert app.sv["i"] == 1, app.sv
+    run_app(app, 0.6, [key(pygame.K_DOWN)]); run_app(app, 0.6, [key(pygame.K_DOWN, False)])
     run_app(app, 0.6, [key(pygame.K_DOWN)]); run_app(app, 1.5, [key(pygame.K_DOWN, False)])
     assert app.state == "play", app.state
     # leave mid-round: pause, then come back
