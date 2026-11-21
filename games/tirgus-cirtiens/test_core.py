@@ -23,6 +23,7 @@ def playing(seed=1):
     while r.state == "intro":
         r.update(1 / 60)
     r.next_spawn = 999          # tests place their own goods
+    r.elapsed = 30.0            # past the gentle start, where drops are free
     r.banana_times = []
     return r
 
@@ -69,7 +70,7 @@ def test_kettlebell_costs_a_crate():
     r = playing()
     put(r, "bumba")
     r.swing(120, 60, 200, 60)
-    assert r.lives == 2 and r.score == 0 and r.stats["bumbas"] == 1 and r.shake_t > 0
+    assert r.lives == 4 and r.score == 0 and r.stats["bumbas"] == 1 and r.shake_t > 0
 
 
 def test_kettlebell_left_alone_is_free():
@@ -77,16 +78,31 @@ def test_kettlebell_left_alone_is_free():
     it = put(r, "bumba", y=core.COUNTER_Y + 10)
     it.vy = 50
     r.update(1 / 60)
-    assert r.lives == 3 and not r.items
+    assert r.lives == 5 and not r.items
 
 
 def test_dropped_good_costs_a_crate_and_three_end_the_round():
     r = playing()
-    for _ in range(3):
+    for _ in range(5):
         it = put(r, "maize", y=core.COUNTER_Y + 10)
         it.vy = 50
         r.update(1 / 60)
     assert r.lives == 0 and r.state == "end" and r.end_reason == "lives"
+
+
+def test_drops_are_free_at_the_start_and_an_order_brings_a_crate_back():
+    r = playing()
+    r.elapsed = 3.0
+    it = put(r, "maize", y=core.COUNTER_Y + 10)
+    it.vy = 50
+    r.update(1 / 60)
+    assert r.lives == 5 and r.stats["dropped"] == 0 and r.popups[-1].text == "NEKAS, VĒLREIZ!"
+    r.elapsed = 30.0
+    r.lives = 2
+    r.take_order("arbuza_skeles")
+    put(r, "arbuzs", x=core.FOOT_X["right"], y=core.FLOOR_Y, low=True)
+    r.kick("right")
+    assert r.lives == 3 and r.crate_back > 0
 
 
 def test_two_in_one_swing_is_a_combo():
@@ -154,7 +170,7 @@ def test_closing_sale_pays_double_and_forgives_drops():
     it = put(r, "maize", y=core.COUNTER_Y + 10)
     it.vy = 50
     r.update(1 / 60)
-    assert r.lives == 3 and it not in r.items
+    assert r.lives == 5 and it not in r.items
     for _ in range(60 * 3):
         r.update(1 / 60)
     assert len(r.items) >= 4 and not any(i.kind == "bumba" for i in r.items)
@@ -188,7 +204,7 @@ def test_every_string_the_rules_can_ask_for_exists():
     keys = ["go", "sign", "pop.purr", "pop.clang", "pop.dropped", "combo.2", "bumba.ouch",
             "tante.start", "tante.fresh", "tante.dill", "tante.take", "tante.banana", "tante.stroke",
             "tante.bumba", "tante.end_time", "tante.end_lives", "sale", "tante.sale",
-            "hud.order", "hud.double"]
+            "hud.order", "hud.double", "pop.oops"]
     keys += ["dish." + name for name, _, _ in core.RECIPES] + [k for _, k in core.RANKS]
     for k in keys:
         assert t(k)

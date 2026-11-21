@@ -26,7 +26,12 @@ JUMP_V = 230.0          # take-off speed, units/s
 GRAVITY = 780.0         # gives about 0.6 s in the air and a 34 unit peak
 HANG_CLEAR = 26.0       # bottom edge of hanging things, above the ground
 V0, V_STEP, V_MAX = 95.0, 13.0, 185.0
-SEGMENT = 26.0          # seconds of obstacles between two stops
+SEGMENT = 20.0          # seconds of obstacles between two stops
+FIRST_SEGMENT = 14.0    # the first stop comes sooner, so everyone sees one
+WARM_UP = 3             # this many first obstacles trip the hare but cost no carrot
+FINAL_STOP = 5          # this stop is the depot: the tram gives up and the hare rides home
+DEPOT_POINTS = 500
+CARROT_POINTS = 100     # per carrot left at the depot
 MIN_GAP = 1.5           # never less than this many seconds between obstacles
 MAX_STUMBLES = 3
 BOARD_DIST = 56.0       # tram this close at a stop: the hare hops on
@@ -55,7 +60,9 @@ T = {  # every on-screen string, Latvian
     'jump': 'LEC!', 'squat': 'TUPIES!', 'hold': 'TURI!',
     'gone': 'TRAMVAJS AIZBRAUCA', 'boarded': 'TU ESI TRAMVAJĀ!', 'thrown': 'ZAĶIS! ĀRĀ!',
     'bonus': 'PRĒMIJA +250', 'tokens': 'TALONI', 'carrot': 'BURKĀNS ATPAKAĻ!',
-    'full': 'PILNA KABATA +60',
+    'full': 'PILNA KABATA +60', 'depot': 'DEPO! TU PAGUVI!', 'depot_bonus': 'PRĒMIJA',
+    'c_depot': 'GALAPUNKTS. NU LABI, KĀP IEKŠĀ.', 'c_warm': 'IESILDIES, ZAĶI!',
+    'r_depot': 'DEPO GODA PASAŽIERIS',
     'c_ticket': 'BIĻETI, LŪDZU!', 'c_faster': 'ĀTRĀK!', 'c_careful': 'UZMANĪGĀK!',
     'c_doors': 'UZMANĪBU, DURVIS AIZVERAS', 'c_never': 'NĀKAMĀ PIETURA: NEKAD',
     'c_almost': 'GANDRĪZ!', 'c_bye': 'ATĀ!',
@@ -69,6 +76,7 @@ class Obstacle:
     x: float
     hit: bool = False
     done: bool = False
+    free: bool = False            # a warm-up obstacle: tripping on it costs no carrot
 
 
 @dataclass
@@ -111,6 +119,8 @@ class State:
     hint: str = ''
     sounds: list = field(default_factory=list)
     over: bool = False
+    won: bool = False             # reached the depot
+    depot_bonus: int = 0
 
     @property
     def score(self):
@@ -126,11 +136,14 @@ def start(seed=0, record=0, best=0):
 
 
 def details(s):
-    return {'stops': s.stops, 'boarded': s.boardings, 'streak': s.best_streak, 'talons': s.taken}
+    return {'stops': s.stops, 'boarded': s.boardings, 'streak': s.best_streak, 'talons': s.taken,
+            'depot': s.won}
 
 
 def rank(s):
     """Key of the title shown on the result screen."""
+    if s.won:
+        return 'r_depot'
     if s.boardings:
         return 'r_dodger'
     return 'r_fast' if s.stops >= 4 else 'r_hare' if s.stops >= 2 else 'r_walker'
@@ -145,7 +158,7 @@ def tram_target(s):
 
 
 def _spawn(s):
-    tier = min(2, s.stops // 2)
+    tier = min(2, (s.stops + 1) // 2)        # new kinds after the first stop and after the third
     if s.spawned == 0:
         kind = 'pelke'
     elif s.spawned == 1:
@@ -157,7 +170,7 @@ def _spawn(s):
         weights = [3 if KINDS[k][4] == tier else 1 for k in pool]
         kind = s.rng.choices(pool, weights)[0]
     s.force_kind = ''
-    s.obstacles.append(Obstacle(kind, W + 12.0))
+    s.obstacles.append(Obstacle(kind, W + 12.0, free=s.spawned < WARM_UP))
     s.spawned += 1
     gap = max(MIN_GAP, 2.5 - 0.12 * s.stops) + s.rng.uniform(0.0, 0.8)
     if s.stops >= 2 and s.rng.random() < 0.25:      # combination: the opposite move straight after
@@ -200,10 +213,13 @@ def _take_token(s, tok):
 
 def _stumble(s, ob):
     ob.hit = True
-    s.stumbles += 1
     s.streak = s.near = 0
     s.hurt_t = 1.2
     s.sounds.append('klup')
+    if ob.free:
+        say(s, 'c_warm', 1.6)
+        return
+    s.stumbles += 1
     if s.stumbles >= MAX_STUMBLES:
         s.phase, s.phase_t = 'gone', 0.0
         s.obstacles = [o for o in s.obstacles if o.x < HARE_X + 40]
@@ -230,7 +246,16 @@ def _arrive_at_stop(s):
     s.points += 100
     s.decor.append(['pietura', W + 20.0, 0.0])
     s.banner, s.banner_t = '%s %d' % (T['stop'], s.stops), 3.5
-    if s.tram_d <= BOARD_DIST:
+    s.stumbles = max(0, s.stumbles - 1)        # a breather at every stop: one carrot back
+    if s.stops >= FINAL_STOP:
+        s.phase, s.won = 'depot', True
+        s.depot_bonus = DEPOT_POINTS + CARROT_POINTS * (MAX_STUMBLES - s.stumbles)
+        s.points += s.depot_bonus
+        s.banner, s.banner_t = T['depot'], 9.0
+        say(s, 'c_depot', 3.5)
+        s.sounds.append('durvis')
+        s.sounds.append('depo')
+    elif s.tram_d <= BOARD_DIST:
         s.phase = 'board'
         s.boardings += 1
         s.points += 250
@@ -244,8 +269,7 @@ def _arrive_at_stop(s):
 
 
 def _leave_stop(s):
-    if s.phase == 'board':                 # thrown off: one stumble forgiven, the chase restarts
-        s.stumbles = max(0, s.stumbles - 1)
+    if s.phase == 'board':                 # thrown off: the chase restarts
         s.near = 0
         s.tram_d = 60.0
     s.phase, s.phase_t = 'run', 0.0
@@ -254,6 +278,14 @@ def _leave_stop(s):
     s.speed = min(V_MAX, V0 + V_STEP * s.stops)
     s.next_spawn = 1.2
     s.sounds.append('zvans')
+
+
+def _riding(s):
+    return (s.phase == 'board' and 0.6 < s.phase_t < 3.6) or (s.phase == 'depot' and s.phase_t > 1.0)
+
+
+def segment(s):
+    return FIRST_SEGMENT if s.stops == 0 else SEGMENT
 
 
 def update(s, dt, jump=False, squat=False):
@@ -265,7 +297,7 @@ def update(s, dt, jump=False, squat=False):
     s.bubble_t = max(0.0, s.bubble_t - dt)
     s.banner_t = max(0.0, s.banner_t - dt)
     s.hurt_t = max(0.0, s.hurt_t - dt)
-    riding = s.phase == 'board' and 0.6 < s.phase_t < 3.6
+    riding = _riding(s)
 
     # the hare
     on_ground = s.alt <= 0.0
@@ -282,6 +314,8 @@ def update(s, dt, jump=False, squat=False):
 
     # the street
     v = s.speed * (0.45 if s.phase == 'gone' else 1.0)
+    if s.phase == 'depot':
+        v = s.speed * max(0.0, 1.0 - s.phase_t / 1.5)       # the street rolls to a halt
     s.scroll += v * dt
     if s.phase != 'gone':
         s.metres += v * dt / 10.0
@@ -321,11 +355,11 @@ def update(s, dt, jump=False, squat=False):
 
     if s.phase == 'run':
         s.seg_t += dt
-        if s.seg_t < SEGMENT:
+        if s.seg_t < segment(s):
             s.next_spawn -= dt
             if s.next_spawn <= 0:
                 _spawn(s)
-        elif not s.obstacles and s.seg_t > SEGMENT + 1.0:
+        elif not s.obstacles and s.seg_t > segment(s) + 1.0:
             _arrive_at_stop(s)
         if s.stops >= 4:                                   # a granny overtakes, for no reason
             s.granny_t -= dt
@@ -350,6 +384,10 @@ def update(s, dt, jump=False, squat=False):
             s.sounds.append('klup')
         if s.phase_t > 4.6:
             _leave_stop(s)
+    elif s.phase == 'depot':
+        s.tram_pull = -max(0.0, s.tram_d - 34.0)             # it waits, for once
+        if s.phase_t > 5.0:
+            s.over = True
     elif s.phase == 'gone':
         s.tram_pull += 160.0 * dt
         if s.phase_t > 3.0:
@@ -368,7 +406,7 @@ def draw(s):
         if name != 'pietura':
             c.append(('sprite', name, x, GROUND + 2, 'bl'))
 
-    riding = s.phase == 'board' and 0.6 < s.phase_t < 3.6
+    riding = _riding(s)
     if not riding:
         if s.hurt_t > 0.7 or s.phase == 'gone':
             frame = 'zakis_klup'
@@ -404,14 +442,17 @@ def draw(s):
         c.append(('text', '%s %05d' % (T['best'], max(s.best, s.score)), W - 6, 15, 's', 'concrete', 'r'))
     for i in range(MAX_STUMBLES - s.stumbles):
         c.append(('sprite', 'burkans', 6 + i * 11, 15, 'tl'))
-    c.append(('text', '%s %d/%d' % (T['tokens'], s.taken % TOKENS_PER_CARROT, TOKENS_PER_CARROT),
-              6, 27, 's', 'amber', 'l'))
+    if s.phase not in ('depot', 'gone'):
+        c.append(('text', '%s %d/%d' % (T['tokens'], s.taken % TOKENS_PER_CARROT, TOKENS_PER_CARROT),
+                  6, 27, 's', 'amber', 'l'))
     if s.banner_t > 0:
         big = s.phase == 'gone'
         c.append(('text', s.banner, W / 2, 46 if big else 22, 'm',
                   'carmine' if big else 'amber', 'c'))
         if s.phase == 'board' and s.phase_t < 3.0:
             c.append(('text', T['bonus'], W / 2, 48, 's', 'plaster', 'c'))
+        if s.phase == 'depot' and s.phase_t > 1.2:
+            c.append(('text', '%s +%d' % (T['depot_bonus'], s.depot_bonus), W / 2, 48, 's', 'plaster', 'c'))
     if s.hint:
         c.append(('text', s.hint, HARE_X + 4, 70, 'l', 'plaster', 'c'))
     return c

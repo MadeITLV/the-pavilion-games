@@ -3,7 +3,8 @@
 Chop the goods the market tante throws at you. Fast hand cuts, slow hand only
 strokes (and the herring purrs). Kick the watermelons and potatoes that roll
 along the floor when they reach a foot mark. Never hit the svaru bumba.
-60 seconds, or three goods on the floor. The score is your bill in lati and santīmi.
+60 seconds, or five goods on the floor (the first 14 seconds forgive every drop,
+and a finished order brings a crate back). The score is your bill in lati and santīmi.
 
 The card top left is the customer's order: cut what it shows and the dish pays a
 bonus. The last 8 seconds are a sale: everything pays double and nothing dropped counts.

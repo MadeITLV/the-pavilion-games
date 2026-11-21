@@ -13,7 +13,8 @@ FOOT_X = {"left": 135, "right": 185}   # painted foot marks on the floor
 
 TUNING = dict(
     round_seconds=60.0,
-    lives=3,
+    lives=5,
+    gentle_seconds=14.0,  # at the start a drop costs nothing: time to find the move
     gravity=225.0,
     cut_speed=2.0,        # hand speed (arm lengths per second) that cuts; keep equal to swing min_speed
     stroke_min=0.25,      # slower than this the hand is just resting
@@ -55,7 +56,7 @@ RECIPES = [
     ("arbuza_skeles", {"arbuzs": 1}, 50),
 ]
 MAX_DISHES = 5
-RANKS = [(0, "rank.0"), (500, "rank.1"), (1500, "rank.2"), (3000, "rank.3")]
+RANKS = [(0, "rank.0"), (700, "rank.1"), (2500, "rank.2"), (5000, "rank.3")]
 
 
 def money(n):
@@ -136,6 +137,7 @@ class Rules:
         self.order_wait = 0.0           # seconds until the next order is called
         self.last_order = ""
         self.sale = False               # the closing sale is on
+        self.crate_back = 0.0           # > 0 while a returned crate is popping in
         self.sounds = []                # names to play; game.py drains this every tick
         self.banner, self.banner_t = "", 0.0
         self.bubble, self.bubble_t = "", 0.0
@@ -333,6 +335,9 @@ class Rules:
         self.show("dish." + o["name"], 1.6)
         self.popups.append(Popup("+" + money(o["bonus"]), 160, COUNTER_Y - 30, "amber", 1.2))
         self.sfx("fanfare")
+        if self.lives < self.k["lives"]:              # a served customer brings a crate back
+            self.lives += 1
+            self.crate_back = 0.8
 
     def start_sale(self):
         """Closing time: everything flies at once, pays double and nothing dropped counts."""
@@ -367,7 +372,7 @@ class Rules:
     # ------------------------------------------------------------ the tick
     def update(self, dt):
         self.state_t += dt
-        for name in ("banner_t", "bubble_t", "throw_t", "shake_t", "flash_t", "scold_cd", "dish_pop", "order_wait"):
+        for name in ("banner_t", "bubble_t", "throw_t", "shake_t", "flash_t", "scold_cd", "dish_pop", "order_wait", "crate_back"):
             setattr(self, name, max(0.0, getattr(self, name) - dt))
         for p in self.popups:
             p.life -= dt
@@ -460,6 +465,11 @@ class Rules:
             return
         if self.sale:
             return                                    # closing time: she is not counting any more
+        if self.elapsed < self.k["gentle_seconds"]:
+            self.popups.append(Popup(self.t("pop.oops"), max(20, min(W - 20, it.x)),
+                                     (FLOOR_Y if it.low else COUNTER_Y) - 12, "concrete", 1.0))
+            self.sfx("miss")
+            return
         self.stats["dropped"] += 1
         x = max(20, min(W - 20, it.x))
         self.popups.append(Popup(self.t("pop.dropped"), x, (FLOOR_Y if it.low else COUNTER_Y) - 12, "carmine", 1.0))

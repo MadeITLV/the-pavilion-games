@@ -55,6 +55,16 @@ class Rules(unittest.TestCase):
             g.update(DT)
             self.assertEqual((g.state, g.ushanka, g.luck), state)
 
+    def test_a_new_district_gives_the_hat_back(self):
+        g = Balodis(seed=1)
+        g.update(DT, flap=0.5)
+        g.ushanka = False
+        g.dist = core.ZONE_M * core.PX_PER_M - 0.5
+        g.safe = 5.0
+        g.update(DT)
+        self.assertTrue(g.ushanka)
+        self.assertEqual(g.zone, "tilts")
+
     def test_falling_ends_the_round_with_a_score(self):
         g = Balodis(seed=1)
         g.update(DT, flap=0.0)

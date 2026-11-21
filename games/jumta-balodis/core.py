@@ -31,7 +31,7 @@ FAT_GRAVITY = 0.055       # extra gravity per seed eaten
 FAT_FLAP = 0.03           # flap lift lost per seed eaten
 SPEED_START, SPEED_MAX = 58.0, 112.0
 SPEED_PER_M = 0.045
-GATE_GAP_START, GATE_GAP_MIN = 74.0, 54.0
+GATE_GAP_START, GATE_GAP_MIN = 88.0, 54.0
 GATE_SPACING = 150.0
 GRACE_M = 12.0            # clear run before the first obstacle
 ZONE_M = 180.0            # length of one district
@@ -291,6 +291,9 @@ class Balodis:
         self.dist += dx
         if self.zone_index != zone_before:
             self.events.append("rajons")
+            if not self.ushanka:                  # every district has a hat shop
+                self.ushanka = True
+                self.popups.append([PIGEON_X, self.y - 14, "CEPURE", 0.0])
         self._next_gate -= dx
         for group in (self.gates, self.seed_items, self.carpets, self.cars_on_street,
                       self.presents):

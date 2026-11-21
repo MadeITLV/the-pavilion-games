@@ -14,7 +14,7 @@ Keys: Left/Right step a lane, hold Down to squat, hold B for both hands low.
 
 - A round is 90 seconds, or ends early when the basket holds 30 mushrooms (GROZS PILNS, +2 jars).
 - Baravika is 1 jar. Gailenes come three to a squat, 0,6 jars. The score is stored in tenths of a jar.
-- Mušmire empties the basket, then for 5 seconds left and right are swapped, the pines sway and the mushrooms have faces.
+- Every 2 jars' worth in the basket is put away in the cellar and is safe. Mušmire empties the basket (not the cellar), then for 5 seconds left and right are swapped, the pines sway and the mushrooms have faces.
 - A tārpaina baravika shows a waving worm as it gets close. Picking it scores nothing.
 - Omīte goes for every third to fifth good mushroom. Pick it within a second or she takes it. On the end card she always has one jar more than you.
 - Alnis stands in a lane for 5 to 9 seconds. Nothing can be picked there until it leaves.
