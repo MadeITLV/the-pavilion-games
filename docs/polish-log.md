@@ -47,6 +47,15 @@ the same as before for every game (0.7 to 1.9 ms); several first-frame hitches a
 
 Not checked on a real camera or by ear: everything was judged from headless screenshots
 and bot runs.
+## Round 10o: Mikriņš drives a RAF
+
+The player's minibus is now a RAF-2203 "Latvija", the Riga route taxi, instead of
+a Mercedes van. Open Images has no CC BY photo of one, so it is rebuilt from photo
+parts in the same digitized style: a cream body with a red band and rounded roof
+corners (a real van panel's paint grain, recoloured), a big rear window, small
+round tail lamps with amber indicators, a chrome bumper and tyres cut from an
+old car's back. Same size, place, lean and rattle; the route "M" and the heads of
+the passengers still show in the rear window.
 
 ## Round 10z: a clean Zhiguli and a hat with ear flaps
 

@@ -22,7 +22,8 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 - `tools/digitize_tramvajs.py`: Pēdējais tramvajs' night blocks, kiosk, skyline, cobbles, crate, bricks and moose.
 - `tools/digitize_homes.py`: Dīvāns' sofa, cushion, cat, boxes, pram, bicycle, lamp shade, door and landing
   window, and Rīta rosme's panel house (a Lasnamäe block rebuilt around the game's windows), courtyard and radio.
-- `tools/digitize_mikrins.py`: Mikriņš' street (the white minibus, the GAZ-21 Volgas, the tram, the potholes,
+- `tools/digitize_mikrins.py`: Mikriņš' street (the RAF minibus, built from photo parts: a van's paint
+  grain and an Oldsmobile's window, lamps, bumper and tyres; the GAZ-21 Volgas, the tram, the potholes,
   the "H" stop sign, the house fronts and the spires on the horizon).
 - `tools/digitize_rooftops.py`: Jumta balodis' scenery (tile roofs, brick chimneys, the grannies' plastered walls,
   courtyards, the river under the bridge, the far skylines and the near cumulus puffs).
@@ -93,6 +94,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 | `58f451b8ee77b512` | Krakow Church and carriages | amanderson2 | https://farm3.staticflickr.com/2089/2133431250_5f26b2b2c4_o.jpg |
 | `5b327d5afeb001c3` | I am planning to have a Nature Table in my house for little nick knacks like these. When I go out for my walk or run now, I keep my eye open for treasures to bring home for our table. | feli* | https://www.flickr.com/photos/absolut_feli/10472737784 |
 | `5dca9e0492bb814e` | Cabbage | Tristan Schmurr | https://www.flickr.com/photos/kewl/6471030841 |
+| `5dd6d76d3a402eef` | 1957 olds 88 rear | jim simonson | https://c8.staticflickr.com/1/14/16974233_7e7670eccf_o.jpg |
 | `652ae6572f100bea` | Red Balloons | Kendall | https://www.flickr.com/photos/kendallsentertaininglife/3551551191 |
 | `66971d46b0209da9` | Yellow & Green Retractable Awning | European Rolling Shutters | https://www.flickr.com/photos/ersshading/16992654531 |
 | `66f893feb1a13409` | Snow reptile | islandjoe | https://www.flickr.com/photos/islandjoe/3226240019 |
