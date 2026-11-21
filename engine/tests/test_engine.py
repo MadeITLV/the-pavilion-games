@@ -799,6 +799,28 @@ def test_second_player_is_invited():
     app.close()
 
 
+def test_dwell_survives_a_trembling_hand():
+    """A hand that wobbles over a tile's edge or drops out for a moment still picks it."""
+    from rbg.app import Dwell, Tile
+    import types as _t
+    d = Dwell([Tile("a", (100, 100, 40, 20)), Tile("b", (150, 100, 40, 20))], hold=1.0, delay=0.0)
+    picked, t = None, 0.0
+    for i in range(200):
+        t += 1 / 60
+        x = 138 + (5 if i % 7 < 3 else 0)               # wobbles 3 units past a's right edge
+        ptr = None if i % 20 == 10 else _t.SimpleNamespace(x=x, y=110)   # and drops out now and then
+        got = d.update(1 / 60, ptr)
+        if got:
+            picked = got
+            break
+    assert picked == "a" and t < 1.4, (picked, t)
+    d = Dwell([Tile("a", (100, 100, 40, 20)), Tile("b", (150, 100, 40, 20))], hold=1.0, delay=0.0)
+    for _ in range(30):
+        d.update(1 / 60, _t.SimpleNamespace(x=120, y=110))
+    d.update(1 / 60, _t.SimpleNamespace(x=170, y=110))       # straight onto another tile: it switches
+    assert d.hover == "b" and d.progress < 0.1
+
+
 def test_see_through_people():
     """Everyone in view is drawn as a see-through figure over the menu screens:
     the player amber, a bystander grey. Not in a game unless asked for."""
