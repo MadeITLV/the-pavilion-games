@@ -3,6 +3,14 @@
 What changed on the shell screens (everything between games) and why. Newest first.
 Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
 
+## Round 11: single player only
+
+R decided to stay with single-player games. The shell no longer invites a
+second person ("PACEL ROKAS: SPĒLĒ LĪDZI!" bubble and the light-blue join
+ring are gone), no longer shows a second name, and covers carry no "X2" tag.
+Bystanders get no bubble while someone is playing. The two-player result
+layout stays in the code but only shows in a "2p" round.
+
 ## Round 10: ten games in the menu
 
 - **Two rows of covers** once there are more than six games (there are ten
