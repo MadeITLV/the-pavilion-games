@@ -1,0 +1,51 @@
+# Goda sardze: every on-screen string. Latvian, needs a native read.
+
+inscription = "TĒVZEMEI UN BRĪVĪBAI"
+
+[hud]
+score = "PUNKTI {n}"
+record = "REKORDS {n}"
+post = "POSTENIS {i}/{n}"
+still = "NEKUSTIES!"
+ready = "SARDZE, UZMANĪBU!"
+
+[cmd]                    # what the officer shouts
+MIERA = "MIERĀ!"
+ROKAS_AUGSA = "ROKAS AUGŠĀ!"
+ROKAS_SANOS = "ROKAS SĀNOS!"
+TUPIENS = "PIETUPIES!"
+SVERIES_L = "SVERIES PA KREISI!"
+SVERIES_R = "SVERIES PA LABI!"
+SALUTS = "SVEICINI!"
+BRIVI = "BRĪVI!"
+
+[say]
+reached = "LABI!"
+stone = "KĀ AKMENS! +{n}"
+held = "+{n}"
+crowd = "PUBLIKA NEPIEVEICA! +{n}"
+heckle = "PUBLIKA TRAKO!"
+moved = "TU KUSTĒJIES!"
+broke = "POZA IZJUKA!"
+late = "PAR LĒNU!"
+change = "SARDZES MAIŅA!"
+bonus = "PAR ZVAIGZNĒM +{n}"
+out = "ATBRĪVOTS NO DIENESTA"
+
+[tourist]                # what the people in front of the guard say. Nobody has to obey them
+T1 = "PASMAIDI!"
+T2 = "VAI VIŅŠ IR ĪSTS?"
+T3 = "PAMĀJ MAN!"
+T4 = "TEV UZ GALVAS BALODIS"
+T5 = "CIK MAKSĀ BILDE?"
+T6 = "PALEC!"
+T7 = "KUR TE IR TUALETE?"
+T8 = "MAMM, VIŅŠ PAMIRKŠĶINĀJA!"
+haha = "HA HA!"
+
+[rank]
+r0 = "JAUNKAREIVIS"
+r1 = "KAREIVIS"
+r2 = "KAPRĀLIS"
+r3 = "SERŽANTS"
+r4 = "SARDZES PRIEKŠNIEKS"
