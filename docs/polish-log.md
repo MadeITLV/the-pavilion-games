@@ -141,3 +141,17 @@ random stream, so a given seed plays differently than before.
   new record and `end` otherwise replace the generic fanfare/coin at the
   result, and `lose` is there for games that end in a fall. The ending now
   sounds like it belongs to the game you just played.
+
+## Round 4a: music that takes longer to repeat, and a crowd that cheers
+
+- **A and B sections.** The loops were 8 bars, so they came round every 12 to
+  19 seconds; in a 90-second round you heard the same tune six times. Each
+  loop is now 16 bars: the A section as before, then a B section that moves
+  up a fourth, sings in longer notes and busies the hats, and turns home
+  through the A cadence. 25 to 40 seconds before a repeat.
+- **Made at start-up.** All games' loops are written in a background thread
+  while the attract screen idles, so the first round never stutters while
+  its music is made.
+- **Crowd cheer.** When the people watching start to cheer, the engine plays a
+  short synthesised `cheer` and drops a little confetti, whatever the game
+  does with the cheer itself. New built-ins `cheer` and `clap`.

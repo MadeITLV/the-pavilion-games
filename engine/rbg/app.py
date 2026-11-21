@@ -187,6 +187,9 @@ class App:
         for e in self.errors:
             print("game not loaded:", e, file=sys.stderr)
         self.specs = [s for s in every if not s.hidden]      # the menu
+        # write every game's music loop now, while the attract screen idles,
+        # so a round never waits for (or stutters while making) its loop
+        self.sound.warm([(s.music, s.id) for s in every if s.music != "off"])
         self.direct = None
         if args.game:
             self.direct = next((s for s in every if s.id == args.game), None)
@@ -1089,6 +1092,9 @@ class App:
                     self.tape.tick(dt, [self.frames, self.frames2] if self.inp2 else [self.frames],
                                    self.crowd)
                 fx.update(dt)
+                if self.crowd.cheered:       # the people behind the player get a voice
+                    self.sound.play("cheer", 0.7)
+                    fx.confetti(n=14)
                 if fx.frozen:                # hit-stop: the game holds still for a beat,
                     self.held_frames += self.frames      # and no move made meanwhile is lost
                     self.held_frames2 += self.frames2
