@@ -286,9 +286,43 @@ def lastekas(level, seed):
     return play, r.score, dict(snapped=r.snaps, hits=r.hits, spring=r.won)
 
 
+def rosme(level, seed):
+    rules = load("rita-rosme", "rules")
+    ok, late, _ = SKILL[level]
+    rng = random.Random(seed * 7 + 9)
+    r = rules.Round(seed)
+    pace = {"iesacejs": 0.6, "videjais": 1.0, "meistars": 1.5}[level]     # of the base norm
+    t, due, side = 0.0, 0.0, 1
+
+    while not r.done and t < LIMIT:
+        p = {"fired": set(), "lean": 0.0, "one_leg": 0.0, "still": 0.0}
+        if r.phase == "WORK" and r.t >= late * 3:
+            kind, norm = rules.EXERCISES[r.key]
+            if kind == "hold":
+                level_ = 1.0 if rng.random() < ok ** 0.05 else 0.0        # wobbles now and then
+                p["one_leg"] = p["still"] = level_
+            else:
+                due -= DT
+                if due <= 0:
+                    due = rules.WORK / (norm * pace) * rng.uniform(0.8, 1.2)
+                    if kind == "sway":
+                        side = -side
+                    else:
+                        p["fired"].add(r.key)
+                p["lean"] = 0.6 * side if kind == "sway" else 0.0
+        elif r.phase == "FREE":
+            due -= DT
+            if due <= 0:
+                due = 0.5 / pace
+                p["fired"].add(rng.choice(rules.HARD + rules.WARM[:2]))
+        r.update(DT, [p], 0.0)
+        t += DT
+    return t - rules.END_CARD, r.score, dict(norms=r.norms[0], reps=r.total_reps[0])
+
+
 BOTS = {"tirgus-cirtiens": tirgus, "pedejais-tramvajs": tramvajs, "jumta-balodis": balodis,
         "kanala-piles": piles, "baravika": baravika, "uz-kortockam": kortockas,
-        "goda-sardze": sardze, "lastekas": lastekas}
+        "goda-sardze": sardze, "lastekas": lastekas, "rita-rosme": rosme}
 
 
 # ---------------------------------------------------------------- the report
