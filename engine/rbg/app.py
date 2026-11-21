@@ -788,7 +788,9 @@ class App:
             if not b.has("l_hip", "r_hip"):
                 continue
             x, _, z = b.hip
-            if z > ZONE["z_max"]:
+            if not b.complete and z >= ZONE["z_min"]:     # feet out of the picture: can't join
+                word = T["see_feet"]
+            elif z > ZONE["z_max"]:
                 word = T["closer"]
             elif z < ZONE["z_min"]:
                 word = T["back_up"]

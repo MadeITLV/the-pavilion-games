@@ -10,6 +10,9 @@ Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headles
   and "VĒLREIZ!" (once more); two boxes beside "TU" tick green; the second
   success gives the full "LABI!". A short gap stops one jump counting twice.
   Enter still skips, and the 12 s auto-skip stays.
+- The bubble over a person whose feet the camera cannot see now says
+  "ATKĀP, LAI KAMERA REDZ TAVAS KĀJAS!" instead of "PACEL ROKAS!", matching
+  the tracking thread's new framing hint.
 
 ## Round 8: frame cost check
 
