@@ -165,10 +165,22 @@ class GodaSardze(Game):
             text = t("say." + key, **fields)
             if key == "reached":
                 self._fx("good", hx, hy, text)
+                if self.fx:                                  # the pose clicks into place
+                    self.fx.ring(side.cx, FLOOR - 40, 10, 46, pal.plaster, 0.35, 1)
             elif key in ("held", "stone"):
                 self._fx("big" if key == "stone" else "good", hx, hy, text)
+                if self.fx:
+                    n = self.fx.combo(window=60.0)           # holds kept in a row climb a scale
+                    self.ctx.combo_sound(n, 0.7)
+                    if key == "stone":                       # like stone: grey chips fly off the guard
+                        self.fx.shards(side.cx, FLOOR - 50, pal.concrete, 10, 70)
+                        self.fx.dust(side.cx, FLOOR, 10, width=30)
+                        self.ctx.sound("thud", 0.6, pitch=-5)
             elif key in ("moved", "broke", "late"):
                 self._fx("bad", hx, hy, None)
+                if self.fx:
+                    self.fx.break_combo()
+                    self.ctx.sound("hurt", 0.5)
                 side.note = (text, 1.6, pal.carmine)
             elif key in ("change", "out"):
                 side.note = (text, 9.0, pal.amber if key == "change" else pal.carmine)

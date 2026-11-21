@@ -172,6 +172,7 @@ MOODS = {
     "chase":  (MINOR, 9, 160, (0, 5, 6, 4, 0, 5, 3, 4), "drive", "fast", ("square", 0.5)),
     "polka":  (MIXO, 7, 150, (0, 0, 4, 4, 3, 3, 4, 0), "oompah", "polka", ("square", 0.25)),
     "groove": (DORIAN, 4, 118, (0, 3, 0, 3, 5, 4, 0, 4), "walk", "swing", ("square", 0.125)),
+    "march":  (MAJOR, 3, 104, (0, 3, 4, 0, 5, 3, 4, 0), "oompah", "march", ("square", 0.5)),
     "menu":   (MAJOR, 0, 96, (0, 5, 3, 4, 0, 5, 3, 4), "root5", "none", ("tri", 0.5)),
 }
 MOOD_FOR_GAME = {
@@ -304,6 +305,7 @@ def _section(mood, seed, hurry, part):
         "fast":  ({0, 6, 8, 10}, {4, 12}, set(range(16))),
         "polka": ({0, 4, 8, 12}, {2, 6, 10, 14}, set()),
         "swing": ({0, 10}, {4, 12}, {0, 3, 4, 7, 8, 11, 12, 15}),
+        "march": ({0, 8}, {4, 12, 14, 15}, set()),
         "none":  (set(), set(), set()),
     }
     ks, ss, hs = pats[drum_kind]
