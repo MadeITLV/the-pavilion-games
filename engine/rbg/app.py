@@ -177,8 +177,8 @@ class App:
     def close(self):
         if self.recorder:
             self.recorder.close()
+        self.store.close()          # scores first: closing a camera library can crash
         self.source.close()
-        self.store.close()
         pygame.quit()
 
     def step(self, dt, events=()):

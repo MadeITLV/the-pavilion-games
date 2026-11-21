@@ -9,9 +9,10 @@ World coordinates out: metres, x toward the player's right, y up, z away from
 the camera. Mount the camera level, at about chest height.
 
 The camera is opened on the main thread, before the game window exists: macOS
-only shows its camera permission prompt from there. RealSense is first opened
-in a throwaway child process, because librealsense can crash the whole program
-(not raise an error) when macOS refuses it USB access.
+only shows its camera permission prompt from there. RealSense is first started
+in throwaway child processes (see rsdiag.py), because librealsense on macOS can
+crash the whole program instead of raising an error. The first start-up that
+delivers pictures is the one the engine then uses.
 """
 import collections
 import math
@@ -54,20 +55,12 @@ class OneEuro:
 
 
 MAC = sys.platform == "darwin"
-STREAMS = ((640, 480, 30), (640, 480, 15), (424, 240, 15))     # tried in order
-
-PROBE = """
-import sys
-import pyrealsense2 as rs
-if len(rs.context().query_devices()) == 0:
-    sys.exit(3)
-pipe, cfg = rs.pipeline(), rs.config()
-cfg.enable_stream(rs.stream.color, 640, 480, rs.format.bgr8, 15)
-cfg.enable_stream(rs.stream.depth, 640, 480, rs.format.z16, 15)
-pipe.start(cfg)
-pipe.wait_for_frames(8000)
-pipe.stop()
-"""
+# Ways to start the RealSense, tried in order: (picture, width, height, frames a second).
+# "infrared" reads the left infrared picture for the pose model instead of the colour one.
+# It comes from the depth sensor itself, so it still works when macOS keeps the colour
+# sensor to itself, and it already lines up with the depth picture.
+MODES = (("color", 640, 480, 30), ("infrared", 640, 480, 30),
+         ("color", 424, 240, 15), ("infrared", 424, 240, 15))
 
 
 def _say(msg):
@@ -81,38 +74,60 @@ def _need(module, hint):
         raise SystemExit(f"camera input needs the '{module}' package: {hint}") from None
 
 
+def _python():
+    """This Python as typed in a terminal, short when it is the project's .venv."""
+    exe = sys.executable
+    try:
+        rel = os.path.relpath(exe)
+        if not rel.startswith(".."):
+            return rel
+    except ValueError:
+        pass
+    return f'"{exe}"'
+
+
 def _sudo_hint():
     return ("  macOS only lets librealsense reach the camera as administrator. Run:\n"
-            f"    sudo \"{sys.executable}\" engine/run.py --input realsense\n"
+            f"    sudo {_python()} engine/run.py --input realsense\n"
             "  or use the D435 as a plain camera, without depth:\n"
-            "    python engine/run.py --input webcam")
+            f"    {_python()} engine/run.py --input webcam")
 
 
-def probe_realsense(code=PROBE, timeout=40):
-    """Open the RealSense once in a child process. Returns None if it works,
-    else a message for the person. A crash in there cannot take us down."""
-    try:
-        r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
-                           timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return "the RealSense did not answer within %d seconds. Unplug it, plug it back in " \
-               "(a USB 3 port and cable), and try again." % timeout
-    if r.returncode == 0:
-        return None
-    if r.returncode == 3:
-        return "no RealSense camera found. Check the cable (USB 3), or use --input webcam."
+def _report_hint():
+    sudo = "sudo " if MAC else ""
+    return ("  For a step by step report of where it fails, run this and send the output:\n"
+            f"    {sudo}{_python()} engine/run.py --realsense-report\n"
+            "  Until then the D435 works as a plain camera, without depth:\n"
+            f"    {_python()} engine/run.py --input webcam")
+
+
+def probe_realsense(modes=MODES, timeout=30):
+    """Start the RealSense in a child process, one way after another. Returns
+    (mode, None) for the first way that delivers pictures, else (None, message).
+    A crash in there cannot take us down."""
+    from . import rsdiag
+    mode, results = rsdiag.first_working_mode(modes, timeout=timeout, say=_say)
+    if mode is not None:
+        return mode, None
     root = hasattr(os, "geteuid") and os.geteuid() == 0
-    if r.returncode < 0:
-        msg = f"the RealSense library crashed while opening the camera (signal {-r.returncode})."
+    last = results[-1][1]
+    if last["status"] == "none":
+        return None, "no RealSense camera found. Check the cable (USB 3), or use --input webcam."
+    if last["status"] == "timeout":
+        msg = ("the RealSense did not answer within %d seconds. Unplug it, plug it back in "
+               "(a USB 3 port and cable), and try again." % timeout)
+    elif all(r["status"] == "crash" for _, r in results):
+        where = (last["out"] or ["loading the library"])[-1].strip()
+        msg = (f"the RealSense library crashed while opening the camera (signal {last['signal']}), "
+               f"in every start-up tried. Last step reached: {where}.")
     else:
-        last = (r.stderr.strip().splitlines() or ["unknown error"])[-1]
-        msg = f"the RealSense could not be opened: {last}"
+        msg = "the RealSense could not be opened. " + "; ".join(
+            f"{rsdiag.mode_name(m)}: {rsdiag.describe(r)}" for m, r in results)
     if MAC and not root:
         msg += "\n" + _sudo_hint()
-    elif MAC:
-        msg += ("\n  Unplug the camera, plug it back in and try again. If it keeps failing, use"
-                "\n    python engine/run.py --input webcam")
-    return msg
+    else:
+        msg += "\n" + _report_hint()
+    return None, msg
 
 
 WEBCAM_HELP_MAC = (
@@ -198,29 +213,32 @@ class CameraSource(Source):
     def _open_realsense(self):
         rs = self.rs
         _say("checking the RealSense")
-        problem = probe_realsense()
+        mode, problem = probe_realsense()
         if problem:
             raise CameraError(problem)
         time.sleep(0.5)                              # let the device settle after the check
-        last = None
-        for w, h, fps in STREAMS:
-            pipe, cfg = rs.pipeline(), rs.config()
+        pic, w, h, fps = mode
+        pipe, cfg = rs.pipeline(), rs.config()
+        if pic == "infrared":
+            cfg.enable_stream(rs.stream.infrared, 1, w, h, rs.format.y8, fps)
+        else:
             cfg.enable_stream(rs.stream.color, w, h, rs.format.bgr8, fps)
-            cfg.enable_stream(rs.stream.depth, w, h, rs.format.z16, fps)
-            try:
-                profile = pipe.start(cfg)
-            except RuntimeError as e:
-                last = e
-                continue
-            self.pipe = pipe
-            self.align = rs.align(rs.stream.color)
-            self.depth_scale = profile.get_device().first_depth_sensor().get_depth_scale()
-            self.intr = profile.get_stream(rs.stream.color).as_video_stream_profile().get_intrinsics()
-            self.status["stream"] = f"{w}x{h} {fps}/s"
-            _say(f"RealSense open, {w}x{h} at {fps} frames a second")
-            return
-        raise CameraError(f"the RealSense refused every picture size ({last}). "
-                          "Use a USB 3 port and cable.")
+        cfg.enable_stream(rs.stream.depth, w, h, rs.format.z16, fps)
+        try:
+            profile = pipe.start(cfg)
+        except RuntimeError as e:
+            raise CameraError(f"the RealSense passed the check but then refused to start ({e}).\n"
+                              + _report_hint()) from None
+        self.pipe = pipe
+        self.picture = pic
+        # the infrared picture and the depth picture are the same sensor: no aligning needed
+        self.align = rs.align(rs.stream.color) if pic == "color" else None
+        self.depth_scale = profile.get_device().first_depth_sensor().get_depth_scale()
+        stream = rs.stream.color if pic == "color" else rs.stream.depth
+        self.intr = profile.get_stream(stream).as_video_stream_profile().get_intrinsics()
+        self.status["stream"] = f"{w}x{h} {fps}/s" + (" IR" if pic == "infrared" else "")
+        _say(f"RealSense open, {w}x{h} at {fps} frames a second"
+             + (", pose from the infrared picture" if pic == "infrared" else ""))
 
     def _open_webcam(self):
         _say(f"opening camera {self.camera}")
@@ -261,8 +279,8 @@ class CameraSource(Source):
         if getattr(self, "thread", None):
             self.thread.join(timeout=2.0)
         try:
-            if self.pipe is not None:
-                self.pipe.stop()
+            if self.pipe is not None and not MAC:
+                self.pipe.stop()             # on macOS stopping can crash; run.py just exits
             if self.cap is not None:
                 self.cap.release()
         except Exception:
@@ -283,11 +301,18 @@ class CameraSource(Source):
     def _run_realsense(self):
         np, intr = self.np, self.intr
         while self.running:
-            frames = self.align.process(self.pipe.wait_for_frames())
-            c, d = frames.get_color_frame(), frames.get_depth_frame()
+            frames = self.pipe.wait_for_frames()
+            if self.align is not None:
+                frames = self.align.process(frames)
+                c = frames.get_color_frame()
+            else:
+                c = frames.get_infrared_frame(1)
+            d = frames.get_depth_frame()
             if not c or not d:
                 continue
             img = np.asanyarray(c.get_data())
+            if img.ndim == 2:                       # infrared: grey, the pose model wants 3 channels
+                img = self.cv2.cvtColor(img, self.cv2.COLOR_GRAY2BGR)
             dep = np.asanyarray(d.get_data()).astype(np.float32) * self.depth_scale
             self._process(img, dep, intr.fx, intr.fy, intr.ppx, intr.ppy)
 

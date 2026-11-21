@@ -25,6 +25,8 @@ def parse(argv=None):
     p.add_argument("--check", action="store_true", help="load and validate every game, then exit")
     p.add_argument("--debug", action="store_true",
                    help="open with the camera debugging view on (F2 toggles it)")
+    p.add_argument("--realsense-report", action="store_true",
+                   help="test the RealSense step by step and save realsense-report.txt")
     p.add_argument("--versions", action="store_true", help="print Python, pygame and SDL versions")
     p.add_argument("--body", type=float, default=1.0, help="keyboard puppet size, 1.0 = 1.75 m tall")
     p.add_argument("--model", default="yolo11n-pose.pt", help="pose model for realsense/webcam input")
@@ -82,11 +84,19 @@ def main(argv=None):
         print("pygame", pygame.version.ver, "ce" if getattr(pygame, "IS_CE", False) else "",
               "SDL", pygame.get_sdl_version())
         return 0
+    if args.realsense_report:
+        from rbg.sources import rsdiag
+        return rsdiag.report()
     if args.check:
         return check(args)
     from rbg.app import App
     app = App(args, make_source(args))
     app.run()
+    if args.input == "realsense" and sys.platform == "darwin":
+        # librealsense's own shutdown can crash on macOS. Everything is saved by now.
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os._exit(0)
     return 0
 
 

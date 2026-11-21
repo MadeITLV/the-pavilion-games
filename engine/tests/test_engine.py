@@ -1,5 +1,5 @@
 """Headless tests: python engine/tests/test_engine.py"""
-import os, sys, tempfile, types
+import json, os, sys, tempfile, types
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -293,27 +293,89 @@ def test_camera_maths_with_a_simulated_camera():
     assert abs(b3.joints["r_wrist"][2] - 2.5) < 0.1, b3.joints["r_wrist"]
 
 
+def _fake_rs(how):
+    """Children started from here import the fake pyrealsense2."""
+    fake = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fake_rs")
+    os.environ["PYTHONPATH"] = fake
+    os.environ["FAKE_RS"] = how
+
+
 def test_realsense_check_survives_a_crash():
-    """The RealSense is first opened in a child process, so a crash inside the
-    library becomes a message with the way out, not a dead program."""
-    from rbg.sources import camera
-    assert camera.probe_realsense("pass") is None
-    msg = camera.probe_realsense("import os, signal; os.kill(os.getpid(), signal.SIGSEGV)")
-    assert "crashed" in msg and "signal 11" in msg, msg
-    msg = camera.probe_realsense("import sys; sys.exit(3)")
-    assert "no RealSense camera found" in msg, msg
-    msg = camera.probe_realsense("raise RuntimeError('failed to set power state')")
-    assert "failed to set power state" in msg, msg
-    msg = camera.probe_realsense("import time; time.sleep(5)", timeout=1)
-    assert "did not answer" in msg, msg
+    """The RealSense is first started in child processes, so a crash inside the
+    library becomes a message with the way out, not a dead program. If one way
+    of starting crashes the next is tried."""
+    from rbg.sources import camera, rsdiag
+    keep = {k: os.environ.get(k) for k in ("PYTHONPATH", "FAKE_RS")}
     was = camera.MAC
     try:
+        _fake_rs("ok")
+        assert camera.probe_realsense() == (camera.MODES[0], None)
+        # colour kills the library: the infrared start-up is found instead
+        _fake_rs("colour-crash")
+        mode, msg = camera.probe_realsense()
+        assert mode == ("infrared", 640, 480, 30) and msg is None, (mode, msg)
+        # pictures arrive but stopping crashes: still usable
+        _fake_rs("stop-crash")
+        assert camera.probe_realsense()[0] == camera.MODES[0]
+        _fake_rs("crash")
+        mode, msg = camera.probe_realsense()
+        assert mode is None and "crashed" in msg and "signal 11" in msg, msg
+        assert "calling pipeline.start" in msg and "--realsense-report" in msg, msg
         camera.MAC = True
-        msg = camera.probe_realsense("import os, signal; os.kill(os.getpid(), signal.SIGSEGV)")
+        mode, msg = camera.probe_realsense()
         if os.geteuid() != 0:
             assert "sudo" in msg and "--input webcam" in msg, msg
+        camera.MAC = was
+        _fake_rs("none")
+        mode, msg = camera.probe_realsense()
+        assert mode is None and "no RealSense camera found" in msg, msg
+        res = rsdiag.run_child("import time; time.sleep(5)", timeout=1)
+        assert res["status"] == "timeout"
+        res = rsdiag.run_child("say('before'); raise RuntimeError('failed to set power state')")
+        assert res["status"] == "error" and "failed to set power state" in rsdiag.describe(res)
     finally:
         camera.MAC = was
+        for k, v in keep.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+def test_realsense_report_names_the_failing_step():
+    """The step by step report: which call was reached, which start-ups work."""
+    from rbg.sources import rsdiag
+    keep = {k: os.environ.get(k) for k in ("PYTHONPATH", "FAKE_RS")}
+    out = os.path.join(tempfile.mkdtemp(), "report.txt")
+    said = []
+    try:
+        _fake_rs("colour-crash")
+        code = rsdiag.report(out, echo=said.append)
+    finally:
+        for k, v in keep.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+    text = open(out, encoding="utf-8").read()
+    assert code == 0, text
+    assert "usb_type_descriptor = 3.2" in text, text
+    assert "CRASH (signal 11) after: calling pipeline.start" in text, text
+    assert "The engine can use: infrared + depth 640x480 30/s" in text, text
+    assert "fake library log" in text, text
+    # a macOS crash report is boiled down to the crashed thread
+    ips = os.path.join(tempfile.mkdtemp(), "Python-1.ips")
+    body = {"exception": {"type": "EXC_BAD_ACCESS", "signal": "SIGSEGV"},
+            "usedImages": [{"name": "librealsense2.dylib"}, {"name": "libusb-1.0.dylib"}],
+            "threads": [{"frames": [{"imageIndex": 1, "symbol": "other"}]},
+                        {"triggered": True, "frames": [
+                            {"imageIndex": 1, "symbol": "libusb_claim_interface"},
+                            {"imageIndex": 0, "imageOffset": 4096}]}]}
+    with open(ips, "w") as f:
+        f.write('{"app_name":"Python"}\n' + json.dumps(body))
+    got = rsdiag.read_crash_report(ips)
+    assert got[0].startswith("exception: EXC_BAD_ACCESS SIGSEGV"), got
+    assert "libusb-1.0.dylib  libusb_claim_interface" in got[1] and "0x1000" in got[2], got
 
 
 def test_webcam_that_will_not_open_says_what_to_do():
