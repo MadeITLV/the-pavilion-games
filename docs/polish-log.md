@@ -2,6 +2,11 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 6c: Dīvāns joins in
+
+Dīvāns now draws the player with the dressed figure too, and the cat lets out
+a short synthesized meow (new built-in `meow`) when it slides off the sofa.
+
 ## Round 6b: HUD lines that read over any backdrop
 
 `g.text(..., plate=colour)` fills a small plate behind a line of text on the

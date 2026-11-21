@@ -16,13 +16,15 @@ has to learn anything beforehand. The notice board on the right shows the exerci
 - Seven exercises a round: a warm-up, then hard and gentle in turn, with one rest in
   the middle (stand on one leg, or stand still and breathe). Nothing comes twice.
 - The last 7 seconds are the free programme: any move at all pays 5 points.
+- Once a round the radio crackles in the middle of a lively exercise and the music cuts
+  out: STOP! Stand still for 2.6 seconds and get 40 points, then the exercise carries on.
 - Only the exercise that was called counts, so flailing does not help before the end.
 - The courtyard is everybody watching. The more they move and cheer, the more neighbours
   come to their windows and the more every repetition is worth, up to double.
 - The norm follows the engine's difficulty dial: 70% for a beginner, 130% for a regular.
 
 Two players stand side by side, each with their own count and score. A round always
-lasts 64 seconds, so this one never ends early.
+lasts 67 seconds, so this one never ends early.
 
 ## Exercises
 
