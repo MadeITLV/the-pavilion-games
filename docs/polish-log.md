@@ -2,6 +2,17 @@
 
 What changed in the look, feel and sound of the games, and why. Newest first.
 
+## Round 5b: one baking path, and Rīta rosme
+
+- Two threads had each moved music making out of the game's process. Now
+  there is one path: the baker in `Sound`. Without a data folder it bakes
+  into the system temp folder. Without an audio device it makes nothing ahead
+  and makes each sound the first time it is needed.
+- Rīta rosme: each repetition climbs the combo scale from the bottom of each
+  new exercise, so a set sounds like counting up, with a small dust puff at
+  the feet. Reaching the norm gets a clap. The free programme speeds up the
+  music. The radio plays the `march` mood.
+
 ## Round 5: frame rate back (webcam regression)
 
 The webcam's frame rate dropped after the polish rounds. Profiling a round at
