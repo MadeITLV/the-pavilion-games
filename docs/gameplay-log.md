@@ -20,6 +20,26 @@ and Müller et al., "Looking Glass" (CHI 2012, a field study of a camera game in
 | Short self-contained rounds let people join and leave | No game should need more than one round to make sense |
 | Collaboration should scale quietly with the number of players | Kept for the two-player work, once the engine runs two players |
 
+## Round 14: Mikriņš, the first steering game
+
+Research note: holding an imaginary wheel is the gesture people try at a camera without
+being told, and the engine's `steer` move had no game. It is read from the angle between
+the two hands in the flat picture, so it suits the webcam.
+
+- New game `games/mikrins/`: drive a route minibus down a cobbled Riga street, seen from
+  behind. One control, the wheel in the air.
+- People wave at the right kerb and jump in if the minibus passes along it. Pickups in a
+  row pay more. Potholes shake a passenger out, cars and trams cost one of three hubcaps.
+- Fairness is built into the street: close traffic never takes more than two of four
+  lanes, and nothing is at the kerb just when people are.
+- After 60 s the last stop pays for passengers aboard and hubcaps left.
+- A cheer from the people watching is a green wave: traffic pulls over for 4 s.
+- Bot table (dial at 0.4): first-timer 38 s / 190, middling 60 s / 1025, master 60 s / 985.
+  A driver who never touches the wheel lasts a median of 30 s or more. Ranks at
+  200/500/800/1050.
+- To check on a real camera: `full` (35 degrees of wheel for full lock) and `TURN` (1.25
+  street widths a second), and whether first-timers find the kerb without being told.
+
 ## Round 13: a freeze moment, shouting neighbours, webcam check
 
 - Rīta rosme: once a round, in the middle of a lively exercise, the radio crackles and
