@@ -36,11 +36,12 @@ class UzKortockam(Game):
         self.banner = ("say.GATAVS", 1e9, ctx.pal.plaster)
         self.hand = 0.0              # seconds left of the hand-to-mouth pose
         self.wave = 0.0              # seconds left of the wave pose
-        self.flash = 0.0             # screen shake after losing a stripe
         self.end_wait = None
         self.bits = []               # flying shells and peeled stripes
         self.tram_high = False
         self.last_event = None
+        self.held_mark = 0           # whole tens of seconds held, for the milestone call
+        self.was_down = False        # under the line last frame, for the squat puff
 
     def update(self, dt, inp):
         r = self.round
@@ -56,7 +57,6 @@ class UzKortockam(Game):
             self.wave = 0.6
         self.hand = max(0.0, self.hand - dt)
         self.wave = max(0.0, self.wave - dt)
-        self.flash = max(0.0, self.flash - dt)
         self._move_bits(dt)
 
         if self.end_wait is not None:            # a beat on KĀJAS PADEVĀS
@@ -71,6 +71,7 @@ class UzKortockam(Game):
         seeds_before = r.seeds
         was_excused = r.excused > 0
         r.update(dt, self.depth, self.lean, events)
+        self._react(events, seeds_before)
 
         if r.event is not None and r.event is not self.last_event:
             # A new event has begun. Later on, some trams take the high road.
@@ -81,24 +82,87 @@ class UzKortockam(Game):
             self._say(key)
         if was_excused and r.excused == 0 and r.event is None and self.depth < rules.LINE:
             self._banner("say.ATPAKAL", 1.2, self.ctx.pal.amber)
-        if "KRAKS" in r.sounds:
-            self.ctx.sound("blip")
-            self._spit_shell()
-        if "SVITRA" in r.sounds:
-            self.ctx.sound("miss")
-            self.flash = 0.35
-            self._peel_stripe()
-        if "SPARNI" in r.sounds:
-            self.ctx.sound("jump")
-        if "KNABIS" in r.sounds:
-            self.ctx.sound("hit", 0.5)
-        if r.seeds >= seeds_before + rules.BABUSHKA_BONUS:
-            self.ctx.sound("coin")
-
         if r.over:
-            self.ctx.sound("lose")
             self.end_wait = 2.2
         return None
+
+    # ------------------------------------------------------- game feel ----
+    def _react(self, events, seeds_before):
+        """Sound and effects for what the rules did this frame."""
+        r, ctx, fx, pal = self.round, self.ctx, self.ctx.fx, self.ctx.pal
+        mx, my = PX + 2, GROUND - self._hip_height() - 26        # the mouth
+        down = self.depth >= rules.LINE
+        if down and not self.was_down and not r.over:            # dropped under the line
+            fx.dust(PX, GROUND + 4, n=6, width=18)
+            if "AIZIET" in r.messages:
+                ctx.sound("go", 0.6)
+            else:
+                ctx.sound("step", 0.35)
+        self.was_down = down
+
+        if "KRAKS" in r.sounds:                                  # a seed cracked
+            n = fx.combo(window=1.2)
+            ctx.sound("crunch", 0.7)
+            ctx.combo_sound(n, 0.45)
+            self._spit_shell()
+            fx.burst(mx - 3, my, pal.balsam, n=4, speed=45, life=0.35, size=1, gravity=220,
+                     angle=math.pi * 1.15, spread=1.0, fade_to=pal.concrete)
+            fx.burst(mx - 3, my, pal.plaster, n=3, speed=35, life=0.3, size=1, gravity=180,
+                     angle=math.pi * 1.15, spread=1.2)
+            fx.pop("+1", mx + 16, my - 12, pal.amber, scale=1.0 + min(n, 10) * 0.05, life=0.7, rise=18)
+            if n >= 3 and n % 5 == 0:
+                fx.pop(f"X{n}", mx + 34, my - 20, pal.amber, scale=1.6, life=0.9)
+                fx.ring(mx, my, 3, 16, pal.amber, 0.3)
+            fx.bump("score")
+        if "SVITRA" in r.sounds:                                 # a stripe peels off
+            ctx.sound("miss")
+            ctx.sound("hurt", 0.6)
+            fx.break_combo()
+            fx.bad(PX - 12, GROUND - 26)
+            fx.hitstop(0.08)
+            self._peel_stripe()
+            fx.bump("stripes")
+        if "SPARNI" in r.sounds:                                 # the pigeons are shooed off
+            ctx.sound("whoosh", 0.7)
+            ctx.sound("jump", 0.4)
+            fx.burst(BAG_X, GROUND - 4, pal.concrete, n=14, speed=90, life=0.8, size=1,
+                     gravity=40, spread=2.2, fade_to=pal.plaster)
+            fx.dust(BAG_X, GROUND + 6, n=6, width=24)
+        if "KNABIS" in r.sounds:                                 # a pigeon pecks one away
+            ctx.sound("tick", 0.6)
+            ctx.sound("hit", 0.35)
+            fx.burst(BAG_X, GROUND - 6, pal.amber, n=3, speed=30, life=0.4, size=1, gravity=200)
+            fx.pop("-1", BAG_X, GROUND - 16, pal.carmine, rise=-8, life=0.6)
+            fx.bump("score")
+        if r.seeds >= seeds_before + rules.BABUSHKA_BONUS:       # the babushka's gift
+            ctx.sound("coin")
+            ctx.sound("chime", 0.5)
+            fx.good(BAG_X, GROUND - 14, f"+{rules.BABUSHKA_BONUS}", pal.amber)
+        elif "PROM" in r.messages and r.seeds > seeds_before:    # a paying pigeon's coin
+            ctx.sound("coin", 0.7)
+            fx.pop("+1", BAG_X + 18, GROUND - 14, pal.amber)
+            fx.bump("score")
+        if "NOTUREJIES" in r.messages:                           # the tram went by
+            ctx.sound("power", 0.5)
+            fx.ring(PX, GROUND - 30, 4, 30, pal.verdigris, 0.4, 2)
+            fx.burst(PX, GROUND - 30, pal.verdigris, n=10, speed=70, life=0.6)
+        if "VICINI" in events and "SPARNI" not in r.sounds and not r.over:
+            ctx.sound("swish", 0.25)
+
+        mark = int(r.t // 10)                                    # every 10 s held
+        if mark > self.held_mark and not r.over:
+            self.held_mark = mark
+            ctx.sound("chime", 0.7)
+            fx.banner(ctx.t("say.HELD", s=mark * 10), pal.amber, scale=2.0, life=1.3, y=56)
+            fx.ring(PX, GROUND - 18, 6, 44, pal.amber, 0.5, 2)
+            fx.bump("time")
+            if mark % 3 == 0:
+                fx.confetti(n=30)
+
+        if r.over and self.end_wait is None:                     # KĀJAS PADEVĀS
+            ctx.sound("lose")
+            fx.shake(0.4)
+            fx.dust(PX, GROUND + 4, n=14, width=30)
 
     # --------------------------------------------------------- messages ----
     def _banner(self, key, seconds, color):
@@ -124,7 +188,7 @@ class UzKortockam(Game):
 
     # -------------------------------------------------------- particles ----
     def _spit_shell(self):
-        rng = self.ctx.rng
+        rng = self.ctx.fx.rng
         hx, hy = PX + 2, GROUND - self._hip_height() - 26
         for _ in range(2):
             self.bits.append({"img": "shell.png", "x": hx, "y": hy, "vx": rng.uniform(-70, -25),
@@ -132,7 +196,7 @@ class UzKortockam(Game):
                               "spin": rng.uniform(-500, 500), "life": 1.2, "floor": GROUND + 4})
 
     def _peel_stripe(self):
-        rng = self.ctx.rng
+        rng = self.ctx.fx.rng
         self.bits.append({"img": None, "x": PX - 12, "y": GROUND - 26, "vx": rng.uniform(-25, 25),
                           "vy": -34, "g": 12, "a": 20, "spin": 220, "life": 2.0, "floor": 999})
 
@@ -152,9 +216,7 @@ class UzKortockam(Game):
         r = self.round
         pal = g.pal
         ev = r.event
-        if self.flash > 0:
-            g.shake(int(math.sin(self.clock * 90) * 3), 0)
-        elif ev and ev["kind"] == "TRAMVAJS" and ev["state"] == "LIVE" and not self.tram_high:
+        if ev and ev["kind"] == "TRAMVAJS" and ev["state"] == "LIVE" and not self.tram_high:
             g.shake(0, int(math.sin(self.clock * 60) * 1.5))
 
         self._backdrop(g)
@@ -473,8 +535,10 @@ class UzKortockam(Game):
         r, pal, lo, t = self.round, g.pal, g.lo, self.ctx.t
         pygame.draw.rect(lo, pal.balsam, (0, 0, 320, 16))
         g.sprite(self.ctx.image("seed.png"), 8, 8, h=11)
-        g.text(t("hud.seeds", n=r.seeds), 16, 2, pal.amber)
-        g.text(t("hud.time", s=int(r.t)), 160, 2, pal.plaster, align="center")
+        fx = self.ctx.fx
+        g.text(t("hud.seeds", n=r.seeds), 16, 2, pal.amber, scale=fx.bump_scale("score"))
+        g.text(t("hud.time", s=int(r.t)), 160, 2, pal.plaster, align="center",
+               scale=fx.bump_scale("time", amount=0.4))
         if self.ctx.record:
             g.text(t("hud.record", n=self.ctx.format_score(self.ctx.record)), 262, 2, pal.concrete, align="right")
         for i in range(rules.STRIPES):                 # the stripes left on the tracksuit
