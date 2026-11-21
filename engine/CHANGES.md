@@ -15,6 +15,10 @@ and scales the body to fit. Two things followed from that, both now handled in t
   from the width of the head against the body while the player joins: `lock.height`,
   passed on as `player.height`. With depth nothing changes. The figures are from body
   measurement tables, not yet from a real child in front of the camera.
+- **A child had to stand much nearer than an adult to be let in**: the camera put a
+  child at 3 m out at 4 m, past the far edge of the play area, while under 2 m the feet
+  leave the picture. `lock.place(body)` gives a body's spot in real metres, by the same
+  head measure; the play area and the "come closer" hints use it.
 - **Bending forward read as stepping back** (the torso looks shorter), so `step` fired
   on a squat. `PlayerFrame.distance` now divides the guess by how much wider than at
   joining the shoulders seem, since a body that only bent did not grow. `offset_z` and
