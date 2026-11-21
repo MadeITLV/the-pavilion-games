@@ -3,6 +3,18 @@
 What changed on the shell screens (everything between games) and why. Newest first.
 Screenshots of every shell screen: `uv run tools/shell_shots.py shots/` (headless, keyboard puppet).
 
+## Round 13: eight games, long prompts on two lines
+
+Screenshot audit after the three undiscussed games were removed: the menu now
+shows two even rows of four covers (`onboarding/menu-eight-games.png`).
+Four practice prompts were too wide for one big line and used to drop to the
+small font, unreadable from 3 m ("SASIT PLAUKSTAS: PĪLES SASTINGST!", "ROKU
+PIE MUTES: GRAUZ SĒKLIŅU!", "VICINI ROKU: AIZDZEN BALOŽUS!", "CEL ROKU UN
+ĀTRI GRĀB LEJĀ!"). `wrap_prompt()` now breaks them into two big lines, after
+the colon when there is one (`onboarding/practice-two-lines.png`). The step
+dots under the prompt moved down a little so a cedilla (Ņ, Ļ) no longer
+touches them.
+
 ## Round 12: no feet needed
 
 R's room is too small for the camera to see feet. The engine thread now fills

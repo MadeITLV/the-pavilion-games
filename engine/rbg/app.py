@@ -104,6 +104,21 @@ for _k, _v in T.items():
     assert not font.unsupported(_v.replace("{name}", "").replace("{s}", "").replace("{n}", "")), _k
 
 
+def wrap_prompt(text, width=LO_W - 8, scale=2):
+    """A move prompt stays big enough to read from 3 m: when it is too wide for one
+    line it breaks in two (after a colon if there is one, else at the space nearest
+    the middle) rather than shrinking."""
+    if font.text_width(text, scale) <= width or " " not in text:
+        return [text]
+    if ": " in text:
+        a, b = text.split(": ", 1)
+        if font.text_width(a + ":", scale) <= width and font.text_width(b, scale) <= width:
+            return [a + ":", b]
+    spaces = [k for k, ch in enumerate(text) if ch == " "]
+    k = min(spaces, key=lambda k: abs(k - len(text) / 2))
+    return [text[:k], text[k + 1:]]
+
+
 class Tile:
     def __init__(self, tid, rect, label="", scale=1, kind="button"):
         self.id, self.rect, self.label, self.scale, self.kind = tid, pygame.Rect(rect), label, scale, kind
@@ -1157,12 +1172,14 @@ class App:
         a = self.inp.actions[name]
         done = self.sv["done_t"] is not None
         g.text(spec.title + " - " + T["try"], LO_W / 2, 4, pal.concrete, align="center")
-        sc = 2 if font.text_width(prompt, 2) < LO_W - 8 else 1
-        g.text(prompt, LO_W / 2, 18 if sc == 2 else 24, pal.amber if not done else pal.verdigris,
-               scale=sc, align="center", shadow=pal.balsam)
+        lines = wrap_prompt(prompt)
+        for n, line in enumerate(lines):
+            g.text(line, LO_W / 2, (18 if len(lines) == 1 else 12) + 24 * n,
+                   pal.amber if not done else pal.verdigris, scale=2, align="center", shadow=pal.balsam)
+        dots_y = 47 if len(lines) == 1 else 63
         for k in range(len(spec.practice)):
             c = pal.verdigris if k < i or (k == i and done) else pal.amber if k == i else pal.concrete
-            pygame.draw.rect(g.lo, c, (LO_W / 2 - len(spec.practice) * 7 + k * 14, 44, 10, 5))
+            pygame.draw.rect(g.lo, c, (LO_W / 2 - len(spec.practice) * 7 + k * 14, dots_y, 10, 5))
         # left: a figure showing the move; right: the player, as in a mirror
         floor, tall = 154, 88
         if kind in ui.SCRIPTS:
