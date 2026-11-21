@@ -155,8 +155,8 @@ class Life:
 
 
 WINDUP = 0.28                    # seconds before a throw that she cocks her arm
-TANTE_X, TANTE_Y = 20, 62
-SLASH_LIFE = 0.2                 # seconds a cut line stays on a good        # top-left of her 48 x 64 frame; her feet are behind the counter
+TANTE_X, TANTE_Y = 20, 62        # top-left of her 48 x 64 frame; her feet are behind the counter
+SLASH_LIFE = 0.2                 # seconds a cut line stays on a good
 
 
 class Tante:
