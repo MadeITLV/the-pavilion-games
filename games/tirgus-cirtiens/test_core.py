@@ -215,6 +215,16 @@ def test_every_string_the_rules_can_ask_for_exists():
         assert os.path.exists(os.path.join(HERE, "assets", "hd", kind + ".png"))
 
 
+def test_a_cheering_crowd_gets_a_banana():
+    r = playing()
+    r.cheer_cd = 0
+    n = len(r.items)
+    assert r.cheer() and len(r.items) == n + 1 and r.items[-1].kind == "banans"
+    assert not r.cheer()                       # then a wait
+    r.cheer_cd = 0
+    r.start_sale()
+    assert not r.cheer()                       # the closing sale is busy enough
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_"):

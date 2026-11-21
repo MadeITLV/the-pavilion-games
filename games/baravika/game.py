@@ -39,6 +39,10 @@ class Baravika(Game):
 
     def update(self, dt, inp):
         r = self.rules
+        crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
+        r.watchers = crowd.count if crowd else 0
+        if crowd and (crowd.cheered or crowd.jumps):
+            r.cheer()
         r.update(dt, {"lane": inp.value("JOSLA"), "squat": inp.level("TUPIES"),
                       "hands_low": inp.level("ABAS_ROKAS")})
         for s in r.sounds:

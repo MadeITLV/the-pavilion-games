@@ -55,6 +55,10 @@ class TirgusCirtiens(Game):
                 r.kick(ev.side or "right")
             elif ev.action == "CIRTIENS":
                 self.ctx.sound("swish", 0.3)
+        crowd = getattr(inp, "crowd", None)          # people behind the player can send a gift
+        self.watchers = crowd.count if crowd else 0
+        if crowd and (crowd.cheered or crowd.jumps):
+            r.cheer()
         r.update(dt)
         r.sounds.clear()            # every sound now comes from the events below, with its effect
         self.feel()
@@ -240,8 +244,15 @@ class TirgusCirtiens(Game):
                 if r.state_t > 0.3 + i * 0.5:
                     g.text(ctx.t(key), 160, 84 + i * 14, pal.carmine if i == 2 else pal.daugava,
                            align="center", shadow=pal.plaster, layer="hd")
+        self._crowd_hint(g, r.cheer_ready, self.clock)
         if r.state in ("end", "done"):
             self.draw_sign(g)
+
+    def _crowd_hint(self, g, ready, clock):
+        """Tell the people standing behind the player that they can join in."""
+        if getattr(self, "watchers", 0) and ready and int(clock * 2) % 4:
+            g.text(self.ctx.t("crowd.hint"), 160, 168, self.ctx.pal.plaster, align="center",
+                   shadow=self.ctx.pal.balsam, layer="hd")
 
     def draw_order(self, g):
         """The customer's order: a card with what the dish needs. Pieces still

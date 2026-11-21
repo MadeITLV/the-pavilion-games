@@ -32,6 +32,7 @@ SQUAT_PICK = 0.45            # depth needed for a pick
 SQUAT_LAZY = 0.20
 BASKET_CAP = 30
 FULL_BONUS = 20
+CHEER_GAP = 15.0             # seconds between two mushroom rains called by a cheering crowd
 SEAL_AT = 20                 # this many points in the basket become jars in the cellar, safe from a fly agaric
 POINTS = {"baravika": 10, "gailenes": 6, "milzis": 50}
 ITEMS = {"baravika": 1, "gailenes": 3}
@@ -85,6 +86,10 @@ class Rules:
         self.basket = 0              # mushrooms in the basket
         self.basket_points = 0       # what a fly agaric would cost
         self.sealed = 0              # points already put away as jars
+        self.cheer_cd = 5.0          # seconds until the crowd can call the next mushroom rain
+        self.cheers = 0
+        self.watchers = 0            # people standing behind the player (set by the adapter)
+        self.rain = False            # the next row is three good mushrooms
         self.has_giant = False
         self.counts = {"baravika": 0, "gailenes": 0, "musmire": 0, "tarpaina": 0}
         self.found = []              # junk from the moss, in order
@@ -136,6 +141,23 @@ class Rules:
             "milzis": self.has_giant, "atrasts": list(self.found),
             "omite": self.score + 10, "printed": format_score(self.score)}}
 
+    # ---- the people watching ----
+    @property
+    def cheer_ready(self):
+        return self.phase == "play" and self.cheer_cd <= 0 and self.t < ROUND_S - 12
+
+    def cheer(self):
+        """The crowd behind the player cheered: a warm rain, and the next row
+        has a good mushroom in every lane."""
+        if not self.cheer_ready:
+            return False
+        self.cheer_cd = CHEER_GAP
+        self.cheers += 1
+        self.rain = True
+        self.say("lietus", y=52, color="verdigris", life=2.0)
+        self.sfx("klik")
+        return True
+
     # ---- spawning ----
     def spawn_row(self):
         r = self.rng
@@ -144,6 +166,11 @@ class Rules:
         if not self.giant_done and self.t >= self.giant_time:
             self.giant_done = True
             self.items.append(self._item("milzis", lanes[0]))
+            return
+        if self.rain:
+            self.rain = False
+            for lane, kind in zip(lanes, ("baravika", "gailenes", "baravika")):
+                self.items.append(self._item(kind, lane))
             return
         roll = r.random()
         if roll < 0.36:
@@ -187,6 +214,7 @@ class Rules:
 
         self.t += dt
         self.trip = max(0.0, self.trip - dt)
+        self.cheer_cd = max(0.0, self.cheer_cd - dt)
 
         giant = next((i for i in self.items if i["kind"] == "milzis" and i["state"] == "grow"), None)
         frozen = giant is not None and giant["z"] <= 0.10
@@ -492,6 +520,8 @@ class Rules:
         if self.best:
             c.append(_text(f"{self.T('hud_tavs')} {format_score(self.best).upper()}",
                            4, 15, 6, "concrete"))
+        if self.watchers and self.cheer_ready and int(self.t * 2) % 4:
+            c.append(_text(self.T("crowd_hint"), W / 2, 15, 6, "plaster", "center"))
         if self.haul:
             c.append(_rect(W / 2 - 41, 30, 82, 8, "balsam", layer="hd"))
             c.append(_rect(W / 2 - 40, 31, 80 * self.haul["progress"], 6, "amber", layer="hd"))

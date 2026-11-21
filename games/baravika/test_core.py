@@ -167,6 +167,17 @@ def test_full_round_runs_and_draws():
         assert r.finished and isinstance(r.result()["score"], int) and r.result()["score"] >= 0
 
 
+def test_a_cheering_crowd_calls_a_mushroom_rain():
+    r = fresh()
+    assert not r.cheer()                      # not in the first seconds
+    step(r, int(6 / DT))
+    assert r.cheer() and not r.cheer()        # once, then a wait
+    r.spawn_row()
+    assert sorted(i["lane"] for i in r.items) == [-1, 0, 1]
+    assert all(i["kind"] in ("baravika", "gailenes") for i in r.items)
+    r.watchers = 1
+    assert r.draw()
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
