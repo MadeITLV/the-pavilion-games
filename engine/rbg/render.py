@@ -98,16 +98,27 @@ class G:
         self.hd.blit(s, r)
         return r
 
-    def figure(self, inp, color=None, alpha=255, outline=None, hands=None, shadow=True):
+    def figure(self, inp, color=None, alpha=255, outline=None, hands=None, shadow=True, style="flat"):
         """Draw a player's own body as a flat figure, where `inp.stage(...)` put it.
         It moves as the player moves, eased to the screen's frame rate. color
         defaults to the player's colour (amber, light blue for player two).
+        style="dressed" draws the same body as a chunky 8-bit person in a
+        tracksuit and knitted cap (the jacket in the player's colour) instead.
         Draws on the hd layer, so call order is draw order."""
         body, f = getattr(inp, "body", None), getattr(inp, "frame", None)
         if body is None or f is None:
             return
         from . import ui
         cx, floor_y, height, follow = inp._stage
+        if style == "dressed":
+            from . import costume
+            if getattr(self, "_dresser", None) is None:
+                self._dresser = costume.Dresser()
+            self._dresser.draw(self, body, cx, floor_y, height, costume.outfit(inp.slot, color),
+                               alpha=alpha, now=pygame.time.get_ticks() / 1000, slot=inp.slot,
+                               ref_x=f.base.spot_x if follow else body.hip[0],
+                               ref_floor=f.base.ankle_y, ref_height=f.base.height)
+            return
         if color is None:
             color = pal.amber if inp.slot == 0 else pal.lite(pal.tram, 0.35)
         k = self.scale

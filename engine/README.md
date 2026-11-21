@@ -257,6 +257,8 @@ def draw(self, g):
   squat gets shorter. `follow=True` (the default) moves the figure sideways with the
   player's own steps; `follow=False` pins it at `cx`.
 - The figure is eased to 60 frames a second, so it glides between camera frames.
+- `g.figure(inp, style="dressed")` draws the player as a chunky 8-bit person in a
+  tracksuit (jacket in the player's colour) and knitted cap instead of a flat shape.
 - `inp.touch(x, y, r, parts=("l_wrist", "r_wrist"))` tests only some joints. Joint names:
   nose, l_/r_ shoulder, elbow, wrist, hip, knee, ankle.
 - `g.figure(inp, color=None, alpha=255, outline=None, hands=None, shadow=True)` draws on
