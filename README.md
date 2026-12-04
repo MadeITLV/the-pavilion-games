@@ -58,3 +58,9 @@ score by skill; run it before and after changing a rule. `uv run tools/shot.py G
 saves headless screenshots. `docs/gameplay-log.md` records why the rules are as they are.
 
 Scores and profiles are kept in `data/rbg.sqlite`, which is not checked in.
+
+## Licences and credits
+
+The photographs behind the digitized sprites are credited in [CREDITS.md](CREDITS.md) (CC BY 2.0).
+The packages the games depend on and their licences are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+Camera input uses Ultralytics YOLO, which is AGPL-3.0.

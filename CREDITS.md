@@ -3,7 +3,8 @@
 The digitized sprites are made from photographs in the [Open Images](https://storage.googleapis.com/openimages/web/index.html) dataset.
 Each photo is listed there under the Creative Commons Attribution 2.0 licence (CC BY 2.0,
 https://creativecommons.org/licenses/by/2.0/). The photos were cut out, shrunk, recoloured and reduced to a small
-palette by `tools/photosprite.py`. Which sprite uses which photo is written in the script that makes it:
+palette by `tools/photosprite.py`. The sprites made this way are adaptations of those photos; if you reuse
+them, keep the credit below. Which sprite uses which photo is written in the script that makes it:
 
 - `tools/digitize_games.py`: the games' sprites (in Jumta balodis the pigeon, its flap hat, the gulls, the cat, the
   rooster, the Zhiguli, the seeds, the present and the feather); with `--scenery`, the drifting clouds (`makoni.png`) used in
