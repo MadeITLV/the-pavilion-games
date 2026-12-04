@@ -42,7 +42,7 @@ pure rules module with its own tests. `games/paraugs` is a tiny example to copy.
 | Kanāla pīles | `cd games && uv run pytest kanala-piles` |
 | Pēdējais tramvajs | `cd games/pedejais-tramvajs && uv run test_rules.py` |
 | Tirgus cirtiens | `cd games/tirgus-cirtiens && uv run test_core.py` |
-| Uz kortočkām | `cd games/uz-kortockam && uv run pytest tools` |
+| Skvaķikā | `cd games/skvakika && uv run pytest tools` |
 | Goda sardze | `cd games && uv run pytest goda-sardze` |
 | Lāstekas | `cd games && uv run pytest lastekas` |
 | Rīta rosme | `cd games && uv run pytest rita-rosme` |

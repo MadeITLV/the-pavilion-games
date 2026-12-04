@@ -1,4 +1,4 @@
-"""Uz kortočkām: hold the squat by the Central Market and crack sunflower seeds.
+"""Skvaķikā: hold the squat by the Central Market and crack sunflower seeds.
 
 This file is the only one that knows the engine. The rules live in rules.py.
 The longer the squat is held, the stranger the market gets (rules.Round.stage).
@@ -31,7 +31,7 @@ def lerp(a, b, t):
     return a + (b - a) * t
 
 
-class UzKortockam(Game):
+class Skvakika(Game):
 
     # ------------------------------------------------------------ round ----
     def start(self, ctx):

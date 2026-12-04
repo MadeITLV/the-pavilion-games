@@ -33,7 +33,7 @@ now except failing.
 | Jumta balodis | the rooster at 540 m (once) | speed, narrower gaps | a hit without hat or luck |
 | Kanāla pīles | an hour of 60 s with a norm (12, then +14 an hour) | everything swims 20% faster an hour | a norm not met |
 | Baravika | a day of 60 s with a norm (6, then +6 a day) | the forest goes by 18% faster a day | a norm not met |
-| Uz kortočkām | the market closes every 90 s | less time between events | the stripes |
+| Skvaķikā | the market closes every 90 s | less time between events | the stripes |
 | Goda sardze | a watch of 8 posts | longer holds, less time to take a pose, a stricter limit on moving | the stars |
 | Lāstekas | a winter of 60 s, thaw, spring | faster and more icicles | the hats |
 | Rīta rosme | a programme of 7 exercises and the free one | norms 40% higher each programme | three remarks (under half a norm) |
@@ -255,13 +255,13 @@ asked for one or two moves, and nothing used all of them.
 | Jumta balodis | 28 s, 304 | 66 s, 802 | 50 s, 556 (crude bot) | a crash |
 | Kanāla pīles | 60 s, 34 | 60 s, 59 | 60 s, 80 | 60 s |
 | Baravika | 75 s, 100 | 75 s, 163 | 73 s, 191 | 75 s or a full basket |
-| Uz kortočkām | 43 s, 1004 | 70 s, 3958 | 90 s, 11610 | closing time at 90 s, or four stripes lost |
+| Skvaķikā | 43 s, 1004 | 70 s, 3958 | 90 s, 11610 | closing time at 90 s, or four stripes lost |
 | Goda sardze | 54 s, 1645 | 52 s, 2947 | 50 s, 3031 | eight posts or three stars lost |
 | Lāstekas | 39 s, 140 | 53 s, 462 | 60 s, 1032 | spring at 60 s, or three hats lost |
 
 What the numbers showed, and what changed:
 
-- **Uz kortočkām had no end.** A master held the squat for over two minutes (126 s median)
+- **Skvaķikā had no end.** A master held the squat for over two minutes (126 s median)
   while a queue waits and legs burn. Now the market closes at 90 s: TIRGUS SLĒDZAS! TU IZTURĒJI!,
   150 points for every stripe left, and the top rank is reaching closing time. Rules version 3.
 - **Jumta balodis: gulls were the top killer at every level,** often inside a gate where there
@@ -365,7 +365,7 @@ the game for the player.
 | Jumta balodis | a new hat if it is lost, otherwise a row of five seeds | 10 s |
 | Kanāla pīles | a loaf of bread, three ducks swim to it (not in the rush) | 18 s |
 | Baravika | a mushroom rain: the next row is good in all three lanes | 15 s |
-| Uz kortočkām | two seeds in the bag (rules version 2) | 10 s |
+| Skvaķikā | two seeds in the bag (rules version 2) | 10 s |
 
 Keyboard puppet: O adds a bystander, L makes them cheer, J makes them jump. Every game
 has a test for its gift. Not yet known: how often a real crowd triggers the cheer
@@ -417,7 +417,7 @@ before and after. Median round in seconds, first-timer / average / master:
 | Jumta balodis | 17 / 40 / 27 | 22 / 49 / 53 | Wider gaps at the start (88 instead of 74), a new hat in every district. The pigeon bot flies badly, so trust these least |
 | Baravika | 90 / 90 / 65 | same | Score of the weakest tenth of first-timers went from 0 to 4,6 jars: every 2 jars are put in the cellar, where a fly agaric cannot reach |
 | Kanāla pīles | 60 | 60 | Nothing: fixed length, scores 34 / 59 / 80 spread well |
-| Uz kortočkām | 43 / 72 / 126 | same | Nothing: the legs end the round |
+| Skvaķikā | 43 / 72 / 126 | same | Nothing: the legs end the round |
 
 The two findings that mattered:
 
@@ -464,10 +464,10 @@ sweep's luck is spent before the hat. Three states to lose instead of one.
 All four games went to rules version 2, so their old boards are archived.
 
 Left out this round: speed-based "power cut" in Tirgus (needs real-camera hand speeds to
-set the threshold), anything in Baravika and Uz kortočkām (next round, with numbers from bots).
+set the threshold), anything in Baravika and Skvaķikā (next round, with numbers from bots).
 
 ## Ideas waiting
 
-- Two players in Tramvajs (two hares racing), Balodis, Baravika and Kortočkas.
+- Two players in Tramvajs (two hares racing), Balodis, Baravika and Skvaķikā.
 - ~~Bystanders in the six older games~~ done in round 4 (the engine reports them as `inp.crowd` now).
 - The moves not used yet: reach, step, steer, energy. Steer could carry a game of its own.

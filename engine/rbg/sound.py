@@ -225,7 +225,7 @@ AMBIENCE = {
     "lastekas": (("drip", "drip", "chirp", "plip"), 0.2, 0),
     "pedejais-tramvajs": (("dog", "bell", "dog"), 0.12, -9),
     "tirgus-cirtiens": (("chatter", "chatter", "coo", "bell"), 0.14, -3),
-    "uz-kortockam": (("dog", "chirp", "meow", "coo"), 0.14, -2),
+    "skvakika": (("dog", "chirp", "meow", "coo"), 0.14, -2),
 }
 AMBIENT_GAP = (4.0, 9.0)        # seconds between two of them
 
@@ -235,7 +235,7 @@ MOOD_FOR_GAME = {
     "kanala-piles": "lilt",
     "pedejais-tramvajs": "chase",
     "tirgus-cirtiens": "polka",
-    "uz-kortockam": "groove",
+    "skvakika": "groove",
 }
 
 

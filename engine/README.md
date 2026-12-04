@@ -31,7 +31,7 @@ logged in `engine/CHANGES.md`.
     pedejais-tramvajs/
     jumta-balodis/
     kanala-piles/
-    uz-kortockam/
+    skvakika/
     baravika/
       game.toml           manifest
       controls.toml       action names bound to moves
@@ -442,9 +442,9 @@ uv run engine/tools/bot.py --game baravika --seeds 10
 uv run engine/tools/bot.py --still                  # a player who joins and then never moves
 uv run engine/tools/session.py info  s.jsonl        # what a --record file holds
 uv run engine/tools/session.py moves s.jsonl        # every library move, when it fired
-uv run engine/tools/session.py moves s.jsonl --game uz-kortockam   # as that game binds them
+uv run engine/tools/session.py moves s.jsonl --game skvakika   # as that game binds them
 uv run engine/tools/session.py peaks s.jsonl        # how high, deep and fast the body really moved
-uv run engine/tools/session.py play  s.jsonl --game uz-kortockam   # play a round with the recording
+uv run engine/tools/session.py play  s.jsonl --game skvakika   # play a round with the recording
 uv run engine/tools/movecheck.py                    # every move against a rough camera picture
 uv run engine/tools/movecheck.py --profile webcam   # the same with no depth
 uv run engine/run.py --noise webcam                 # play with the keyboard through that picture

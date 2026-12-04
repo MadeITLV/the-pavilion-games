@@ -1,4 +1,4 @@
-"""Draws the high-definition sprites for Uz kortočkām into ../assets.
+"""Draws the high-definition sprites for Skvaķikā into ../assets.
 
 Sprites are authored at 4 pixels per lo unit, as the engine contract asks.
 Each is drawn three times larger and smoothed down, which gives clean edges.
