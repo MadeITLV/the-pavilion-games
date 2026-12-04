@@ -33,6 +33,11 @@ TRUNK = ("nose", "l_eye", "r_eye", "l_ear", "r_ear", "l_shoulder", "r_shoulder",
 REACH = (-0.9, 0.4)            # a limb may be this far in front of / behind the torso (m)
 # --model auto: the biggest pose model that keeps up with the camera. The bigger ones place
 # the joints far more steadily (the small one's points jitter by several pixels).
+# These are Ultralytics YOLO26 pose models (medium, small, nano), tried in this order: the
+# first that runs within POSE_BUDGET is kept, and if none does, the fastest one measured.
+# On a Mac each runs as Core ML on the neural engine, with the nano one on PyTorch as the
+# last resort; elsewhere on PyTorch (cuda, else cpu). Ultralytics downloads the weights
+# into the models folder on first use. --model <name> skips all this and uses that model.
 AUTO_MODELS = ("yolo26m-pose.pt", "yolo26s-pose.pt", "yolo26n-pose.pt")
 POSE_BUDGET = 0.040            # seconds a picture: 25 a second still feels live
 STATS_EVERY = 10.0             # seconds between timing lines in the terminal
