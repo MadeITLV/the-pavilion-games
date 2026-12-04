@@ -11,7 +11,8 @@
   <img src="docs/media/goda-sardze-2p.gif" width="49%" alt="Goda sardze, two players: two honour guards take the officer's poses and stand like stone">
 </p>
 <p align="center"><sub>One player on top (Pēdējais tramvajs, Jumta balodis), two players below (Rīta rosme, Goda sardze).
-Recorded from the real engine with <code>tools/demo.py</code>: a bot works the keyboard stand-in, so every move goes through the same body detectors a camera feeds.</sub></p>
+On the left of each GIF is the body in front of the camera and the move it is making; the game reacts to that move.
+Recorded from the real engine with <code>tools/demo.py</code>: a bot moves the keyboard stand-in's body, so every move goes through the same body detectors a camera feeds.</sub></p>
 
 ## Context
 

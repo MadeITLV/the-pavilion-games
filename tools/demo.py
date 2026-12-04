@@ -8,6 +8,8 @@ Runs the real engine headless with the keyboard puppet (and a second puppet in a
 two-player round). A small pilot per game reads the round's state and works the
 puppets' keys, so every move goes through the same detectors as a body would.
 The pilots are crude: they play well enough to show the game, not to win it.
+Each frame has a panel on the left with the puppets' bodies and the move they make
+(--no-body leaves it out).
 Needs ffmpeg on the PATH for the GIF.
 """
 import argparse
@@ -165,6 +167,78 @@ def sardze(app, hands, t, rng):
             h.p.mouth = 0.1
 
 
+BONES = [("l_shoulder", "r_shoulder"), ("l_hip", "r_hip"), ("l_shoulder", "l_hip"), ("r_shoulder", "r_hip"),
+         ("l_shoulder", "l_elbow"), ("l_elbow", "l_wrist"), ("r_shoulder", "r_elbow"), ("r_elbow", "r_wrist"),
+         ("l_hip", "l_knee"), ("l_knee", "l_ankle"), ("r_hip", "r_knee"), ("r_knee", "r_ankle")]
+
+
+def doing(pup):
+    """What the puppet's body is doing now, in the games' own words."""
+    k = pup.keys
+    if pup.jump_t is not None:
+        return "LĒC"
+    if pup.flap:
+        return "VICINI"
+    if pup.clap is not None:
+        return "SIT PLAUKSTAS"
+    if any(v is not None for v in pup.kick.values()):
+        return "SPER"
+    if pup.mouth is not None:
+        return "SALŪTS"
+    if pup.squat > 0.3:
+        return "TUPIES"
+    if pygame.K_u in k:
+        return "ROKAS AUGŠĀ"
+    if pygame.K_g in k:
+        return "ROKAS SĀNOS"
+    if abs(pup.lean) > 0.3:
+        return "SVERIES"
+    if pup.one_leg > 0.3:
+        return "STĀRĶIS"
+    if pup.run_ph is not None:
+        return "SKRIEN"
+    return ""
+
+
+def body_panel(puppets, colours, w, h):
+    """The people in front of the camera: each puppet's pose as a figure on a
+    dark floor, so the GIF shows the body move that the game is reacting to."""
+    panel = pygame.Surface((w, h))
+    panel.fill((22, 24, 32))
+    floor = h * 0.80
+    pygame.draw.line(panel, (70, 74, 90), (w * 0.06, floor), (w * 0.94, floor), max(1, h // 120))
+    scale = h * 0.33                                  # pixels per metre: a 1.75 m body fills the height
+    n = len(puppets)
+    font = pygame.font.Font(None, max(14, h // 13))
+    big = pygame.font.Font(None, max(16, h // 9))
+    for i, (pup, col) in enumerate(zip(puppets, colours)):
+        b = pup.body()
+        j = b.joints
+        cx = w * (i + 0.5) / n
+
+        def at(name):
+            """Metres to pixels, the floor at y = -1. Seen a little from the side, so a knee
+            or a hand that comes toward the camera (squat, kick, grab) shows."""
+            x, y, z = j[name]
+            return (cx + (x - pup.home_x - (z - pup.z) * 0.6) * scale, floor - (y + 1.0) * scale)
+        thick = max(3, round(h * 0.035))
+        for a, c in BONES:
+            pygame.draw.line(panel, col, at(a), at(c), thick)
+        for name in j:
+            if name.endswith(("wrist", "ankle", "knee", "elbow")):
+                pygame.draw.circle(panel, col, at(name), thick * 0.6)
+        head = at("nose")
+        pygame.draw.circle(panel, col, (head[0], head[1] - scale * 0.04), scale * 0.11)
+        label = font.render("SPĒLĒTĀJS" if n == 1 else f"{i + 1}. SPĒLĒTĀJS", True, (150, 154, 170))
+        panel.blit(label, label.get_rect(midtop=(cx, h * 0.03)))
+        move = big.render(doing(pup), True, col)
+        room = w / n * 0.94
+        if move.get_width() > room:
+            move = pygame.transform.smoothscale(move, (room, move.get_height() * room / move.get_width()))
+        panel.blit(move, move.get_rect(midtop=(cx, floor + h * 0.04)))
+    return panel
+
+
 PILOTS = {"pedejais-tramvajs": tramvajs, "jumta-balodis": balodis, "rita-rosme": rosme, "goda-sardze": sardze}
 
 
@@ -181,6 +255,7 @@ def main():
     p.add_argument("--out", default=os.path.join(tempfile.gettempdir(), "demo"))
     p.add_argument("--name", help="file name without .gif (default: game, with -2p for two players)")
     p.add_argument("--keep-frames", action="store_true")
+    p.add_argument("--no-body", action="store_true", help="leave out the panel with the players' bodies")
     a = p.parse_args()
 
     import run
@@ -224,7 +299,15 @@ def main():
         tick += 1
         if t >= a.t0 and tick % every == 0:
             w, h = app.window.get_size()
-            small = pygame.transform.smoothscale(app.window, (a.width, round(a.width * h / w)))
+            gh = round(a.width * h / w)
+            small = pygame.transform.smoothscale(app.window, (a.width, gh))
+            if not a.no_body:
+                pw = round(gh * (0.6 if a.players == 1 else 1.0))
+                frame = pygame.Surface((a.width + pw, gh))
+                frame.blit(body_panel([x.p for x in hands], [app.player_color(i) for i in range(len(hands))], pw, gh),
+                           (0, 0))
+                frame.blit(small, (pw, 0))
+                small = frame
             pygame.image.save(small, os.path.join(frames, f"{n:05d}.png"))
             n += 1
     print("state at the end:", app.state)
