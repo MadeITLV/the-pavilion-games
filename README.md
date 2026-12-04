@@ -61,7 +61,7 @@ Scores and profiles are kept in `data/rbg.sqlite`, which is not checked in.
 
 ## Licences and credits
 
-Copyright (C) 2026 MadeITLV. The code is free software under the GNU Affero General Public License,
+Copyright (C) 2026 RonnyLV. The code is free software under the GNU Affero General Public License,
 version 3 ([LICENSE](LICENSE)). It comes with no warranty.
 
 The pictures made from photographs stay under the terms of their sources:
