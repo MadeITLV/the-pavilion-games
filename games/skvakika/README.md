@@ -1,8 +1,8 @@
-# Uz kortočkām
+# Skvaķikā
 
 Hold a deep squat by the Central Market and crack sunflower seeds. Plug-in for the shared engine (contract version 1).
 
-Run it: `python engine/run.py --game uz-kortockam`. With the keyboard stand-in: hold Down to squat, M cracks a seed, Q / E lean for the tram, V shoos the pigeons, let go of Down to stand for the babushka.
+Run it: `python engine/run.py --game skvakika`. With the keyboard stand-in: hold Down to squat, M cracks a seed, Q / E lean for the tram, V shoos the pigeons, let go of Down to stand for the babushka.
 
 - `rules.py` holds every rule and number, with no engine in it. Tune the game there.
 - `game.py` is the engine wrapper and all the drawing.

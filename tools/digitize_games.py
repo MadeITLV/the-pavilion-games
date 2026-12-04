@@ -40,7 +40,7 @@ HEIGHT = {
                           davana=5, zvaigzne=5, spalva=4, maize=4, laime=9, balodis_apdullis=24, balodis_augsa=24,
                           balodis_leja=24, balodis_plane=24, cepure=24, zigulis=18, zigulis_netirs=18),
     "pedejais-tramvajs": dict(),
-    "uz-kortockam": dict(seed=5, cat=12, skapis=74, skates=7, babushka=62, babushka_mirkt=62, babushka_prieks=62,
+    "skvakika": dict(seed=5, cat=12, skapis=74, skates=7, babushka=62, babushka_mirkt=62, babushka_prieks=62,
                          babushka_dusmas=62, tiklins=24, paklajs=12),
 }
 SKIP = {"backdrop", "fons_majas", "fons_tali", "iela", "makoni",     # full-screen lo backdrops stay as drawn
@@ -97,7 +97,7 @@ PHOTOS = {
     "pedejais-tramvajs": {
         "burkans": dict(photo="validation/e0c0a275bf9cdbff", box=(0.395, 0.643, 0.442, 0.772), fit=(0.95, 0.95), rotate=-60),
     },
-    "uz-kortockam": {
+    "skvakika": {
         "karpa": dict(photo="test/ed38826632f2ef38", box=(0.1, 0.954, 0.074, 0.878), fit=(0.98, 0.95)),
         "skapis": dict(photo="validation/9afab31afacbba12", box=(0.204, 0.896, 0.091, 0.936), fit=(0.98, 0.99), anchor="bottom"),
         "coin": dict(photo="validation/e762e179faed5749", box=(0.038, 0.939, 0.038, 0.948), fit=(0.92, 0.92)),
@@ -158,7 +158,7 @@ SCENERY = {
     "jumta-balodis": ("makoni.png", CLOUDS, (480, 80),
                       [_mix(_P["tram"], _P["plaster"], 0.45), _mix(_P["tram"], _P["plaster"], 0.7), _P["plaster"],
                        _mix(_P["plaster"], (255, 250, 235), 0.5)], dict(cut=(0.45, 0.85))),
-    "uz-kortockam": ("makoni.png", CLOUDS, (480, 60),
+    "skvakika": ("makoni.png", CLOUDS, (480, 60),
                      [_mix(_P["daugava"], _P["concrete"], 0.18), _mix(_P["daugava"], _P["concrete"], 0.36),
                       _mix(_P["daugava"], _P["plaster"], 0.45)], dict(box=(0, 1, 0.3, 1), cut=(0.45, 0.9))),
 }

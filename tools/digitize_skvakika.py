@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Photographed scenery for Uz kortočkām (polish round 10).
+"""Photographed scenery for Skvaķikā (polish round 10).
 
   uv run --with pillow --with numpy --with scipy --with rembg --with onnxruntime \
-      python tools/digitize_kortockam.py
+      python tools/digitize_skvakika.py
 
-Writes lo-resolution layers (one pixel = one lo pixel) into games/uz-kortockam/assets,
+Writes lo-resolution layers (one pixel = one lo pixel) into games/skvakika/assets,
 all graded to the game's dusk and reduced to a few colours:
 
   bloks.png        the panel block on the left (76 x 92), windows dark
@@ -24,7 +24,7 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 import photosprite as ps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "games", "uz-kortockam", "assets")
+OUT = os.path.join(ROOT, "games", "skvakika", "assets")
 
 BALSAM = (30, 26, 28)
 DAUGAVA = (36, 54, 79)

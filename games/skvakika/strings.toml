@@ -1,4 +1,4 @@
-# Uz kortočkām: every on-screen string. Needs a native read.
+# Skvaķikā: every on-screen string. Needs a native read.
 
 [hud]
 seeds = "SĒKLIŅAS {n}"

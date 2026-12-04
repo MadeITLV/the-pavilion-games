@@ -557,8 +557,8 @@ def piles():
     return finish(c, 'kanala-piles', hd)
 
 
-# ------------------------------------------------------------ 5. UZ KORTOČKĀM
-def kortockam():
+# ------------------------------------------------------------ 5. SKVAĶIKĀ
+def skvakika():
     c = Cv('concrete')
     c.s(0, 0, SW, SH, 'daugava')
     c.s(0, 6, 44, 46, 'concrete'); c.s(0, 6, 44, 1, 'plaster')
@@ -576,7 +576,7 @@ def kortockam():
     for x in range(0, SW, 14):
         c.s(x, 53, 1, 15, 'daugava')
     c.s(0, 60, SW, 1, 'daugava')
-    frame(c, ["UZ", "KORTOČKĀM"], 'balsam', 'amber', 'balsam', 'balsam', "TUPI UN GRAUZ", 'amber',
+    frame(c, ["SKVAĶIKĀ"], 'balsam', 'amber', 'balsam', 'balsam', "TUPI UN GRAUZ", 'amber',
           'balsam', 'balsam', 'amber')
 
     def hd(L, d):
@@ -616,7 +616,7 @@ def kortockam():
         # crack sound
         for a, b in [((246, 120), (262, 108)), ((252, 134), (272, 130)), ((236, 110), (244, 94))]:
             d.line([a, b], fill=P['amber'], width=4)
-    return finish(c, 'uz-kortockam', hd)
+    return finish(c, 'skvakika', hd)
 
 
 # ------------------------------------------------------------ 6. BARAVIKA
@@ -894,7 +894,7 @@ def mikrins():
 
 
 if __name__ == "__main__":
-    bigs = [f() for f in (tramvajs, balodis, tirgus, piles, kortockam, baravika)]
+    bigs = [f() for f in (tramvajs, balodis, tirgus, piles, skvakika, baravika)]
     sheet = Image.new('RGB', (3 * 480 + 4 * 24, 2 * 640 + 3 * 24), P['balsam'])
     for i, b in enumerate(bigs):
         sheet.paste(b.resize((480, 640), Image.NEAREST), (24 + (i % 3) * 504, 24 + (i // 3) * 664))

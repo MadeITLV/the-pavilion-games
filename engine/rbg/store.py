@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS skill(
   level REAL NOT NULL, rounds INTEGER DEFAULT 1, updated REAL,
   PRIMARY KEY(profile_id, game, rules));
 """
+RENAMED = {"uz-kortockam": "skvakika"}     # old game id: new one, so old scores follow a rename
 NAME_MAX = 8
 COLOR_FRESH = 12 * 3600          # clothing colour only helps on the same day
 
@@ -38,6 +39,9 @@ class Store:
         self.db = sqlite3.connect(self.path)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        for old, new in RENAMED.items():
+            self.db.execute("UPDATE rounds SET game=? WHERE game=?", (new, old))
+            self.db.execute("UPDATE OR IGNORE skill SET game=? WHERE game=?", (new, old))
         self.db.commit()
 
     def _backup(self, data_dir):
