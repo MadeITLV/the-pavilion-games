@@ -195,8 +195,8 @@ def baravika(level, seed):
     return t - core.END_CARD_S, r.score, dict(basket=r.basket, giant=r.has_giant, flies=r.counts["musmire"])
 
 
-def kortockas(level, seed):
-    rules = load("uz-kortockam", "rules")
+def skvakika(level, seed):
+    rules = load("skvakika", "rules")
     ok, late, _ = SKILL[level]
     rng = random.Random(seed * 7 + 6)
     r = rules.Round(seed)
@@ -361,7 +361,7 @@ def mikrins(level, seed):
 
 
 BOTS = {"tirgus-cirtiens": tirgus, "pedejais-tramvajs": tramvajs, "jumta-balodis": balodis,
-        "kanala-piles": piles, "baravika": baravika, "uz-kortockam": kortockas,
+        "kanala-piles": piles, "baravika": baravika, "skvakika": skvakika,
         "goda-sardze": sardze, "lastekas": lastekas, "rita-rosme": rosme, "divans": divans, "mikrins": mikrins}
 
 

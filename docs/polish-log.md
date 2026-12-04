@@ -22,7 +22,7 @@ the same as before for every game (0.7 to 1.9 ms); several first-frame hitches a
   cut flashes a thin white line through the good along the swing.
 - **Jumta balodis.** The rooster's homecoming band hangs high behind the chimneys instead
   of across the flight, ends with LIDO TĀLĀK!, and each further lap is named.
-- **Uz kortočkām.** Closing time has the screen to itself: TIRGUS SLĒDZAS!, shutters down
+- **Skvaķikā.** Closing time has the screen to itself: TIRGUS SLĒDZAS!, shutters down
   and up, bulbs under the awnings, lit windows and a darker sky for the night market.
 - **Goda sardze.** Every pose clicks in; a salute gets sparks, rings, a bell, a short
   hit-stop and the officer saluting back, and a ring at the brow shows where the hand
@@ -223,10 +223,10 @@ the hats stacked on the player's head are a photographed knitted beanie in two
 colours. The roof edge, gutter, tape, caretaker and the player stay drawn.
 All scaled layers are made once and kept. `tools/digitize_lastekas.py` remakes
 the assets.
-## Round 10e: Uz kortočkām's street is photographed
+## Round 10e: Skvaķikā's street is photographed
 
 The last drawn blocks of scenery behind the squat are now digitized photographs,
-graded to the game's dusk (`tools/digitize_kortockam.py`): the panel block on the
+graded to the game's dusk (`tools/digitize_skvakika.py`): the panel block on the
 left is a real tiled block with loggias (a lit copy of it supplies the flats whose
 lights come on, so the windows still switch on and off), the three market pavilions
 are weathered painted sheet metal with glazed iron fans in their arched windows
@@ -306,7 +306,7 @@ a short synthesized meow (new built-in `meow`) when it slides off the sofa.
 `g.text(..., plate=colour)` fills a small plate behind a line of text on the
 lo layer. Kanāla pīles (time and record over the house row) and Rīta rosme
 (score and record over the panel house) use it, matching the dark top bars
-Baravika and Uz kortočkām already have.
+Baravika and Skvaķikā already have.
 
 ## Round 6: the player gets dressed
 
@@ -410,7 +410,7 @@ only these, already digitized onto the grid `tools/digitize_games.py` gives
 drawn sprites, so no photos are needed; the full make_assets + digitize pass
 still reproduces every other sprite byte for byte. 0.4 to 7 KB each.
 
-## Round 4: characters that move (Tirgus cirtiens, Jumta balodis, Uz kortočkām)
+## Round 4: characters that move (Tirgus cirtiens, Jumta balodis, Skvaķikā)
 
 The people and animals stopped being cut-outs. They breathe, blink and fidget
 while nothing happens, gather themselves before they act, and answer the
@@ -445,7 +445,7 @@ rounds give the same scores as before, and frames cost the same within noise.
   hit Zhiguli squats on its springs. New frames: `kakis_mirkt`,
   `slaukis_mirkt`, `slaukis_sveic`, `vecmamina_dusmas` (listed in
   `tools/digitize_games.py` so they get the same pixel grid).
-- **Uz kortočkām.** The squatter breathes, blinks, glances round the market
+- **Skvaķikā.** The squatter breathes, blinks, glances round the market
   and looks toward the tram or the babushka coming. He chews after each seed,
   grins at a tram survived, a polite greeting, pigeons shooed or a gift, and
   flinches with screwed-up eyes when a stripe goes. After about ten seconds
@@ -493,7 +493,7 @@ more per frame at 1280x720, and a whole frame stays near 5 ms.
 The photo pieces come from `tools/digitize_scenery.py` (Open Images, CC BY
 2.0, in CREDITS.md) and are 0.5 to 13 KB each.
 
-## Round 3: backdrops that live (Tirgus cirtiens, Jumta balodis, Uz kortočkām)
+## Round 3: backdrops that live (Tirgus cirtiens, Jumta balodis, Skvaķikā)
 
 The play stayed the same; the world behind it now moves a little, so a round
 feels like an afternoon in Riga rather than a still picture. Every touch is
@@ -518,7 +518,7 @@ costs about 0.1 to 0.2 ms a frame.
   nearer and faster. The sky colour now eases over a few seconds into a new
   district instead of switching in one frame. Distant roofs gained TV aerials
   and lit chimneys whose smoke leans with a gusty wind.
-- **Uz kortočkām.** Dusk clouds drift over the panel block and the pavilions.
+- **Skvaķikā.** Dusk clouds drift over the panel block and the pavilions.
   Passers-by walk along the far pavement. Pigeons sit and peck on the
   pavilion ledges and the block's roof, scatter when a tram comes and drift
   back. A red PIENS neon on the dairy hall buzzes and stutters out, and lights
@@ -547,21 +547,21 @@ Each game's adapter now turns what happens into effects and sound through
 - **Jumta balodis**: feathers per flap scaled by its strength, wind streaks
   while gliding, seeds chain into combo notes, luck sparkles around the
   pigeon, districts arrive as banners.
-- **Uz kortočkām**: every seed cracks with a shell spray and combo note,
+- **Skvaķikā**: every seed cracks with a shell spray and combo note,
   every 10 s held gets a banner, lost stripes freeze and flash, the LĪNIJA
   label got a backing so it no longer runs into the windows.
 
 Rules modules only gained an `events` list (Baravika, Tirgus) recording what
 happened where; gameplay is unchanged and all game tests pass. The
 stand-alone runners (`baravika/preview.py`, `tirgus-cirtiens/play.py`) draw
-the effects too. Uz kortočkām's shell particles now draw from the effects'
+the effects too. Skvaķikā's shell particles now draw from the effects'
 random stream, so a given seed plays differently than before.
 
 ## Round 1: shared juice and sound (engine)
 
 - **`engine/rbg/juice.py`, `ctx.fx`.** Every game had grown its own half
   version of screen shake and pop-up text (jumta-balodis, tirgus-cirtiens,
-  uz-kortockam each differ). One shared module gives all games the same
+  skvakika each differ). One shared module gives all games the same
   vocabulary: particle bursts, sparks, dust, splashes, shards, confetti,
   expanding rings, score pops that punch in, trauma-based shake that eases out
   instead of jittering, hit-stop (a 30 to 80 ms freeze that makes a hit feel

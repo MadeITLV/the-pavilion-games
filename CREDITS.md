@@ -7,7 +7,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
 
 - `tools/digitize_games.py`: the games' sprites (in Jumta balodis the pigeon, its flap hat, the gulls, the cat, the
   rooster, the Zhiguli, the seeds, the present and the feather); with `--scenery`, the drifting clouds (`makoni.png`) used in
-  Tirgus cirtiens, Jumta balodis, Uz kortočkām, Goda sardze and Mikriņš.
+  Tirgus cirtiens, Jumta balodis, Skvaķikā, Goda sardze and Mikriņš.
 - `tools/digitize_scenery.py`: the living backdrops (Baravika's far pines and squirrel, Kanāla pīles' gulls).
 - `tools/digitize_forest.py`: Baravika's forest itself (pine and birch bark on the trunks, the moss and
   pine-needle floor, the ferns and stumps by the path, and the cassette tape).
@@ -18,7 +18,7 @@ palette by `tools/photosprite.py`. Which sprite uses which photo is written in t
   and the child's balloon and the tourist's camera.
 - `tools/digitize_lastekas.py`: Lāstekas' facade (a Jugendstil apartment house in Trondheim, squared up, its shadow lifted
   and rebuilt bay by bay), icicles, snow heap and knitted hats.
-- `tools/digitize_kortockam.py`: Uz kortočkām's panel block, pavilions, tram and wet cobbled street.
+- `tools/digitize_skvakika.py`: Skvaķikā's panel block, pavilions, tram and wet cobbled street.
 - `tools/digitize_tramvajs.py`: Pēdējais tramvajs' night blocks, kiosk, skyline, cobbles, crate, bricks and moose.
 - `tools/digitize_homes.py`: Dīvāns' sofa, cushion, cat, boxes, pram, bicycle, lamp shade, door and landing
   window, and Rīta rosme's panel house (a Lasnamäe block rebuilt around the game's windows), courtyard and radio.

@@ -1,4 +1,4 @@
-"""Uz kortočkām: the rules, with no engine, camera or drawing in them.
+"""Skvaķikā: the rules, with no engine, camera or drawing in them.
 
 The engine wrapper feeds `Round.update(dt, depth, lean, events)` and draws
 from the public fields. Everything here is plain Python so it can be tested

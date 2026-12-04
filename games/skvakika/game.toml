@@ -1,6 +1,6 @@
-id = "uz-kortockam"
-title = "Uz kortočkām"
-cover = "../../covers/uz-kortockam.png"
+id = "skvakika"
+title = "Skvaķikā"
+cover = "../../covers/skvakika.png"
 players = [1]
 rules = 3
 on_lost = "pause"
