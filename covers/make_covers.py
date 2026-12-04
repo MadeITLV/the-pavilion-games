@@ -113,7 +113,7 @@ def frame(c, lines, tcol, tshadow, strip, textc, move, movec, frame_c, tag_bg, t
         c.r(*a, frame_c)
     c.r(6, 4, 47, 11, tag_bg)
     c.text("KUSTIES", 9, 6, tag_fg)
-    c.text("REALSENSE", 61, 6, textc)
+    c.text("UN SPĒLĒ", 64, 6, textc)
     if len(lines) == 1:
         c.ctext(lines[0], 30, tcol, 2, tshadow)
     else:
