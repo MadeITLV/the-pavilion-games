@@ -3,6 +3,8 @@ name = "the-pavilion-games"
 version = "0.1.0"
 description = "Whole-body retro games on a shared engine"
 requires-python = ">=3.11"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 dependencies = [
     "pygame-ce>=2.4",
 ]
