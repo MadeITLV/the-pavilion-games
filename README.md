@@ -1,6 +1,6 @@
 # The Pavilion Games
 
-Šīs ir ar MI palīdzību radītas spēles, kuras izstrādāju priekš mājas ballītes. Iedvesmas par spēļu mehānikām nāca no klasiskām spēlēm, bet ar interaktīvu pilna ķermeņa pieredzi. Šādā veidā demonstrēju, ka var atrast jaunas un jautras pieejas vecām aizmirstām spēlēm ar pielāgotu pieredzi katra nepieciešamībām. Oriģināli bija paredzēts ar Realsense D435 uz statīva, lai atvieglotu  darbību sliktā apgaismojumā, bet paliku tīri pie webcameras supporta. Laists un testēts uz Macbook Pro 13" M1.
+Šīs ir ar MI palīdzību radītas spēles, kuras izstrādāju priekš mājas ballītes (tematika Paviljona Rotaļas, 90tie). Iedvesmas par spēļu mehānikām nāca no klasiskām spēlēm, bet ar interaktīvu pilna ķermeņa pieredzi. Šādā veidā demonstrēju, ka var atrast jaunas un jautras pieejas vecām aizmirstām spēlēm ar pielāgotu pieredzi katra nepieciešamībām. Oriģināli bija paredzēts ar Realsense D435 uz statīva, lai atvieglotu  darbību sliktā apgaismojumā, bet paliku tīri pie webcameras supporta. Laists un testēts uz Macbook Pro 13" M1.
 
 <p align="center">
   <img src="docs/media/pedejais-tramvajs.gif" width="49%" alt="Pēdējais tramvajs, one player: the hare jumps over puddles and ducks under signs to catch the last tram">
