@@ -1840,6 +1840,7 @@ class App:
     # ---- camera debugging view (F2) ------------------------------------------
     CAM_T = {"title": "KAMERAS SKATS", "colour": "KRĀSA", "depth": "DZIĻUMS",
              "no_picture": "NAV ATTĒLA", "no_depth": "NAV DZIĻUMA", "keyboard": "TASTATŪRA",
+             "realsense": "DZIĻUMA KAMERA", "webcam": "KAMERA",
              "failed": "KAMERA NAV ATVĒRTA", "see_terminal": "PILNS TEKSTS IR TERMINĀLĪ",
              "bodies": "ĶERMEŅI", "none": "NEVIENA", "in_zone": "LAUKUMĀ", "out": "ĀRPUS",
              "hands": "ROKAS AUGŠĀ", "player": "SPĒLĒTĀJS", "close": "F2 AIZVER"}
@@ -1893,8 +1894,8 @@ class App:
                     g.text(str(pid), p[0] / k + 3, p[1] / k - 12, c, layer="hd", shadow=pal.balsam)
         # status lines
         y = 134
-        kind = info.get("kind") or (C["keyboard"] if self.source.name == "keyboard" else self.source.name)
-        line = str(kind)
+        kind = info.get("kind") or self.source.name
+        line = C.get(kind, str(kind))              # no camera brand names on screen
         if info.get("stream"):
             line += "  " + info["stream"]
         if info.get("device"):
