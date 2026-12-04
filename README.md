@@ -1,5 +1,9 @@
 # The Pavilion Games
 
+Šīs ir ar MI palīdzību radītas spēles, kuras izstrādāju priekš mājas ballītes. Iedvesmas par spēļu mehānikām nāca no klasiskām spēlēm, bet ar interaktīvu pilna ķermeņa pieredzi. Šādā veidā demonstrēju, ka var atrast jaunas un jautras pieejas vecām aizmirstām spēlēm ar pielāgotu pieredzi katra nepieciešamībām. Oriģināli bija paredzēts ar Realsense D435 uz statīva, lai atvieglotu  darbību sliktā apgaismojumā, bet paliku tīri pie webcameras supporta. Laists un testēts uz Macbook Pro 13" M1.
+
+## Context
+
 Original retro 8-bit style whole-body games set in 1990s Riga. You play with your
 body in front of an Intel RealSense D435, or with a keyboard and mouse stand-in.
 Written in Python with pygame. All on-screen text is Latvian.
