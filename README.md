@@ -61,6 +61,10 @@ Scores and profiles are kept in `data/rbg.sqlite`, which is not checked in.
 
 ## Licences and credits
 
-The photographs behind the digitized sprites are credited in [CREDITS.md](CREDITS.md) (CC BY 2.0).
+Copyright (C) 2026 MadeITLV. The code is free software under the GNU Affero General Public License,
+version 3 ([LICENSE](LICENSE)). It comes with no warranty.
+
+The pictures made from photographs stay under the terms of their sources:
+the photographs behind the digitized sprites are credited in [CREDITS.md](CREDITS.md) (CC BY 2.0).
 The packages the games depend on and their licences are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 Camera input uses Ultralytics YOLO, which is AGPL-3.0.
