@@ -561,7 +561,7 @@ uv run engine/run.py --input webcam      # any camera, distance guessed from bod
 sudo .venv/bin/python engine/run.py --input realsense   # RealSense colour + depth
 ```
 
-- The pose model is Ultralytics YOLO pose with tracking. `--model auto` (the default) times YOLO26 medium, small and nano at start and keeps the biggest that manages 25 pictures a second; bigger models place the joints much more steadily. On a Mac each is converted once to Core ML (kept in `data/models/`, up to a minute the first time) and runs on the neural engine; elsewhere PyTorch on the GPU or CPU. `--model yolo26s-pose.pt` (or any Ultralytics pose model) picks one by hand.
+- The pose model is Ultralytics YOLO26 pose with tracking, picked at start by speed. See [Pose models](#pose-models) below.
 - `realsense` needs `pyrealsense2`. On macOS use the community build `pyrealsense2-macosx` and start with `sudo .venv/bin/python engine/run.py --input realsense`: macOS only gives the library USB access as administrator. The engine opens the RealSense once in a child process first, so a crash in the library becomes a message.
 - The camera is opened on the main thread before the window, which is what lets macOS show its camera permission prompt.
 - `--debug` or F2 shows the camera debugging view. A camera that failed to open does not stop the program: the view comes up and says why.
@@ -570,6 +570,60 @@ sudo .venv/bin/python engine/run.py --input realsense   # RealSense colour + dep
 - A hand or foot the camera cannot find for a moment (behind the body, out of the picture) no longer loses the player: the joint keeps its last place against the hips, with confidence 0, and `pointer.tracked` goes False.
 - Mount the camera level at about chest height. The player stands 1.4 to 3.8 m away, within 0.9 m of the centre line.
 - `--record session.jsonl` saves what the camera saw (skeleton numbers only, no pictures); `--replay session.jsonl` plays it back.
+
+### Pose models
+
+The skeletons come from [Ultralytics](https://docs.ultralytics.com/tasks/pose/) YOLO pose
+models, run with Ultralytics' tracker so that each person keeps an id from picture to picture.
+They give the 17 COCO body points (nose, eyes, ears, shoulders, elbows, wrists, hips, knees,
+ankles). The engine tries three sizes of YOLO26, listed biggest first in `AUTO_MODELS` in
+`engine/rbg/sources/camera.py`:
+
+| Model | Size | Why |
+|---|---|---|
+| `yolo26m-pose.pt` | medium | steadiest joints, needs a fast machine |
+| `yolo26s-pose.pt` | small | the middle choice |
+| `yolo26n-pose.pt` | nano | fastest, but its points jitter by several pixels |
+
+**How one is picked.** With `--model auto` (the default) the engine goes down the list at
+start. It loads each model, warms it up, times it on a 640x480 test picture and takes the
+middle of five runs. The first one that needs 40 ms or less a picture (25 pictures a second,
+`POSE_BUDGET`) is kept, so the biggest model that keeps up wins. A model that fails to load
+or run is skipped with a line in the terminal. If none is fast enough, the fastest one
+measured is used anyway. The camera source only fails when no model runs at all. The terminal
+prints each timing and ends with `ready, pose model ... on ...`; the debugging view (F2)
+shows the same name.
+
+**Where it runs.**
+
+- On a Mac each model is converted once to Core ML (half precision, 640 pixels) and runs on
+  the neural engine, which is several times faster than PyTorch on the Mac's GPU. The
+  converted `.mlpackage` is kept next to the weights, and the first conversion takes up to a
+  minute a model. The order tried is medium, small, nano on Core ML, then nano on PyTorch as
+  the last resort.
+- Elsewhere the models run on PyTorch: on `cuda` when an NVIDIA card is there, otherwise on
+  `cpu` (`mps` on a Mac for the last resort). If the model fails on the GPU the engine says
+  so and goes on with the CPU.
+
+**Choosing by hand.**
+
+```
+uv run engine/run.py --input webcam --model yolo26s-pose.pt    # one size, no timing contest
+uv run engine/run.py --input webcam --model yolo11n-pose.pt    # any Ultralytics pose model
+uv run engine/run.py --input webcam --model /path/to/my-pose.mlpackage   # a ready Core ML model
+uv run engine/run.py --input webcam --device cpu               # PyTorch device: cpu, mps, cuda
+```
+
+A model named with `--model` is used whatever its speed, on PyTorch (or Core ML when the name
+ends in `.mlpackage`). A bare file name is looked for in the models folder; a name with a
+folder in it is used as given. `--device` only sets the PyTorch device; Core ML chooses the
+neural engine itself. To change what `auto` tries, edit `AUTO_MODELS`.
+
+**Where the weights come from.** Nothing is kept in the repository. The first time a model is
+asked for, Ultralytics downloads its `.pt` file from its own releases, so the first camera
+start needs the internet. The files land in `data/models/` (under `--data`) and later starts
+use them from there, offline. Deleting that folder makes the engine fetch and convert them
+again. The Ultralytics models are AGPL-3.0 licensed.
 
 ## 10. What the engine does for you
 
